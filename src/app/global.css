@@ -1,15 +1,49 @@
 @import "tailwindcss";
 
-@theme {
-  --color-bg-deep: #0b0518;
-  --color-bg-card: #150d2b;
-  --color-border-subtle: #2b1d4d;
-  --color-accent-purple: #7c3aed;
-  --color-accent-glow: #9333ea;
+@layer base {
+  html {
+    scroll-behavior: smooth;
+    background-color: #080511;
+    color: #ffffff;
+  }
+
+  body {
+    background-color: #080511;
+    color: #b8b2c8;
+    overflow-x: hidden;
+  }
 }
 
-body {
-  background-color: var(--color-bg-deep);
-  color: #ffffff;
-  overflow-x: hidden;
+@keyframes letterReveal {
+  0% {
+    opacity: 0;
+    transform: translateY(18px);
+    filter: blur(4px);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0);
+    filter: blur(0);
+  }
+}
+
+@keyframes wordCycle {
+  0% {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.animate-letter-reveal {
+  display: inline-block;
+  opacity: 0;
+  animation: letterReveal 0.55s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.animate-word-cycle {
+  animation: wordCycle 0.35s cubic-bezier(0.22, 1, 0.36, 1) forwards;
 }
