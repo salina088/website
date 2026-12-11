@@ -1,0 +1,6 @@
+{
+  name: 'Grace Consultancy',
+  tag: 'Education & Migration',
+  icon: GraduationCap,
+  logoSrc: '/images/grace.jpg',
+}
