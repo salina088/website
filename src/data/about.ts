@@ -19,11 +19,29 @@ export interface CoreValueItem {
   icon: "bulb" | "heart" | "shield" | "users";
 }
 
+export interface MilestoneItem {
+  id: string;
+  year: string;
+  title: string;
+  description: string;
+}
+
+export interface CultureItem {
+  id: string;
+  label: string;
+  emoji: string;
+}
+
+export interface CtaAction {
+  label: string;
+  href: string;
+}
+
 export const aboutData = {
   hero: {
     badge: "ABOUT SYNTHBIT",
-    lineOne: "Your Strategic",
-    lineTwo: "Partner in",
+    lineOne: "Our Innovation",
+    lineTwo: "Hub for",
     highlightLine: "Digital",
     lineFour: "Transformation.",
     description:
@@ -55,7 +73,7 @@ export const aboutData = {
     title: "Building Technology for a Smarter Tomorrow.",
     description:
       "Syntbit Technology Pvt. Ltd. is a team of passionate engineers, designers and problem-solvers, committed to building innovative and reliable digital solutions. We combine technology, creativity and strategy to help businesses achieve sustainable growth in a fast-changing world.",
-    image: "/images/about-workspace.jpg",
+    image: "/images/about/workspace.jpg",
   },
   goals: [
     {
@@ -108,5 +126,76 @@ export const aboutData = {
         
       },
     ] satisfies CoreValueItem[],
+  },
+  milestones: {
+    badge: "Our Journey",
+    title: "Key Milestones",
+    subtitle: "A timeline of our growth and achievements",
+    items: [
+      {
+        id: "company-founded",
+        year: "2024",
+        title: "Company Founded",
+        description:
+          "Synthbit was established with a vision to transform digital experiences.",
+      },
+      {
+        id: "first-major-client",
+        year: "2025",
+        title: "First Major Client",
+        description:
+          "Secured partnership with Fortune 500 company for digital transformation.",
+      },
+      {
+        id: "global-expansion",
+        year: "2025",
+        title: "Global Expansion",
+        description:
+          "Opened offices in Europe and Asia to serve international clients.",
+      },
+      {
+        id: "industry-recognition",
+        year: "2025",
+        title: "Industry Recognition",
+        description:
+          "Named 'Best Software Development Company' by Tech Weekly.",
+      },
+    ] satisfies MilestoneItem[],
+  },
+  culture: {
+    badge: "Our Culture",
+    titleStart: "Crafted by ",
+    titleHighlight: "Builders",
+    titleEnd: ", Built for What Comes Next",
+    description:
+      "At Syntbit, great software starts with an environment where builders feel trusted, inspired, and challenged. We blend deep engineering discipline with open collaboration to turn ambitious ideas into lasting digital products.",
+    highlights: [
+      { id: "excellence", emoji: "🏆", label: "Excellence in everything we do" },
+      { id: "collaboration", emoji: "🤝", label: "Collaborative & supportive environment" },
+      { id: "learning", emoji: "📚", label: "Continuous learning & growth" },
+      { id: "mindset", emoji: "💡", label: "Innovation-driven mindset" },
+    ] satisfies CultureItem[],
+    images: {
+      tall: {
+        src: "/images/about/engineer.jpg",
+        alt: "Syntbit engineers collaborating around laptops",
+      },
+      topRight: {
+        src: "/images/about/product.jpg",
+        alt: "Interactive product design and code review",
+      },
+      bottomRight: {
+        src: "/images/about/dashboard.jpg",
+        alt: "Real-time analytics and cloud architecture",
+      },
+    },
+  },
+  cta: {
+    badge: "READY TO BUILD?",
+    title: "Let's Transform Your Digital Presence Together.",
+    description:
+      "Partner with Syntbit Technology Pvt. Ltd. for custom software, AI integration, and scalable digital solutions tailored to your goals.",
+    primaryButton: { label: "Start a Project →", href: "/contact" } satisfies CtaAction,
+    secondaryButton: { label: "Explore Services", href: "/services" } satisfies CtaAction,
   },
 };

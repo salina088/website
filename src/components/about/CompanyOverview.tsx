@@ -5,26 +5,27 @@ export function CompanyOverview() {
   const { overview } = aboutData;
 
   return (
-    <div className="space-y-6">
-      <span className="inline-block rounded-full border border-violet-400/30 bg-violet-500/10 px-3.5 py-1 text-[11px] font-semibold tracking-[0.18em] text-violet-300 uppercase">
-        {overview.badge}
-      </span>
+    <div className="flex h-full flex-col justify-between space-y-6">
+      <div className="space-y-4">
+        <span className="inline-flex items-center gap-1.5 rounded-full border border-[#83a9d7]/60 bg-[#ffffff] px-4 py-1 text-[11px] font-semibold tracking-[0.18em] text-[#3569a6] uppercase shadow-[0_2px_8px_rgba(16,36,61,0.04)]">
+          <span className="text-[#4778ae]">✳</span>
+          <span>{overview.badge}</span>
+        </span>
 
-      <h2 className="text-3xl font-bold tracking-tight text-white sm:text-4xl leading-tight">
-        {overview.title}
-      </h2>
+        <h2 className="font-[family-name:var(--font-heading)] text-3xl font-bold tracking-tight text-[#10243d] sm:text-4xl">
+          {overview.title}
+        </h2>
 
-      <p className="text-sm leading-relaxed text-slate-300 sm:text-base">
-        {overview.description}
-      </p>
-
-      <div className="pt-2">
-        <AboutImage
-          src="/images/about/Workspace.jpg"
-          alt="Syntbit Technology Pvt. Ltd. engineering workspace"
-          variant="curved"
-        />
+        <p className="text-sm leading-relaxed text-[#64758a] sm:text-base">
+          {overview.description}
+        </p>
       </div>
+
+      <AboutImage
+        src={overview.image}
+        alt="Syntbit Technology workspace"
+        variant="curved"
+      />
     </div>
   );
 }

@@ -1,0 +1,86 @@
+/* Light Periwinkle + Crisp White + Amber/Blue Accent Theme */
+.theme-periwinkle {
+  background-color: #f8f9ff !important;
+  color: #182033 !important;
+}
+
+/* 1. Headings & White Text -> Dark Slate (#182033) */
+.theme-periwinkle h1,
+.theme-periwinkle h2,
+.theme-periwinkle h3,
+.theme-periwinkle .text-white {
+  color: #182033 !important;
+}
+
+/* 2. Muted Descriptions -> Cool Slate (#52607a) */
+.theme-periwinkle p,
+.theme-periwinkle .text-slate-200,
+.theme-periwinkle .text-slate-300,
+.theme-periwinkle .text-slate-400 {
+  color: #52607a !important;
+}
+
+/* 3. Gradient Highlight Words ("Digital", "Builders") -> Periwinkle to Amber */
+.theme-periwinkle .bg-clip-text {
+  --tw-gradient-from: #5b6ee1 !important;
+  --tw-gradient-via: #7c8ce0 !important;
+  --tw-gradient-to: #f59e0b !important;
+  background-image: linear-gradient(to right, #5b6ee1, #7c8ce0, #f59e0b) !important;
+  -webkit-background-clip: text !important;
+  background-clip: text !important;
+  color: transparent !important;
+}
+
+/* 4. Override Tailwind v4 Dark Gradients & Dark Backgrounds on Cards */
+.theme-periwinkle div[class*="bg-gradient-to-"],
+.theme-periwinkle div[class*="bg-[#0"],
+.theme-periwinkle div[class*="bg-[#1"],
+.theme-periwinkle li[class*="bg-gradient-to-"],
+.theme-periwinkle li[class*="bg-[#1"] {
+  --tw-gradient-from: #ffffff !important;
+  --tw-gradient-via: #ffffff !important;
+  --tw-gradient-to: #f4f6ff !important;
+  background-color: #ffffff !important;
+  background-image: linear-gradient(to bottom, #ffffff, #f6f8ff) !important;
+  box-shadow: 0 10px 30px rgba(91, 110, 225, 0.08) !important;
+}
+
+/* 5. Primary CTA Button ("Start a Project") -> Periwinkle Gradient + White Text */
+.theme-periwinkle a[href="/contact"] {
+  background: linear-gradient(to right, #5b6ee1, #7c8ce0) !important;
+  color: #ffffff !important;
+  border-color: transparent !important;
+  box-shadow: 0 8px 20px rgba(91, 110, 225, 0.28) !important;
+}
+
+/* Secondary CTA Button ("Explore Services") -> Crisp White + Periwinkle Border */
+.theme-periwinkle a[href="/services"] {
+  background: #ffffff !important;
+  color: #182033 !important;
+  border-color: rgba(91, 110, 225, 0.35) !important;
+}
+
+/* 6. Borders -> Soft Periwinkle */
+.theme-periwinkle [class*="border-violet-"],
+.theme-periwinkle [class*="border-purple-"],
+.theme-periwinkle [class*="border-indigo-"],
+.theme-periwinkle [class*="border-white/"] {
+  border-color: rgba(91, 110, 225, 0.24) !important;
+}
+
+/* 7. Badges, Icons & Timeline Dots -> Periwinkle Tint (#5b6ee1) */
+.theme-periwinkle span[class*="bg-violet-"],
+.theme-periwinkle div[class*="bg-violet-"] {
+  background-color: rgba(91, 110, 225, 0.12) !important;
+}
+
+.theme-periwinkle [class*="text-violet-"],
+.theme-periwinkle [class*="text-purple-"],
+.theme-periwinkle svg[class*="text-violet-"] {
+  color: #4759c7 !important;
+}
+
+/* 8. Soften Ambient Glow Blobs */
+.theme-periwinkle div[class*="blur-3xl"] {
+  background-color: rgba(154, 167, 234, 0.22) !important;
+}

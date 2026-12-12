@@ -2,47 +2,43 @@ import Link from "next/link";
 import { aboutData } from "../../data/about";
 
 export function AboutCta() {
-  const cta = aboutData.cta ?? {
-    badge: "READY TO BUILD?",
-    title: "Let's Transform Your Digital Presence Together.",
-    description:
-      "Partner with Syntbit Technology Pvt. Ltd. for custom software, AI integration, and scalable digital solutions tailored to your goals.",
-    primaryButton: { label: "Start a Project →", href: "/contact" },
-    secondaryButton: { label: "Explore Services", href: "/services" },
-  };
+  const { cta } = aboutData;
 
   return (
-    <section className="relative overflow-hidden py-16 sm:py-24">
-      <div className="relative z-10 mx-auto max-w-5xl px-6">
-        <div className="relative overflow-hidden rounded-3xl border border-violet-400/30 bg-gradient-to-br from-[#191436] via-[#110f26] to-[#0b0c18] px-6 py-12 text-center shadow-[0_0_50px_rgba(124,58,237,0.2)] sm:px-12 sm:py-16">
-          <div className="pointer-events-none absolute -top-24 left-1/2 h-64 w-80 -translate-x-1/2 rounded-full bg-violet-600/25 blur-3xl" />
+    <section className="bg-[#f7f8fb] py-10 sm:py-14">
+      <div className="mx-auto max-w-6xl px-6">
+        <div className="relative overflow-hidden rounded-3xl border border-[#83a9d7]/60 bg-gradient-to-br from-[#ffffff] via-[#eef4fc] to-[#e3effc] px-6 py-12 text-center shadow-[0_18px_45px_rgba(16,36,61,0.08)] sm:px-12 sm:py-16">
+          <div className="pointer-events-none absolute -top-20 left-1/3 h-64 w-64 rounded-full bg-[#83a9d7]/20 blur-3xl" />
+          <div className="pointer-events-none absolute -bottom-20 right-1/4 h-64 w-64 rounded-full bg-[#4778ae]/10 blur-3xl" />
 
-          <span className="relative z-10 inline-block rounded-full border border-violet-400/30 bg-violet-500/10 px-4 py-1 text-xs font-semibold tracking-wider text-violet-300">
-            {cta.badge}
-          </span>
+          <div className="relative z-10 mx-auto max-w-2xl">
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-[#83a9d7]/60 bg-[#ffffff] px-4 py-1 text-[11px] font-semibold tracking-[0.18em] text-[#3569a6] uppercase shadow-[0_2px_8px_rgba(16,36,61,0.04)]">
+              <span className="text-[#4778ae]">✦</span>
+              <span>{cta.badge}</span>
+            </span>
 
-          <h2 className="relative z-10 mx-auto mt-4 max-w-2xl text-3xl font-bold tracking-tight text-white sm:text-4xl">
-            {cta.title}
-          </h2>
+            <h2 className="mt-4 font-[family-name:var(--font-heading)] text-2xl font-bold tracking-tight text-[#10243d] sm:text-4xl">
+              {cta.title}
+            </h2>
 
-          <p className="relative z-10 mx-auto mt-3 max-w-xl text-sm leading-relaxed text-slate-300 sm:text-base">
-            {cta.description}
-          </p>
+            <p className="mt-3 text-xs leading-relaxed text-[#64758a] sm:text-base">
+              {cta.description}
+            </p>
 
-          <div className="relative z-10 mt-8 flex flex-wrap items-center justify-center gap-4">
-            <Link
-              href={cta.primaryButton.href}
-              className="rounded-lg bg-gradient-to-r from-violet-600 to-purple-600 px-6 py-3 text-sm font-semibold text-white shadow-[0_0_25px_rgba(139,92,246,0.5)] transition hover:brightness-110"
-            >
-              {cta.primaryButton.label}
-            </Link>
-
-            <Link
-              href={cta.secondaryButton.href}
-              className="rounded-lg border border-violet-400/30 bg-[#121629]/80 px-6 py-3 text-sm font-semibold text-slate-200 transition hover:border-violet-400/70 hover:text-white"
-            >
-              {cta.secondaryButton.label}
-            </Link>
+            <div className="mt-7 flex flex-wrap items-center justify-center gap-3.5">
+              <Link
+                href={cta.primaryButton.href}
+                className="rounded-xl bg-[#10243d] px-6 py-3 text-xs font-semibold text-[#ffffff] shadow-[0_10px_24px_rgba(16,36,61,0.18)] transition hover:-translate-y-0.5 hover:bg-[#0d2038] sm:text-sm"
+              >
+                {cta.primaryButton.label}
+              </Link>
+              <Link
+                href={cta.secondaryButton.href}
+                className="rounded-xl border border-[#83a9d7]/65 bg-[#ffffff] px-6 py-3 text-xs font-semibold text-[#10243d] shadow-[0_2px_8px_rgba(16,36,61,0.04)] transition hover:-translate-y-0.5 hover:border-[#3569a6] hover:bg-[#eef4fc] sm:text-sm"
+              >
+                {cta.secondaryButton.label}
+              </Link>
+            </div>
           </div>
         </div>
       </div>
