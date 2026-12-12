@@ -89,7 +89,7 @@ const DEFAULT_PROGRAMS: TrainingProgramItem[] = [
     subtitle:
       "Our Artificial Intelligence Training program introduces learners to the fundamentals of AI, machine learning, data analysis, and intelligent...",
     level: "beginner",
-    image: "/images/training/Ai.jpg",
+    image: "/images/training/ai.jpg",
     imageAlt: "Artificial Intelligence Training visual",
     description:
       "Explore practical AI concepts, data workflows, model basics, and real-world problem solving.",
