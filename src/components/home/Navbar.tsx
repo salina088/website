@@ -23,7 +23,7 @@ export default function Navbar() {
         {/* SynthBit Logo */}
         <Link href="/" className="group flex items-center gap-2.5">
           <img
-            src="/synthbit-logo.png"
+            src="/images/synthbit-logo.jpg"
             alt="SynthBit Logo"
             className="h-8 w-8 object-contain transition-transform group-hover:scale-105"
           />
