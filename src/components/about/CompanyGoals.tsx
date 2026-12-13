@@ -3,15 +3,15 @@ import { aboutData, type CompanyGoalItem } from "../../data/about";
 function GoalIcon({ icon }: { icon: CompanyGoalItem["icon"] }) {
   if (icon === "target") {
     return (
-      <svg className="h-4 w-4 text-violet-300" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+      <svg className="h-4 w-4 text-[#3569a6]" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
         <circle cx="12" cy="12" r="9" />
         <circle cx="12" cy="12" r="5" />
-        <circle cx="12" cy="12" r="1.5" />
+        <circle cx="12" cy="12" r="1.5" fill="currentColor" />
       </svg>
     );
   }
   return (
-    <svg className="h-4 w-4 text-violet-300" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+    <svg className="h-4 w-4 text-[#3569a6]" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
       <path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7Z" />
       <circle cx="12" cy="12" r="3" />
     </svg>
@@ -20,22 +20,26 @@ function GoalIcon({ icon }: { icon: CompanyGoalItem["icon"] }) {
 
 export function CompanyGoals() {
   return (
-    <div className="flex h-full flex-col justify-between gap-6">
+    <div className="grid h-full grid-rows-2 gap-5">
       {aboutData.goals.map((goal) => (
         <div
           key={goal.id}
-          className="flex flex-1 flex-col justify-between rounded-2xl border border-violet-500/25 bg-gradient-to-b from-[#16132d] to-[#0d0e1d] p-7 shadow-[inset_0_1px_0_rgba(255,255,255,0.06)] transition hover:border-violet-400/50"
+          className="group flex flex-col justify-between rounded-2xl border border-[#83a9d7]/45 bg-[#ffffff] p-6 shadow-[0_12px_32px_rgba(16,36,61,0.06)] transition duration-300 hover:-translate-y-1 hover:border-[#3569a6]/65 hover:shadow-[0_18px_40px_rgba(16,36,61,0.11)] sm:p-7"
         >
           <div>
-            <div className="mb-5 flex h-9 w-9 items-center justify-center rounded-lg border border-violet-400/30 bg-violet-500/15">
+            <div className="mb-4 flex h-9 w-9 items-center justify-center rounded-lg border border-[#a9c4e3]/65 bg-[#eef4fc] transition group-hover:border-[#3569a6] group-hover:bg-[#e3effc]">
               <GoalIcon icon={goal.icon} />
             </div>
-            <h3 className="text-lg font-bold text-white">{goal.title}</h3>
-            <p className="mt-2.5 text-sm leading-relaxed text-slate-300">
+            <h3 className="text-lg font-bold text-[#10243d] transition group-hover:text-[#0d2038]">
+              {goal.title}
+            </h3>
+            <p className="mt-2 text-xs leading-relaxed text-[#64758a] sm:text-sm">
               {goal.description}
             </p>
           </div>
-          <div className="mt-5 text-sm text-violet-400">→</div>
+          <span className="mt-4 inline-block text-xs font-semibold text-[#3569a6] transition group-hover:translate-x-1 group-hover:text-[#4778ae]">
+            →
+          </span>
         </div>
       ))}
     </div>
