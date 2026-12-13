@@ -14,16 +14,6 @@ export default function AboutSynthBit() {
                 className="h-[420px] w-full rounded-2xl object-cover transition-transform duration-500 hover:scale-[1.02]"
               />
             </div>
-
-            {/* Floating Callout Card */}
-            <div className="animate-float-slow absolute -bottom-5 right-6 rounded-2xl border border-[#639CC5]/40 bg-white/95 px-5 py-3.5 shadow-[0_14px_30px_rgba(3,32,61,0.12)] backdrop-blur-md">
-              <p className="text-[11px] font-bold tracking-[0.2em] text-[#639CC5] uppercase">
-                Butwal, Nepal
-              </p>
-              <p className="mt-0.5 font-[family-name:var(--font-heading)] text-sm font-extrabold tracking-[-0.01em] text-[#03203D]">
-                Human-First Engineering
-              </p>
-            </div>
           </div>
 
           {/* Right Editorial Story */}

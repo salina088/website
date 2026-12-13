@@ -11,6 +11,7 @@ interface PartnerItem {
   category: string;
   description: string;
   href: string;
+  image?: string;
 }
 
 const partners: PartnerItem[] = [
@@ -22,6 +23,7 @@ const partners: PartnerItem[] = [
     description:
       'Clearer guidance workflows and dependable web presence for students and advisors.',
     href: '/services',
+    image: '/images/grace.jpg',
   },
   {
     id: 'omkara',
@@ -31,6 +33,7 @@ const partners: PartnerItem[] = [
     description:
       'Streamlined booking coordination and responsive customer touchpoints for smooth journeys.',
     href: '/services',
+    image: '/images/omkara.jpg',
   },
   {
     id: 'bhattarai',
@@ -40,6 +43,7 @@ const partners: PartnerItem[] = [
     description:
       'Structured product showcases and clean catalog presentation for custom interior pieces.',
     href: '/services',
+    image: '/images/bhattarai.jpg',
   },
   {
     id: 'livo',
@@ -49,6 +53,7 @@ const partners: PartnerItem[] = [
     description:
       'Refined visual identity and organized storefront experience built for everyday shoppers.',
     href: '/services',
+    image: '/images/livo.jpg',
   },
   {
     id: 'siya',
@@ -58,6 +63,7 @@ const partners: PartnerItem[] = [
     description:
       'Reliable inventory visibility and clear operational communication across supply channels.',
     href: '/services',
+    image: '/images/siya.jpg',
   },
 ];
 
@@ -67,12 +73,86 @@ export default function Partnerships() {
     partners.find((item) => item.id === activeId) ?? partners[0];
 
   return (
-    <section className="relative overflow-hidden border-y border-[#639CC5]/25 bg-white py-20 text-[#03203D]">
+    <section className="sb-partners relative overflow-hidden border-y border-[#639CC5]/25 bg-white py-20 text-[#03203D]">
+      <style>{`
+        @keyframes sbPartnerGlowDrift {
+          0%, 100% {
+            transform: translate3d(-50%, -50%, 0) scale(1);
+          }
+          50% {
+            transform: translate3d(-46%, -54%, 0) scale(1.07);
+          }
+        }
+
+        @keyframes sbPartnerCardIn {
+          0% {
+            opacity: 0;
+            transform: translateY(14px) scale(0.99);
+          }
+          100% {
+            opacity: 1;
+            transform: translateY(0) scale(1);
+          }
+        }
+
+        @keyframes sbPartnerSheen {
+          0% {
+            transform: translateX(-135%) skewX(-20deg);
+          }
+          100% {
+            transform: translateX(250%) skewX(-20deg);
+          }
+        }
+
+        .sb-partner-glow {
+          animation: sbPartnerGlowDrift 10s ease-in-out infinite;
+        }
+
+        .sb-partner-spotlight {
+          animation: sbPartnerCardIn 0.45s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+        }
+
+        .sb-partner-cta {
+          position: relative;
+          overflow: hidden;
+        }
+
+        .sb-partner-cta::before {
+          content: "";
+          position: absolute;
+          inset: 0;
+          width: 45%;
+          background: linear-gradient(
+            90deg,
+            transparent,
+            rgba(255, 255, 255, 0.38),
+            transparent
+          );
+          opacity: 0;
+          pointer-events: none;
+        }
+
+        .sb-partner-cta:hover::before {
+          opacity: 1;
+          animation: sbPartnerSheen 0.75s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+        }
+
+        @media (prefers-reduced-motion: reduce) {
+          .sb-partners *,
+          .sb-partners *::before,
+          .sb-partners *::after {
+            animation-duration: 0.01ms !important;
+            animation-iteration-count: 1 !important;
+            transition-duration: 0.01ms !important;
+          }
+        }
+      `}</style>
+
       {/* Soft Stone Blue Ambient Glow */}
-      <div className="pointer-events-none absolute top-1/2 left-1/2 h-72 w-[680px] -translate-x-1/2 -translate-y-1/2 rounded-full bg-[#639CC5]/15 blur-[140px]" />
+      <div className="sb-partner-glow pointer-events-none absolute top-1/2 left-1/2 h-72 w-[680px] -translate-x-1/2 -translate-y-1/2 rounded-full bg-[#639CC5]/15 blur-[140px]" />
 
       <div className="relative z-10 mx-auto max-w-5xl px-6 text-center">
-        <span className="inline-flex items-center rounded-full border border-[#639CC5]/45 bg-[#E6EFF6] px-4 py-1.5 text-[11px] font-extrabold tracking-[0.22em] text-[#03203D] uppercase shadow-2xs">
+        <span className="inline-flex items-center rounded-full border border-[#639CC5]/45 bg-[#E6EFF6] px-4 py-1.5 text-[11px] font-extrabold tracking-[0.22em] text-[#03203D] uppercase shadow-2xs transition-transform duration-300 hover:-translate-y-0.5">
           Trusted Partnerships
         </span>
 
@@ -101,14 +181,14 @@ export default function Partnerships() {
                 onClick={() => setActiveId(partner.id)}
                 className={`inline-flex cursor-pointer items-center gap-2.5 rounded-full px-4 py-2 text-xs font-bold transition-all duration-300 sm:text-sm ${
                   isSelected
-                    ? 'bg-gradient-to-r from-[#03203D] via-[#1C4973] to-[#639CC5] text-white shadow-[0_6px_18px_-4px_rgba(3,32,61,0.35)]'
-                    : 'text-[#03203D]/75 hover:bg-[#E6EFF6] hover:text-[#03203D]'
+                    ? 'scale-[1.02] bg-gradient-to-r from-[#03203D] via-[#1C4973] to-[#639CC5] text-white shadow-[0_6px_18px_-4px_rgba(3,32,61,0.35)]'
+                    : 'text-[#03203D]/75 hover:-translate-y-0.5 hover:bg-[#E6EFF6] hover:text-[#03203D]'
                 }`}
               >
                 <span
-                  className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-[9px] font-black ${
+                  className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-[9px] font-black transition-transform duration-300 ${
                     isSelected
-                      ? 'bg-white text-[#03203D]'
+                      ? 'scale-105 bg-white text-[#03203D]'
                       : 'bg-[#E6EFF6] text-[#03203D]'
                   }`}
                 >
@@ -123,14 +203,23 @@ export default function Partnerships() {
         {/* Active Partner Spotlight Card */}
         <div
           key={activePartner.id}
-          className="animate-word-cycle mx-auto mt-7 max-w-4xl rounded-3xl border border-[#639CC5]/30 bg-[#F4F8FB] p-6 text-left shadow-[0_18px_45px_-16px_rgba(3,32,61,0.14)] sm:p-8"
+          className="sb-partner-spotlight mx-auto mt-7 max-w-4xl rounded-3xl border border-[#639CC5]/30 bg-[#F4F8FB] p-6 text-left shadow-[0_18px_45px_-16px_rgba(3,32,61,0.14)] transition-shadow duration-300 hover:shadow-[0_22px_52px_-16px_rgba(3,32,61,0.2)] sm:p-8"
         >
           <div className="flex flex-col justify-between gap-6 sm:flex-row sm:items-center">
             <div className="flex flex-col gap-5 sm:flex-row sm:items-center">
-              <div className="flex h-24 w-36 shrink-0 items-center justify-center rounded-2xl border border-[#639CC5]/35 bg-white px-4 shadow-2xs">
-                <span className="font-[family-name:var(--font-heading)] text-lg font-black tracking-tight text-[#03203D]">
-                  {activePartner.name.split(' ')[0]}
-                </span>
+              {/* Image Slot */}
+              <div className="group/img flex h-24 w-36 shrink-0 items-center justify-center overflow-hidden rounded-2xl border border-[#639CC5]/35 bg-white px-3 shadow-2xs transition-all duration-300 hover:-translate-y-0.5 hover:border-[#2B638E]">
+                {activePartner.image ? (
+                  <img
+                    src={activePartner.image}
+                    alt={`${activePartner.name} logo`}
+                    className="h-full w-full object-contain transition-transform duration-500 ease-out group-hover/img:scale-105"
+                  />
+                ) : (
+                  <span className="font-[family-name:var(--font-heading)] text-lg font-black tracking-tight text-[#03203D]">
+                    {activePartner.name.split(' ')[0]}
+                  </span>
+                )}
               </div>
 
               <div>
@@ -150,7 +239,7 @@ export default function Partnerships() {
 
             <Link
               href={activePartner.href}
-              className="group/btn inline-flex shrink-0 items-center justify-center gap-1.5 self-start rounded-xl border border-[#639CC5]/45 bg-white px-4 py-2.5 text-xs font-extrabold text-[#03203D] transition-all duration-300 hover:border-[#03203D] hover:bg-[#03203D] hover:text-white sm:self-center"
+              className="sb-partner-cta group/btn inline-flex shrink-0 items-center justify-center gap-1.5 self-start rounded-xl border border-[#639CC5]/45 bg-white px-4 py-2.5 text-xs font-extrabold text-[#03203D] transition-all duration-300 hover:-translate-y-0.5 hover:border-[#03203D] hover:bg-[#03203D] hover:text-white sm:self-center"
             >
               <span>Partner</span>
               <ArrowUpRight className="h-3.5 w-3.5 transition-transform duration-200 group-hover/btn:translate-x-0.5 group-hover/btn:-translate-y-0.5" />

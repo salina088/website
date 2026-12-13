@@ -30,7 +30,7 @@ const tracks: ExpertiseTrack[] = [
     description:
       'Interactive reporting dashboards and structured data pipelines that turn daily records into clear, actionable insights for faster decisions.',
     image:
-      'https://images.unsplash.com/photo-1551288049-bebda4e38f71?auto=format&fit=crop&w=1200&q=80',
+      '/images/data.jpg',
     imageAlt: 'Data Analytics and Business Intelligence visual',
     pills: ['Live KPI Dashboards', 'Automated Reports', 'Trend Forecasting'],
     icon: BarChart3,
@@ -42,7 +42,7 @@ const tracks: ExpertiseTrack[] = [
     description:
       'Proactive infrastructure audits, preventive maintenance, and responsive local technical care designed to keep your operations running smoothly.',
     image:
-      'https://images.unsplash.com/photo-1522071820081-009f0129c71c?auto=format&fit=crop&w=1200&q=80',
+      '/images/It.jpg',
     imageAlt: 'IT Consulting and Maintenance Support team',
     pills: ['System Health Audits', 'Scheduled Backups', 'Dedicated Support'],
     icon: Wrench,
@@ -54,7 +54,7 @@ const tracks: ExpertiseTrack[] = [
     description:
       'Cohesive brand identities, typography systems, and clean visual layouts crafted to give your organization a memorable presence everywhere.',
     image:
-      'https://images.unsplash.com/photo-1561070791-2526d30994b5?auto=format&fit=crop&w=1200&q=80',
+      '/images/design.jpg',
     imageAlt: 'Graphic Design and Branding visual swatches',
     pills: ['Brand Identity', 'UI Design Systems', 'Campaign Visuals'],
     icon: Palette,
@@ -66,7 +66,7 @@ const tracks: ExpertiseTrack[] = [
     description:
       'Dependable cloud architecture and streamlined deployment pipelines that keep your applications online, secure, and ready to scale.',
     image:
-      'https://images.unsplash.com/photo-1451187580459-43490279c0fa?auto=format&fit=crop&w=1200&q=80',
+      '/images/devop.jpg',
     imageAlt: 'Cloud Computing and DevOps network visual',
     pills: ['Managed Cloud Setup', 'Smooth Deployments', 'Uptime & Security'],
     icon: Cloud,
