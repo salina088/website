@@ -1,98 +1,53 @@
-import { ImagePlus } from 'lucide-react';
-
-const callouts = [
-  {
-    label: 'Product Engineering',
-    position: 'top-5 -left-3 sm:-left-6',
-  },
-  {
-    label: 'On-Time Delivery',
-    position: 'top-10 -right-3 sm:-right-6',
-  },
-  {
-    label: 'Smart Workflows',
-    position: 'bottom-10 -left-3 sm:-left-6',
-  },
-  {
-    label: 'Dedicated Support',
-    position: 'bottom-5 -right-3 sm:-right-6',
-  },
-];
-
-// Set your picture path from public/images/ (e.g., '/images/about.jpg')
-const imageSrc = '/images/woman.jpg';
-
 export default function AboutSynthBit() {
   return (
-    <section className="relative overflow-hidden border-t border-[#241540] bg-[#080511] py-24">
-      {/* Ambient Violet Glow */}
-      <div className="pointer-events-none absolute top-1/2 left-1/2 h-96 w-[820px] -translate-x-1/2 -translate-y-1/2 rounded-full bg-[#7e22ce]/15 blur-[155px]" />
+    <section className="relative overflow-hidden border-t border-[#639CC5]/25 bg-[#E6EFF6] py-24">
+      <div className="pointer-events-none absolute -right-24 top-1/2 h-80 w-80 -translate-y-1/2 rounded-full bg-[#639CC5]/25 blur-[130px]" />
 
-      <div className="relative z-10 mx-auto max-w-6xl px-6">
-        {/* Centered Eyebrow & Fresh Headline */}
-        <div className="text-center">
-          <p className="text-xs font-bold tracking-[0.28em] text-[#c084fc] uppercase">
-            About SynthBit
-          </p>
-          <h2 className="mt-3 font-[family-name:var(--font-heading)] text-3xl font-extrabold tracking-tight text-white sm:text-5xl">
-            Crafting Systems That{' '}
-            <span className="bg-gradient-to-r from-[#d8b4fe] via-[#c084fc] to-[#9333ea] bg-clip-text text-transparent">
-              Move Businesses Forward
-            </span>
-          </h2>
-        </div>
+      <div className="relative z-10 mx-auto max-w-7xl px-6">
+        <div className="grid grid-cols-1 items-center gap-12 lg:grid-cols-12">
+          {/* Left Photo Frame */}
+          <div className="relative lg:col-span-5">
+            <div className="overflow-hidden rounded-3xl border border-[#639CC5]/40 bg-white p-2.5 shadow-[0_24px_50px_-12px_rgba(3,32,61,0.18)]">
+              <img
+                src="/images/woman.jpg"
+                alt="SynthBit engineering and design team"
+                className="h-[420px] w-full rounded-2xl object-cover transition-transform duration-500 hover:scale-[1.02]"
+              />
+            </div>
 
-        {/* Left Story + Right Picture Frame with Floating Pills */}
-        <div className="mt-14 grid grid-cols-1 items-center gap-12 lg:grid-cols-12">
-          {/* Left Copy (No Links or Buttons) */}
-          <div className="lg:col-span-6">
-            <p className="text-base leading-relaxed text-[#b8b2c8] sm:text-lg">
-              We partner with growing organizations to design, build, and
-              maintain dependable software, clear reporting workflows, and
-              cohesive brand visuals. Backed by thoughtful engineering, steady
-              communication, and genuine care for everyday usability, we focus
-              on solutions that work reliably from day one and scale smoothly
-              over time.
-            </p>
+            {/* Floating Callout Card */}
+            <div className="animate-float-slow absolute -bottom-5 right-6 rounded-2xl border border-[#639CC5]/40 bg-white/95 px-5 py-3.5 shadow-[0_14px_30px_rgba(3,32,61,0.12)] backdrop-blur-md">
+              <p className="text-[11px] font-bold tracking-[0.2em] text-[#639CC5] uppercase">
+                Butwal, Nepal
+              </p>
+              <p className="mt-0.5 font-[family-name:var(--font-heading)] text-sm font-extrabold tracking-[-0.01em] text-[#03203D]">
+                Human-First Engineering
+              </p>
+            </div>
           </div>
 
-          {/* Right Picture Slot + Floating Callouts */}
-          <div className="relative flex items-center justify-center lg:col-span-6">
-            <div className="pointer-events-none absolute h-72 w-72 rounded-full bg-[#9333ea]/20 blur-[100px]" />
+          {/* Right Editorial Story */}
+          <div className="lg:col-span-7">
+            <span className="inline-flex items-center gap-2 rounded-full border border-[#639CC5]/45 bg-white px-3.5 py-1 text-xs font-bold tracking-[0.2em] text-[#03203D] uppercase shadow-2xs">
+              About SynthBit
+            </span>
 
-            <div className="relative w-full max-w-md">
-              <div className="aspect-[4/3] w-full overflow-hidden rounded-3xl border border-[#2a194a] bg-[#130b24] shadow-[0_20px_55px_rgba(6,3,15,0.85)]">
-                {imageSrc ? (
-                  <img
-                    src={imageSrc}
-                    alt="SynthBit team and workspace"
-                    className="h-full w-full object-cover"
-                  />
-                ) : (
-                  <div className="flex h-full w-full flex-col items-center justify-center gap-3 bg-gradient-to-br from-[#1c0f38] via-[#130b24] to-[#0b0617] p-6 text-center">
-                    <div className="flex h-14 w-14 items-center justify-center rounded-2xl border border-[#3b2366] bg-[#190e30] text-[#c084fc]">
-                      <ImagePlus className="h-6 w-6" />
-                    </div>
-                    <p className="text-xs font-medium tracking-wider text-[#b8b2c8] uppercase">
-                      Add your image in public/images/
-                    </p>
-                  </div>
-                )}
-              </div>
+            <h2 className="mt-4 font-[family-name:var(--font-heading)] text-3xl leading-[1.12] font-extrabold tracking-[-0.025em] text-[#03203D] sm:text-5xl">
+              Practical systems crafted with{' '}
+              <span className="text-[#2B638E]">precision and care.</span>
+            </h2>
 
-              {/* Floating Callout Pills */}
-              {callouts.map((pill) => (
-                <div
-                  key={pill.label}
-                  className={`absolute ${pill.position} rounded-xl border border-[#3b2366] bg-[#130b24]/95 px-3.5 py-2 text-xs font-semibold text-white shadow-[0_10px_28px_rgba(6,3,15,0.85)] backdrop-blur-md`}
-                >
-                  <span className="flex items-center gap-2">
-                    <span className="h-1.5 w-1.5 rounded-full bg-[#c084fc]" />
-                    <span>{pill.label}</span>
-                  </span>
-                </div>
-              ))}
-            </div>
+            <p className="mt-6 text-[17px] leading-[1.72] font-normal tracking-[0.005em] text-[#03203D]/80 sm:text-lg">
+              SynthBit Group Pvt. Ltd. helps businesses replace fragmented
+              spreadsheets and slow routines with reliable software, steady
+              cloud infrastructure, and clear visual branding.
+            </p>
+
+            <p className="mt-4 text-[16px] leading-[1.72] font-normal tracking-[0.005em] text-[#03203D]/75">
+              We take time to understand how your team works on the ground
+              before writing code—so every rollout feels natural, dependable,
+              and easy to maintain.
+            </p>
           </div>
         </div>
       </div>

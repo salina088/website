@@ -1,49 +1,41 @@
 @import "tailwindcss";
 
-@layer base {
-  html {
-    scroll-behavior: smooth;
-    background-color: #080511;
-    color: #ffffff;
-  }
-
-  body {
-    background-color: #080511;
-    color: #b8b2c8;
-    overflow-x: hidden;
-  }
+:root {
+  --egyptian-blue: #03203D;
+  --stone-blue: #639CC5;
+  --ice-surface: #F4F8FB;
+  --pure-white: #FFFFFF;
 }
 
-@keyframes letterReveal {
-  0% {
-    opacity: 0;
-    transform: translateY(18px);
-    filter: blur(4px);
-  }
-  100% {
-    opacity: 1;
-    transform: translateY(0);
-    filter: blur(0);
-  }
+body {
+  background-color: #F4F8FB;
+  color: #03203D;
 }
 
 @keyframes wordCycle {
   0% {
     opacity: 0;
-    transform: translateY(10px);
+    transform: translateY(10px) scale(0.985);
   }
   100% {
     opacity: 1;
-    transform: translateY(0);
+    transform: translateY(0) scale(1);
   }
 }
 
-.animate-letter-reveal {
-  display: inline-block;
-  opacity: 0;
-  animation: letterReveal 0.55s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+.animate-word-cycle {
+  animation: wordCycle 0.4s cubic-bezier(0.16, 1, 0.3, 1) forwards;
 }
 
-.animate-word-cycle {
-  animation: wordCycle 0.35s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+@keyframes floatSlow {
+  0%, 100% {
+    transform: translateY(0px);
+  }
+  50% {
+    transform: translateY(-6px);
+  }
+}
+
+.animate-float-slow {
+  animation: floatSlow 4.5s ease-in-out infinite;
 }

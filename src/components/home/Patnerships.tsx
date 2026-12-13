@@ -1,180 +1,160 @@
 'use client';
 
 import { useState } from 'react';
-import {
-  GraduationCap,
-  Plane,
-  Armchair,
-  Sofa,
-  Factory,
-  ArrowUpRight,
-} from 'lucide-react';
+import Link from 'next/link';
+import { ArrowUpRight } from 'lucide-react';
 
-interface Partner {
+interface PartnerItem {
   id: string;
   name: string;
-  monogram: string;
+  badge: string;
   category: string;
-  highlight: string;
-  logoSrc?: string;
-  icon: typeof GraduationCap;
+  description: string;
+  href: string;
 }
 
-const partners: Partner[] = [
+const partners: PartnerItem[] = [
   {
     id: 'grace',
     name: 'Grace Consultancy',
-    monogram: 'GC',
+    badge: 'GC',
     category: 'Education & Migration',
-    highlight:
+    description:
       'Clearer guidance workflows and dependable web presence for students and advisors.',
-    logoSrc: '/images/grace.jpg',
-    icon: GraduationCap,
+    href: '/services',
   },
   {
     id: 'omkara',
     name: 'Omkara Travels',
-    monogram: 'OT',
-    category: 'Tours & Transport',
-    highlight:
-      'Smooth route coordination and responsive booking touchpoints built for travelers.',
-    logoSrc: '/images/omkara.jpg',
-    icon: Plane,
+    badge: 'OT',
+    category: 'Travel & Mobility',
+    description:
+      'Streamlined booking coordination and responsive customer touchpoints for smooth journeys.',
+    href: '/services',
   },
   {
     id: 'bhattarai',
     name: 'Bhattarai Furniture',
-    monogram: 'BF',
-    category: 'Woodcraft & Interiors',
-    highlight:
-      'Craftsmanship presented cleanly with structured catalogs and tailored client inquiries.',
-    logoSrc: '/images/bhattarai.jpg',
-    icon: Armchair,
+    badge: 'BF',
+    category: 'Home & Craftsmanship',
+    description:
+      'Structured product showcases and clean catalog presentation for custom interior pieces.',
+    href: '/services',
   },
   {
     id: 'livo',
     name: 'Livo Furniture',
-    monogram: 'LF',
-    category: 'Modern Living Spaces',
-    highlight:
-      'Refined product presentation and fast browsing for contemporary home pieces.',
-    logoSrc: '/images/livo.jpg',
-    icon: Sofa,
+    badge: 'LF',
+    category: 'Modern Living',
+    description:
+      'Refined visual identity and organized storefront experience built for everyday shoppers.',
+    href: '/services',
   },
   {
     id: 'siya',
     name: 'Siya Steels',
-    monogram: 'SS',
-    category: 'Steel & Manufacturing',
-    highlight:
-      'Structured operational clarity and reliable systems built for heavy everyday demand.',
-    logoSrc: '/images/siya.jpg',
-    icon: Factory,
+    badge: 'SS',
+    category: 'Industrial & Materials',
+    description:
+      'Reliable inventory visibility and clear operational communication across supply channels.',
+    href: '/services',
   },
 ];
 
 export default function Partnerships() {
   const [activeId, setActiveId] = useState<string>(partners[0].id);
-  const current = partners.find((p) => p.id === activeId) ?? partners[0];
-  const ActiveIcon = current.icon;
+  const activePartner =
+    partners.find((item) => item.id === activeId) ?? partners[0];
 
   return (
-    <section className="relative overflow-hidden border-t border-[#241540] bg-[#080511] py-24">
-      <div className="pointer-events-none absolute top-1/2 left-1/2 h-96 w-[760px] -translate-x-1/2 -translate-y-1/2 rounded-full bg-[#7e22ce]/15 blur-[150px]" />
+    <section className="relative overflow-hidden border-y border-[#639CC5]/25 bg-white py-20 text-[#03203D]">
+      {/* Soft Stone Blue Ambient Glow */}
+      <div className="pointer-events-none absolute top-1/2 left-1/2 h-72 w-[680px] -translate-x-1/2 -translate-y-1/2 rounded-full bg-[#639CC5]/15 blur-[140px]" />
 
-      <div className="relative z-10 mx-auto max-w-5xl px-6">
-        <div className="text-center">
-          <span className="inline-block rounded-full border border-[#3b2366] bg-[#120a24] px-4 py-1 text-[11px] font-bold tracking-[0.22em] text-[#c084fc] uppercase">
-            Trusted Partnerships
+      <div className="relative z-10 mx-auto max-w-5xl px-6 text-center">
+        <span className="inline-flex items-center rounded-full border border-[#639CC5]/45 bg-[#E6EFF6] px-4 py-1.5 text-[11px] font-extrabold tracking-[0.22em] text-[#03203D] uppercase shadow-2xs">
+          Trusted Partnerships
+        </span>
+
+        <h2 className="mt-4 font-[family-name:var(--font-heading)] text-3xl font-extrabold tracking-tight text-[#03203D] sm:text-5xl">
+          Built With Our{' '}
+          <span className="bg-gradient-to-r from-[#03203D] via-[#2B638E] to-[#639CC5] bg-clip-text text-transparent">
+            Partners
           </span>
-          <h2 className="mt-4 font-[family-name:var(--font-heading)] text-3xl font-extrabold tracking-tight text-white sm:text-5xl">
-            Built With Our{' '}
-            <span className="bg-gradient-to-r from-[#d8b4fe] via-[#c084fc] to-[#a855f7] bg-clip-text text-transparent">
-              Partners
-            </span>
-          </h2>
-          <p className="mx-auto mt-3 max-w-xl text-sm leading-relaxed text-[#b8b2c8] sm:text-base">
-            Organizations and teams that rely on SynthBit for dependable
-            systems, clear workflows, and lasting tools.
-          </p>
-        </div>
+        </h2>
 
-        {/* Selector Bar */}
-        <div className="mt-10 flex flex-wrap items-center justify-center gap-2 rounded-2xl border border-[#2a194a] bg-[#120a24] p-2 sm:rounded-full">
+        <p className="mx-auto mt-3.5 max-w-2xl text-sm leading-relaxed text-[#03203D]/75 sm:text-base">
+          Organizations and teams that rely on SynthBit for dependable systems,
+          clear workflows, and lasting tools.
+        </p>
+
+        {/* Pill Tab Switcher Bar */}
+        <div className="mt-9 inline-flex max-w-full flex-wrap items-center justify-center gap-2 rounded-full border border-[#639CC5]/30 bg-[#F4F8FB] p-2 shadow-[0_10px_28px_-12px_rgba(3,32,61,0.14)]">
           {partners.map((partner) => {
-            const isSelected = partner.id === current.id;
+            const isSelected = partner.id === activePartner.id;
             return (
               <button
                 key={partner.id}
                 type="button"
-                onClick={() => setActiveId(partner.id)}
                 onMouseEnter={() => setActiveId(partner.id)}
-                className={`flex items-center gap-2 rounded-full px-4 py-2 text-xs font-bold tracking-wide transition-all duration-200 sm:text-sm ${
+                onFocus={() => setActiveId(partner.id)}
+                onClick={() => setActiveId(partner.id)}
+                className={`inline-flex cursor-pointer items-center gap-2.5 rounded-full px-4 py-2 text-xs font-bold transition-all duration-300 sm:text-sm ${
                   isSelected
-                    ? 'bg-gradient-to-r from-[#7e22ce] to-[#9333ea] text-white shadow-[0_0_20px_rgba(147,51,234,0.45)]'
-                    : 'text-[#b8b2c8] hover:bg-[#190e30] hover:text-white'
+                    ? 'bg-gradient-to-r from-[#03203D] via-[#1C4973] to-[#639CC5] text-white shadow-[0_6px_18px_-4px_rgba(3,32,61,0.35)]'
+                    : 'text-[#03203D]/75 hover:bg-[#E6EFF6] hover:text-[#03203D]'
                 }`}
               >
-                {partner.logoSrc ? (
-                  <img
-                    src={partner.logoSrc}
-                    alt={partner.name}
-                    className="h-5 w-5 rounded-full bg-white object-contain p-0.5"
-                  />
-                ) : (
-                  <span className="flex h-5 w-5 items-center justify-center rounded-full bg-white/10 text-[10px] font-extrabold text-[#d8b4fe]">
-                    {partner.monogram}
-                  </span>
-                )}
+                <span
+                  className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-[9px] font-black ${
+                    isSelected
+                      ? 'bg-white text-[#03203D]'
+                      : 'bg-[#E6EFF6] text-[#03203D]'
+                  }`}
+                >
+                  {partner.badge}
+                </span>
                 <span>{partner.name}</span>
               </button>
             );
           })}
         </div>
 
-        {/* Spotlight Card */}
+        {/* Active Partner Spotlight Card */}
         <div
-          key={current.id}
-          className="animate-word-cycle mt-8 rounded-2xl border border-[#2a194a] bg-[#130b24] p-7 shadow-[0_16px_45px_rgba(6,3,15,0.7)] sm:p-9"
+          key={activePartner.id}
+          className="animate-word-cycle mx-auto mt-7 max-w-4xl rounded-3xl border border-[#639CC5]/30 bg-[#F4F8FB] p-6 text-left shadow-[0_18px_45px_-16px_rgba(3,32,61,0.14)] sm:p-8"
         >
-          <div className="flex flex-col items-center justify-between gap-8 md:flex-row md:text-left">
-            <div className="flex h-32 w-52 shrink-0 items-center justify-center rounded-xl border border-[#2f1c52] bg-[#0b0617] p-4">
-              {current.logoSrc ? (
-                <img
-                  src={current.logoSrc}
-                  alt={current.name}
-                  className="max-h-full max-w-full rounded-lg bg-white/95 p-2 object-contain"
-                />
-              ) : (
-                <div className="flex flex-col items-center gap-2">
-                  <div className="flex h-12 w-12 items-center justify-center rounded-xl border border-[#3b2366] bg-[#170d2e] text-[#c084fc]">
-                    <ActiveIcon className="h-6 w-6" />
-                  </div>
-                  <span className="font-[family-name:var(--font-heading)] text-lg font-extrabold tracking-wider text-[#d8b4fe]">
-                    {current.monogram}
-                  </span>
-                </div>
-              )}
+          <div className="flex flex-col justify-between gap-6 sm:flex-row sm:items-center">
+            <div className="flex flex-col gap-5 sm:flex-row sm:items-center">
+              <div className="flex h-24 w-36 shrink-0 items-center justify-center rounded-2xl border border-[#639CC5]/35 bg-white px-4 shadow-2xs">
+                <span className="font-[family-name:var(--font-heading)] text-lg font-black tracking-tight text-[#03203D]">
+                  {activePartner.name.split(' ')[0]}
+                </span>
+              </div>
+
+              <div>
+                <span className="inline-flex items-center rounded-full border border-[#639CC5]/45 bg-[#E6EFF6] px-3 py-1 text-[10px] font-extrabold tracking-[0.2em] text-[#03203D] uppercase">
+                  {activePartner.category}
+                </span>
+
+                <h3 className="mt-2.5 font-[family-name:var(--font-heading)] text-xl font-extrabold text-[#03203D] sm:text-2xl">
+                  {activePartner.name}
+                </h3>
+
+                <p className="mt-1.5 max-w-xl text-sm leading-relaxed text-[#03203D]/75">
+                  {activePartner.description}
+                </p>
+              </div>
             </div>
 
-            <div className="flex-1 text-center md:text-left">
-              <span className="inline-block rounded-full border border-[#3b2366] bg-[#190e30] px-3 py-1 text-[11px] font-bold tracking-widest text-[#c084fc] uppercase">
-                {current.category}
-              </span>
-
-              <h3 className="mt-3 font-[family-name:var(--font-heading)] text-2xl font-extrabold text-white sm:text-3xl">
-                {current.name}
-              </h3>
-
-              <p className="mt-2.5 max-w-xl text-sm leading-relaxed text-[#b8b2c8] sm:text-base">
-                {current.highlight}
-              </p>
-            </div>
-
-            <div className="hidden shrink-0 items-center gap-1.5 rounded-xl border border-[#2f1c52] bg-[#180d2f] px-4 py-2 text-xs font-semibold text-[#d8b4fe] lg:inline-flex">
+            <Link
+              href={activePartner.href}
+              className="group/btn inline-flex shrink-0 items-center justify-center gap-1.5 self-start rounded-xl border border-[#639CC5]/45 bg-white px-4 py-2.5 text-xs font-extrabold text-[#03203D] transition-all duration-300 hover:border-[#03203D] hover:bg-[#03203D] hover:text-white sm:self-center"
+            >
               <span>Partner</span>
-              <ArrowUpRight className="h-4 w-4 text-[#c084fc]" />
-            </div>
+              <ArrowUpRight className="h-3.5 w-3.5 transition-transform duration-200 group-hover/btn:translate-x-0.5 group-hover/btn:-translate-y-0.5" />
+            </Link>
           </div>
         </div>
       </div>

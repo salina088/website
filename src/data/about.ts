@@ -105,6 +105,7 @@ export const aboutData = {
         description:
           "We work closely with clients as true partners, ensuring shared success at every step.",
         icon: "users",
+        
       },
     ] satisfies CoreValueItem[],
   },
