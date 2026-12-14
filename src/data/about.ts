@@ -46,7 +46,7 @@ export const aboutData = {
     lineFour: "Transformation.",
     description:
       "Syntbit Technology Pvt. Ltd. is a technology company delivering innovative IT services, custom software development, AI integration, and digital solutions that help businesses improve efficiency, grow, and adapt.",
-    heroImage: "/images/about/Collaborate.jpg",
+    heroImage: "/images/about/collaborate.jpg",
   },
   features: [
     {
