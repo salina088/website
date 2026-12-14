@@ -1,7 +1,6 @@
 "use client";
 
 import { useState } from "react";
-import Link from "next/link";
 import {
   ArrowRight,
   ChevronDown,
@@ -11,6 +10,7 @@ import {
   Star,
   Users,
 } from "lucide-react";
+import { EnrollModal, type TrainingProgramItem as ModalProgramItem } from "./EnrollModal";
 
 export interface TrainingProgramItem {
   id: string;
@@ -127,6 +127,8 @@ export function InternshipFeatures({
 }: InternshipFeaturesProps) {
   const [expandedIds, setExpandedIds] = useState<Record<string, boolean>>({});
   const [brokenImages, setBrokenImages] = useState<Record<string, boolean>>({});
+  const [selectedProgram, setSelectedProgram] =
+    useState<ModalProgramItem | null>(null);
 
   const toggleSeeMore = (id: string) => {
     setExpandedIds((prev) => ({ ...prev, [id]: !prev[id] }));
@@ -260,19 +262,30 @@ export function InternshipFeatures({
 
                 {/* Bottom Enroll Button */}
                 <div className="mt-4 pt-1">
-                  <Link
-                    href={program.href ?? "/contact"}
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setSelectedProgram({
+                        id: program.id,
+                        title: program.title,
+                      })
+                    }
                     className="flex w-full items-center justify-center gap-2 rounded-xl bg-[#10243d] px-4 py-2.5 text-sm font-semibold text-[#ffffff] shadow-[0_8px_18px_rgba(16,36,61,0.16)] transition-all hover:bg-[#0d2038]"
                   >
                     <span>Enroll Now</span>
                     <ArrowRight className="h-4 w-4 text-[#a9c4e3]" />
-                  </Link>
+                  </button>
                 </div>
               </article>
             );
           })}
         </div>
       </div>
+
+      <EnrollModal
+        program={selectedProgram}
+        onClose={() => setSelectedProgram(null)}
+      />
     </section>
   );
 }
