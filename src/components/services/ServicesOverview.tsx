@@ -712,20 +712,13 @@ export const ServicesOverview: React.FC = () => {
 
           <div className="mt-9 flex flex-wrap items-center justify-center gap-4">
             <Link
-              href="/contact"
+              href="/start-project"
               className="sb-cta-btn group/cta inline-flex items-center gap-2.5 rounded-full bg-[#10243d] px-7 py-3.5 text-xs sm:text-sm font-bold tracking-[0.04em] text-white shadow-[0_14px_30px_-12px_rgba(16,36,61,0.45)] transition-all duration-300 hover:-translate-y-0.5 hover:bg-[#1d3f69]"
             >
               <span>Start Your Project</span>
               <span className="transition-transform duration-300 group-hover/cta:translate-x-1">
                 →
               </span>
-            </Link>
-
-            <Link
-              href="/request-demo"
-              className="sb-cta-btn inline-flex items-center gap-2 rounded-full border border-[#5d8ec4] bg-white/85 px-7 py-3.5 text-xs sm:text-sm font-bold tracking-[0.04em] text-[#10243d] backdrop-blur-sm transition-all duration-300 hover:-translate-y-0.5 hover:border-[#10243d] hover:bg-white"
-            >
-              <span>Request a Demo</span>
             </Link>
           </div>
         </div>

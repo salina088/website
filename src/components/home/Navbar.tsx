@@ -11,6 +11,7 @@ const navLinks = [
   { name: 'Services', href: '/services' },
   { name: 'Training', href: '/training' },
   { name: 'Careers', href: '/careers' },
+  { name: 'Contact Us', href: '/contact' },
 ];
 
 export default function Navbar() {
@@ -65,7 +66,7 @@ export default function Navbar() {
         {/* CTA Button */}
         <div className="hidden md:block">
           <Link
-            href="/services"
+            href="/start-project"
             className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-[#5b6ee1] to-[#7c8ce0] px-5 py-2.5 text-sm font-semibold text-white shadow-[0_8px_20px_rgba(91,110,225,0.25)] transition-all hover:-translate-y-0.5 hover:from-[#4f62d6] hover:to-[#6d7ed8]"
           >
             <span>Start Project</span>
@@ -110,7 +111,7 @@ export default function Navbar() {
           })}
 
           <Link
-            href="/services"
+            href="/start-project"
             onClick={() => setMobileOpen(false)}
             className="mt-3 flex w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-[#5b6ee1] to-[#7c8ce0] px-4 py-2.5 text-sm font-semibold text-white shadow-[0_8px_20px_rgba(91,110,225,0.25)]"
           >
