@@ -7,13 +7,29 @@ export async function POST(req: Request) {
     await connectDB();
 
     const body = await req.json();
+    const fullName = String(body.fullName ?? "").trim();
+    const email = String(body.email ?? "").trim();
+    const phone = String(body.phone ?? "").trim();
+    const address = String(body.address ?? "").trim();
+    const course = String(body.course ?? body.programTitle ?? "").trim();
+    const programId = body.programId ? String(body.programId) : undefined;
+    const message = body.message ? String(body.message).trim() : undefined;
+
+    if (!fullName || !email || !phone || !address || !course) {
+      return NextResponse.json(
+        { success: false, message: "Please fill in all required fields." },
+        { status: 400 }
+      );
+    }
 
     const enrollment = await Enrollment.create({
-      fullName: body.fullName,
-      email: body.email,
-      phone: body.phone,
-      course: body.course,
-      message: body.message,
+      fullName,
+      email,
+      phone,
+      address,
+      course,
+      programId,
+      message,
     });
 
     return NextResponse.json(

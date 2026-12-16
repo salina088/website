@@ -24,6 +24,9 @@ const initialForm = {
 export function EnrollModal({ program, onClose }: EnrollModalProps) {
   const [form, setForm] = useState(initialForm);
   const [mounted, setMounted] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [successMessage, setSuccessMessage] = useState<string | null>(null);
 
   const formattedDate = new Date().toLocaleDateString("en-US", {
     month: "short",
@@ -52,12 +55,53 @@ export function EnrollModal({ program, onClose }: EnrollModalProps) {
     };
   }, [program, onClose]);
 
+  useEffect(() => {
+    setError(null);
+    setSuccessMessage(null);
+  }, [program]);
+
   if (!program || !mounted || typeof document === "undefined") return null;
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    setForm(initialForm);
-    onClose();
+    if (submitting) return;
+
+    setSubmitting(true);
+    setError(null);
+    setSuccessMessage(null);
+
+    try {
+      const res = await fetch("/api/enroll", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          fullName: form.fullName,
+          email: form.email,
+          phone: form.phone,
+          address: form.address,
+          course: program.title,
+          programId: program.id,
+        }),
+      });
+
+      const data = await res.json();
+
+      if (!res.ok || !data.success) {
+        throw new Error(data.message || "Failed to submit application.");
+      }
+
+      setForm(initialForm);
+      setSuccessMessage(data.message || "Enrollment submitted successfully!");
+
+      setTimeout(() => {
+        setSuccessMessage(null);
+        onClose();
+      }, 1000);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Something went wrong.");
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   return createPortal(
@@ -177,6 +221,18 @@ export function EnrollModal({ program, onClose }: EnrollModalProps) {
             />
           </div>
 
+          {error && (
+            <p className="rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-xs font-medium text-red-600">
+              {error}
+            </p>
+          )}
+
+          {successMessage && (
+            <p className="rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs font-medium text-emerald-700">
+              {successMessage}
+            </p>
+          )}
+
           {/* Info Box */}
           <div className="rounded-xl border border-[#83a9d7]/50 bg-[#eef4fc] px-3.5 py-2.5 text-xs text-[#10243d]">
             <p className="flex items-center gap-1.5 text-xs font-semibold text-[#10243d]">
@@ -194,18 +250,23 @@ export function EnrollModal({ program, onClose }: EnrollModalProps) {
           <div className="flex items-center justify-between gap-3 pt-1">
             <button
               type="button"
-              onClick={() => setForm(initialForm)}
-              className="rounded-xl border border-[#83a9d7]/60 bg-[#ffffff] px-4 py-1.5 text-xs font-semibold text-[#10243d] transition hover:bg-[#eef4fc]"
+              disabled={submitting}
+              onClick={() => {
+                setForm(initialForm);
+                setError(null);
+              }}
+              className="rounded-xl border border-[#83a9d7]/60 bg-[#ffffff] px-4 py-1.5 text-xs font-semibold text-[#10243d] transition hover:bg-[#eef4fc] disabled:opacity-50"
             >
               Clear form
             </button>
 
             <button
               type="submit"
-              className="inline-flex items-center gap-1.5 rounded-xl bg-[#10243d] px-4 py-1.5 text-xs font-semibold text-[#ffffff] shadow-[0_8px_20px_rgba(16,36,61,0.18)] transition hover:bg-[#0d2038]"
+              disabled={submitting}
+              className="inline-flex items-center gap-1.5 rounded-xl bg-[#10243d] px-4 py-1.5 text-xs font-semibold text-[#ffffff] shadow-[0_8px_20px_rgba(16,36,61,0.18)] transition hover:bg-[#0d2038] disabled:cursor-not-allowed disabled:opacity-60"
             >
               <Send className="h-3.5 w-3.5" />
-              <span>Submit Application</span>
+              <span>{submitting ? "Submitting..." : "Submit Application"}</span>
             </button>
           </div>
 
