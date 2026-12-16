@@ -17,10 +17,10 @@ const cached: MongooseCache = globalWithMongoose._mongooseCache ?? {
 globalWithMongoose._mongooseCache = cached;
 
 export async function connectDB(): Promise<typeof mongoose> {
-  const MONGODB_URI = process.env.MONGODB_URI;
+  const MONGODB_URI = process.env.MONGODB_URI?.trim();
 
   if (!MONGODB_URI) {
-    throw new Error("MONGODB_URI is not defined in .env.local");
+    throw new Error("MONGODB_URI is missing in .env.local");
   }
 
   if (cached.conn) {
@@ -28,11 +28,21 @@ export async function connectDB(): Promise<typeof mongoose> {
   }
 
   if (!cached.promise) {
-    cached.promise = mongoose.connect(MONGODB_URI, {
-      bufferCommands: false,
-    });
+    cached.promise = mongoose
+      .connect(MONGODB_URI, {
+        bufferCommands: false,
+      })
+      .catch((err) => {
+        cached.promise = null;
+        throw err;
+      });
   }
 
-  cached.conn = await cached.promise;
-  return cached.conn;
+  try {
+    cached.conn = await cached.promise;
+    return cached.conn;
+  } catch (err) {
+    cached.conn = null;
+    throw err;
+  }
 }

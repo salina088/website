@@ -12,7 +12,7 @@ export async function POST(req: Request) {
     const phone = String(body.phone ?? "").trim();
     const address = String(body.address ?? "").trim();
     const course = String(body.course ?? body.programTitle ?? "").trim();
-    const programId = body.programId ? String(body.programId) : undefined;
+    const programId = body.programId ? String(body.programId).trim() : undefined;
     const message = body.message ? String(body.message).trim() : undefined;
 
     if (!fullName || !email || !phone || !address || !course) {
@@ -35,7 +35,8 @@ export async function POST(req: Request) {
     return NextResponse.json(
       {
         success: true,
-        message: "Enrollment submitted successfully!",
+        message: `You are enrolled in ${course}!`,
+        enrollmentId: String(enrollment._id),
         data: enrollment,
       },
       { status: 201 }
@@ -43,8 +44,14 @@ export async function POST(req: Request) {
   } catch (error) {
     console.error("Enrollment Error:", error);
 
+    const reason =
+      error instanceof Error ? error.message : "Database connection or save error";
+
     return NextResponse.json(
-      { success: false, message: "Enrollment failed." },
+      {
+        success: false,
+        message: `Enrollment failed: ${reason}`,
+      },
       { status: 500 }
     );
   }
