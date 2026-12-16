@@ -19,15 +19,15 @@ const capabilityLinks = [
 
 export default function Footer() {
   return (
-    <footer className="relative overflow-hidden border-t border-[#639CC5]/25 bg-white pt-16 pb-10 text-[#03203D]">
-      <div className="pointer-events-none absolute top-0 left-1/2 h-56 w-[720px] -translate-x-1/2 -translate-y-1/2 rounded-full bg-[#639CC5]/18 blur-[130px]" />
+    <footer className="relative w-full overflow-x-clip border-t border-[#639CC5]/25 bg-white pt-14 pb-10 text-[#03203D]">
+      <div className="pointer-events-none absolute top-0 left-1/2 h-56 w-full max-w-[720px] -translate-x-1/2 -translate-y-1/2 rounded-full bg-[#639CC5]/18 blur-[130px]" />
 
-      <div className="relative z-10 mx-auto max-w-7xl px-6">
-        <div className="grid grid-cols-1 gap-10 border-b border-[#639CC5]/25 pb-12 md:grid-cols-12">
+      <div className="relative z-10 mx-auto w-full max-w-7xl px-4 sm:px-6 lg:px-8">
+        <div className="grid grid-cols-1 gap-10 border-b border-[#639CC5]/25 pb-12 sm:grid-cols-2 md:grid-cols-12">
           {/* Left: SynthBit Identity */}
-          <div className="md:col-span-5">
+          <div className="sm:col-span-2 md:col-span-5">
             <Link href="/" className="group inline-flex items-center gap-3.5">
-              <span className="relative flex h-11 w-11 items-center justify-center overflow-hidden rounded-2xl border border-[#639CC5]/50 bg-[#E6EFF6] p-0.5 shadow-xs transition-all duration-300 group-hover:scale-105 group-hover:border-[#03203D]">
+              <span className="relative flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-2xl border border-[#639CC5]/50 bg-[#E6EFF6] p-0.5 shadow-xs transition-all duration-300 group-hover:scale-105 group-hover:border-[#03203D]">
                 <img
                   src="/images/synthbit-logo.jpg"
                   alt="SynthBit Group Pvt. Ltd. logo"
@@ -97,7 +97,7 @@ export default function Footer() {
         <div className="mt-8 flex flex-col justify-between gap-4 text-xs text-[#03203D]/75 lg:flex-row lg:items-center">
           <div className="flex flex-wrap items-center gap-x-6 gap-y-2">
             <span className="inline-flex items-center gap-2 font-medium">
-              <MapPin className="h-3.5 w-3.5 text-[#639CC5]" />
+              <MapPin className="h-3.5 w-3.5 shrink-0 text-[#639CC5]" />
               <span>Butwal-06, Amarpath Rupandehi</span>
             </span>
 
@@ -105,7 +105,7 @@ export default function Footer() {
               href="tel:+9779857086391"
               className="inline-flex items-center gap-2 font-medium transition-colors hover:text-[#03203D]"
             >
-              <Phone className="h-3.5 w-3.5 text-[#639CC5]" />
+              <Phone className="h-3.5 w-3.5 shrink-0 text-[#639CC5]" />
               <span>+977 9857086391</span>
             </a>
 
@@ -113,7 +113,7 @@ export default function Footer() {
               href="mailto:synthbitgroup@gmail.com"
               className="inline-flex items-center gap-2 font-medium transition-colors hover:text-[#03203D]"
             >
-              <Mail className="h-3.5 w-3.5 text-[#639CC5]" />
+              <Mail className="h-3.5 w-3.5 shrink-0 text-[#639CC5]" />
               <span>synthbitgroup@gmail.com</span>
             </a>
           </div>

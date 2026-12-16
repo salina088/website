@@ -1,7 +1,13 @@
 'use client';
 
-import { useState } from 'react';
-import { ArrowRight, CheckCircle2, AlertCircle } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
+import {
+  ArrowRight,
+  CheckCircle2,
+  AlertCircle,
+  ChevronDown,
+  Check,
+} from 'lucide-react';
 
 interface FormValues {
   fullName: string;
@@ -44,7 +50,6 @@ function isMeaningfulText(text: string): boolean {
 
   if (words.length < 4) return false;
 
-  // Count words that look like real words (at least 2 letters, contain a vowel, and not 4+ repeated letters)
   const validWords = words.filter(
     (w) =>
       w.length >= 2 &&
@@ -66,10 +71,44 @@ export default function StartProjectForm() {
 
   const [errors, setErrors] = useState<FormErrors>({});
   const [loading, setLoading] = useState(false);
+  const [openDropdown, setOpenDropdown] = useState<'service' | 'budget' | null>(
+    null
+  );
   const [status, setStatus] = useState<{
     type: 'success' | 'error';
     text: string;
   } | null>(null);
+
+  const serviceRef = useRef<HTMLDivElement>(null);
+  const budgetRef = useRef<HTMLDivElement>(null);
+
+  // Close custom dropdown when clicking outside or pressing Escape
+  useEffect(() => {
+    const handleClickOutside = (event: MouseEvent) => {
+      const target = event.target as Node;
+      if (
+        serviceRef.current &&
+        !serviceRef.current.contains(target) &&
+        budgetRef.current &&
+        !budgetRef.current.contains(target)
+      ) {
+        setOpenDropdown(null);
+      }
+    };
+
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        setOpenDropdown(null);
+      }
+    };
+
+    document.addEventListener('mousedown', handleClickOutside);
+    document.addEventListener('keydown', handleKeyDown);
+    return () => {
+      document.removeEventListener('mousedown', handleClickOutside);
+      document.removeEventListener('keydown', handleKeyDown);
+    };
+  }, []);
 
   const validateField = (name: keyof FormValues, value: string): string => {
     const trimmed = value.trim();
@@ -124,9 +163,7 @@ export default function StartProjectForm() {
   };
 
   const handleChange = (
-    e: React.ChangeEvent<
-      HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement
-    >
+    e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>
   ) => {
     const { name, value } = e.target;
     const fieldName = name as keyof FormValues;
@@ -141,10 +178,17 @@ export default function StartProjectForm() {
     }
   };
 
+  const handleSelectOption = (fieldName: 'service' | 'budget', value: string) => {
+    setFormData((prev) => ({ ...prev, [fieldName]: value }));
+    setOpenDropdown(null);
+    setErrors((prev) => ({
+      ...prev,
+      [fieldName]: validateField(fieldName, value),
+    }));
+  };
+
   const handleBlur = (
-    e: React.FocusEvent<
-      HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement
-    >
+    e: React.FocusEvent<HTMLInputElement | HTMLTextAreaElement>
   ) => {
     const fieldName = e.target.name as keyof FormValues;
     setErrors((prev) => ({
@@ -242,7 +286,7 @@ export default function StartProjectForm() {
             onChange={handleChange}
             onBlur={handleBlur}
             placeholder="Salina Shrestha"
-            className={`w-full rounded-xl border px-4 py-2.5 text-sm text-[#182033] outline-none transition ${
+            className={`w-full rounded-xl border px-4 py-2.5 text-[15px] text-[#182033] outline-none transition ${
               errors.fullName
                 ? 'border-red-400 bg-red-50/40 focus:border-red-500'
                 : 'border-[#5b6ee1]/20 bg-[#f8f9ff]/50 focus:border-[#5b6ee1] focus:bg-white'
@@ -270,7 +314,7 @@ export default function StartProjectForm() {
             onChange={handleChange}
             onBlur={handleBlur}
             placeholder="you@company.com"
-            className={`w-full rounded-xl border px-4 py-2.5 text-sm text-[#182033] outline-none transition ${
+            className={`w-full rounded-xl border px-4 py-2.5 text-[15px] text-[#182033] outline-none transition ${
               errors.email
                 ? 'border-red-400 bg-red-50/40 focus:border-red-500'
                 : 'border-[#5b6ee1]/20 bg-[#f8f9ff]/50 focus:border-[#5b6ee1] focus:bg-white'
@@ -284,28 +328,70 @@ export default function StartProjectForm() {
         </div>
       </div>
 
+      {/* Custom Responsive Dropdowns (Consistent readable size across all laptops) */}
       <div className="grid gap-5 sm:grid-cols-2">
-        <div>
+        {/* Service Needed Dropdown */}
+        <div ref={serviceRef} className="relative">
           <label
-            htmlFor="service"
+            id="service-label"
             className="mb-1.5 block text-sm font-semibold text-[#182033]"
           >
             Service Needed *
           </label>
-          <select
-            id="service"
-            name="service"
-            value={formData.service}
-            onChange={handleChange}
-            onBlur={handleBlur}
-            className="w-full rounded-xl border border-[#5b6ee1]/20 bg-[#f8f9ff]/50 px-4 py-2.5 text-sm text-[#182033] outline-none transition focus:border-[#5b6ee1] focus:bg-white"
+          <button
+            type="button"
+            aria-haspopup="listbox"
+            aria-expanded={openDropdown === 'service'}
+            aria-labelledby="service-label"
+            onClick={() =>
+              setOpenDropdown((prev) =>
+                prev === 'service' ? null : 'service'
+              )
+            }
+            className={`flex w-full cursor-pointer items-center justify-between rounded-xl border px-4 py-2.5 text-left text-[15px] font-medium text-[#182033] outline-none transition ${
+              openDropdown === 'service'
+                ? 'border-[#5b6ee1] bg-white ring-2 ring-[#5b6ee1]/15'
+                : 'border-[#5b6ee1]/20 bg-[#f8f9ff]/50 hover:border-[#5b6ee1]/50 focus:border-[#5b6ee1] focus:bg-white'
+            }`}
           >
-            {VALID_SERVICES.map((item) => (
-              <option key={item} value={item}>
-                {item}
-              </option>
-            ))}
-          </select>
+            <span className="truncate">{formData.service}</span>
+            <ChevronDown
+              className={`ml-2 h-4 w-4 shrink-0 text-[#52607a] transition-transform duration-200 ${
+                openDropdown === 'service' ? 'rotate-180 text-[#5b6ee1]' : ''
+              }`}
+            />
+          </button>
+
+          {openDropdown === 'service' && (
+            <ul
+              role="listbox"
+              aria-labelledby="service-label"
+              className="absolute right-0 left-0 z-30 mt-1.5 max-h-60 overflow-y-auto rounded-xl border border-[#5b6ee1]/25 bg-white py-1.5 shadow-[0_14px_32px_rgba(24,32,51,0.14)]"
+            >
+              {VALID_SERVICES.map((item) => {
+                const isSelected = formData.service === item;
+                return (
+                  <li key={item} role="option" aria-selected={isSelected}>
+                    <button
+                      type="button"
+                      onClick={() => handleSelectOption('service', item)}
+                      className={`flex w-full cursor-pointer items-center justify-between px-4 py-2.5 text-left text-[15px] transition-colors ${
+                        isSelected
+                          ? 'bg-[#5b6ee1]/10 font-semibold text-[#5b6ee1]'
+                          : 'font-medium text-[#182033] hover:bg-[#f8f9ff]'
+                      }`}
+                    >
+                      <span>{item}</span>
+                      {isSelected && (
+                        <Check className="h-4 w-4 shrink-0 text-[#5b6ee1]" />
+                      )}
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+
           {errors.service && (
             <p className="mt-1 text-xs font-medium text-red-600">
               {errors.service}
@@ -313,27 +399,66 @@ export default function StartProjectForm() {
           )}
         </div>
 
-        <div>
+        {/* Estimated Budget Dropdown */}
+        <div ref={budgetRef} className="relative">
           <label
-            htmlFor="budget"
+            id="budget-label"
             className="mb-1.5 block text-sm font-semibold text-[#182033]"
           >
             Estimated Budget *
           </label>
-          <select
-            id="budget"
-            name="budget"
-            value={formData.budget}
-            onChange={handleChange}
-            onBlur={handleBlur}
-            className="w-full rounded-xl border border-[#5b6ee1]/20 bg-[#f8f9ff]/50 px-4 py-2.5 text-sm text-[#182033] outline-none transition focus:border-[#5b6ee1] focus:bg-white"
+          <button
+            type="button"
+            aria-haspopup="listbox"
+            aria-expanded={openDropdown === 'budget'}
+            aria-labelledby="budget-label"
+            onClick={() =>
+              setOpenDropdown((prev) => (prev === 'budget' ? null : 'budget'))
+            }
+            className={`flex w-full cursor-pointer items-center justify-between rounded-xl border px-4 py-2.5 text-left text-[15px] font-medium text-[#182033] outline-none transition ${
+              openDropdown === 'budget'
+                ? 'border-[#5b6ee1] bg-white ring-2 ring-[#5b6ee1]/15'
+                : 'border-[#5b6ee1]/20 bg-[#f8f9ff]/50 hover:border-[#5b6ee1]/50 focus:border-[#5b6ee1] focus:bg-white'
+            }`}
           >
-            {VALID_BUDGETS.map((item) => (
-              <option key={item} value={item}>
-                {item}
-              </option>
-            ))}
-          </select>
+            <span className="truncate">{formData.budget}</span>
+            <ChevronDown
+              className={`ml-2 h-4 w-4 shrink-0 text-[#52607a] transition-transform duration-200 ${
+                openDropdown === 'budget' ? 'rotate-180 text-[#5b6ee1]' : ''
+              }`}
+            />
+          </button>
+
+          {openDropdown === 'budget' && (
+            <ul
+              role="listbox"
+              aria-labelledby="budget-label"
+              className="absolute right-0 left-0 z-30 mt-1.5 max-h-60 overflow-y-auto rounded-xl border border-[#5b6ee1]/25 bg-white py-1.5 shadow-[0_14px_32px_rgba(24,32,51,0.14)]"
+            >
+              {VALID_BUDGETS.map((item) => {
+                const isSelected = formData.budget === item;
+                return (
+                  <li key={item} role="option" aria-selected={isSelected}>
+                    <button
+                      type="button"
+                      onClick={() => handleSelectOption('budget', item)}
+                      className={`flex w-full cursor-pointer items-center justify-between px-4 py-2.5 text-left text-[15px] transition-colors ${
+                        isSelected
+                          ? 'bg-[#5b6ee1]/10 font-semibold text-[#5b6ee1]'
+                          : 'font-medium text-[#182033] hover:bg-[#f8f9ff]'
+                      }`}
+                    >
+                      <span>{item}</span>
+                      {isSelected && (
+                        <Check className="h-4 w-4 shrink-0 text-[#5b6ee1]" />
+                      )}
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+
           {errors.budget && (
             <p className="mt-1 text-xs font-medium text-red-600">
               {errors.budget}
@@ -362,7 +487,7 @@ export default function StartProjectForm() {
           onChange={handleChange}
           onBlur={handleBlur}
           placeholder="Describe your project goals, features, and expected timeline (at least 20 characters)..."
-          className={`w-full rounded-xl border px-4 py-2.5 text-sm text-[#182033] outline-none transition ${
+          className={`w-full rounded-xl border px-4 py-2.5 text-[15px] text-[#182033] outline-none transition ${
             errors.details
               ? 'border-red-400 bg-red-50/40 focus:border-red-500'
               : 'border-[#5b6ee1]/20 bg-[#f8f9ff]/50 focus:border-[#5b6ee1] focus:bg-white'

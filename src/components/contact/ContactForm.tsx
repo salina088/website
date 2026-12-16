@@ -225,7 +225,7 @@ export default function ContactForm() {
             onChange={handleChange}
             onBlur={handleBlur}
             placeholder="Salina Shrestha"
-            className={`w-full rounded-xl border px-4 py-2.5 text-sm text-[#182033] outline-none transition ${
+            className={`w-full rounded-xl border px-4 py-2.5 text-[15px] text-[#182033] outline-none transition ${
               errors.fullName
                 ? 'border-red-400 bg-red-50/40 focus:border-red-500'
                 : 'border-[#5b6ee1]/20 bg-[#f8f9ff]/50 focus:border-[#5b6ee1] focus:bg-white'
@@ -253,7 +253,7 @@ export default function ContactForm() {
             onChange={handleChange}
             onBlur={handleBlur}
             placeholder="you@example.com"
-            className={`w-full rounded-xl border px-4 py-2.5 text-sm text-[#182033] outline-none transition ${
+            className={`w-full rounded-xl border px-4 py-2.5 text-[15px] text-[#182033] outline-none transition ${
               errors.email
                 ? 'border-red-400 bg-red-50/40 focus:border-red-500'
                 : 'border-[#5b6ee1]/20 bg-[#f8f9ff]/50 focus:border-[#5b6ee1] focus:bg-white'
@@ -283,7 +283,7 @@ export default function ContactForm() {
             onChange={handleChange}
             onBlur={handleBlur}
             placeholder="+977 98XXXXXXXX"
-            className={`w-full rounded-xl border px-4 py-2.5 text-sm text-[#182033] outline-none transition ${
+            className={`w-full rounded-xl border px-4 py-2.5 text-[15px] text-[#182033] outline-none transition ${
               errors.phone
                 ? 'border-red-400 bg-red-50/40 focus:border-red-500'
                 : 'border-[#5b6ee1]/20 bg-[#f8f9ff]/50 focus:border-[#5b6ee1] focus:bg-white'
@@ -311,7 +311,7 @@ export default function ContactForm() {
             onChange={handleChange}
             onBlur={handleBlur}
             placeholder="General Inquiry / Partnership"
-            className={`w-full rounded-xl border px-4 py-2.5 text-sm text-[#182033] outline-none transition ${
+            className={`w-full rounded-xl border px-4 py-2.5 text-[15px] text-[#182033] outline-none transition ${
               errors.subject
                 ? 'border-red-400 bg-red-50/40 focus:border-red-500'
                 : 'border-[#5b6ee1]/20 bg-[#f8f9ff]/50 focus:border-[#5b6ee1] focus:bg-white'
@@ -345,7 +345,7 @@ export default function ContactForm() {
           onChange={handleChange}
           onBlur={handleBlur}
           placeholder="How can SynthBit help you?"
-          className={`w-full rounded-xl border px-4 py-2.5 text-sm text-[#182033] outline-none transition ${
+          className={`w-full rounded-xl border px-4 py-2.5 text-[15px] text-[#182033] outline-none transition ${
             errors.message
               ? 'border-red-400 bg-red-50/40 focus:border-red-500'
               : 'border-[#5b6ee1]/20 bg-[#f8f9ff]/50 focus:border-[#5b6ee1] focus:bg-white'

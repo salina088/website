@@ -7,9 +7,20 @@
   --pure-white: #FFFFFF;
 }
 
-body {
-  background-color: #F4F8FB;
-  color: #03203D;
+@layer base {
+  html,
+  body {
+    width: 100%;
+    max-width: 100%;
+    overflow-x: clip;
+    margin: 0;
+    padding: 0;
+  }
+
+  body {
+    background-color: #F4F8FB;
+    color: #03203D;
+  }
 }
 
 @keyframes wordCycle {
