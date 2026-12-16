@@ -1,23 +1,12 @@
 "use client";
 
-import { useEffect, useState, type FormEvent } from "react";
-import {
-  Calendar,
-  CheckCircle2,
-  Clock,
-  FileText,
-  Mail,
-  MapPin,
-  Phone,
-  Send,
-  User,
-  X,
-} from "lucide-react";
+import { useEffect, useState } from "react";
+import { createPortal } from "react-dom";
+import { Calendar, Clock, FileText, Mail, MapPin, Phone, Send, User, X } from "lucide-react";
 
 export interface TrainingProgramItem {
   id: string;
   title: string;
-  badge?: string;
 }
 
 interface EnrollModalProps {
@@ -25,169 +14,72 @@ interface EnrollModalProps {
   onClose: () => void;
 }
 
-interface FormValues {
-  fullName: string;
-  email: string;
-  phone: string;
-  address: string;
-}
-
-interface FormErrors {
-  fullName?: string;
-  email?: string;
-  phone?: string;
-  address?: string;
-}
-
-const INITIAL_VALUES: FormValues = {
+const initialForm = {
   fullName: "",
   email: "",
   phone: "",
   address: "",
 };
 
-function formatDailyDate(): string {
-  return new Intl.DateTimeFormat("en-US", {
+export function EnrollModal({ program, onClose }: EnrollModalProps) {
+  const [form, setForm] = useState(initialForm);
+  const [mounted, setMounted] = useState(false);
+
+  const formattedDate = new Date().toLocaleDateString("en-US", {
     month: "short",
     day: "numeric",
     year: "numeric",
-  }).format(new Date());
-}
-
-export function EnrollModal({ program, onClose }: EnrollModalProps) {
-  const [values, setValues] = useState<FormValues>(INITIAL_VALUES);
-  const [currentDate, setCurrentDate] = useState<string>(formatDailyDate);
-  const [errors, setErrors] = useState<FormErrors>({});
-  const [touched, setTouched] = useState<Record<keyof FormValues, boolean>>({
-    fullName: false,
-    email: false,
-    phone: false,
-    address: false,
   });
-  const [submitted, setSubmitted] = useState(false);
+
+  useEffect(() => {
+    setMounted(true);
+  }, []);
 
   useEffect(() => {
     if (!program) return;
-    setValues(INITIAL_VALUES);
-    setCurrentDate(formatDailyDate());
-    setErrors({});
-    setTouched({
-      fullName: false,
-      email: false,
-      phone: false,
-      address: false,
-    });
-    setSubmitted(false);
-  }, [program]);
 
-  if (!program) return null;
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") onClose();
+    };
 
-  const validate = (draft: FormValues): FormErrors => {
-    const nextErrors: FormErrors = {};
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    window.addEventListener("keydown", handleKeyDown);
 
-    const trimmedName = draft.fullName.trim();
-    if (!trimmedName) {
-      nextErrors.fullName = "Full name is required.";
-    } else if (trimmedName.length < 2) {
-      nextErrors.fullName = "Please enter at least 2 characters.";
-    }
+    return () => {
+      document.body.style.overflow = prevOverflow;
+      window.removeEventListener("keydown", handleKeyDown);
+    };
+  }, [program, onClose]);
 
-    const trimmedEmail = draft.email.trim();
-    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-    if (!trimmedEmail) {
-      nextErrors.email = "Email address is required.";
-    } else if (!emailRegex.test(trimmedEmail)) {
-      nextErrors.email = "Please enter a valid email address.";
-    }
+  if (!program || !mounted || typeof document === "undefined") return null;
 
-    const trimmedPhone = draft.phone.trim();
-    const digitsOnly = trimmedPhone.replace(/\D/g, "");
-    if (!trimmedPhone) {
-      nextErrors.phone = "Phone number is required.";
-    } else if (digitsOnly.length < 7 || digitsOnly.length > 15) {
-      nextErrors.phone = "Enter a valid phone number (7–15 digits).";
-    }
-
-    const trimmedAddress = draft.address.trim();
-    if (!trimmedAddress) {
-      nextErrors.address = "Address is required.";
-    } else if (trimmedAddress.length < 5) {
-      nextErrors.address = "Please enter your street, city, or area.";
-    }
-
-    return nextErrors;
-  };
-
-  const handleFieldChange = (field: keyof FormValues, value: string) => {
-    const updated = { ...values, [field]: value };
-    setValues(updated);
-    if (touched[field]) {
-      const nextErrors = validate(updated);
-      setErrors((prev) => ({ ...prev, [field]: nextErrors[field] }));
-    }
-  };
-
-  const handleFieldBlur = (field: keyof FormValues) => {
-    setTouched((prev) => ({ ...prev, [field]: true }));
-    const nextErrors = validate(values);
-    setErrors((prev) => ({ ...prev, [field]: nextErrors[field] }));
-  };
-
-  const handleClearForm = () => {
-    setValues(INITIAL_VALUES);
-    setCurrentDate(formatDailyDate());
-    setErrors({});
-    setTouched({
-      fullName: false,
-      email: false,
-      phone: false,
-      address: false,
-    });
-    setSubmitted(false);
-  };
-
-  const handleSubmit = (e: FormEvent<HTMLFormElement>) => {
+  const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    setTouched({
-      fullName: true,
-      email: true,
-      phone: true,
-      address: true,
-    });
-    const validationErrors = validate(values);
-    setErrors(validationErrors);
-
-    if (Object.keys(validationErrors).length === 0) {
-      setSubmitted(true);
-    }
+    setForm(initialForm);
+    onClose();
   };
 
-  return (
+  return createPortal(
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-[#10243d]/45 p-4 backdrop-blur-xs overflow-y-auto"
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="enroll-modal-title"
+      className="fixed inset-0 z-[9999] flex h-dvh w-screen items-center justify-center overflow-hidden bg-[#10243d]/55 p-3 backdrop-blur-[2px] sm:p-4"
       onClick={onClose}
     >
       <div
-        className="relative my-auto w-full max-w-xl overflow-hidden rounded-3xl border border-[#83a9d7]/65 bg-gradient-to-b from-[#ffffff] via-[#f7f8fb] to-[#eef4fc]/70 p-6 shadow-[0_24px_64px_rgba(16,36,61,0.22)] sm:p-8"
+        className="max-h-[94dvh] w-full max-w-lg overflow-y-auto rounded-2xl border border-[#83a9d7]/60 bg-[#f7f9fc] p-4 shadow-[0_24px_60px_rgba(16,36,61,0.28)] sm:p-5"
         onClick={(e) => e.stopPropagation()}
       >
-        {/* Header Row */}
-        <div className="flex items-start justify-between gap-3 border-b border-[#dce5f1] pb-4">
-          <div className="flex items-start gap-3">
-            <span className="mt-0.5 flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-[#83a9d7]/50 bg-[#eef4fc] text-[#3569a6]">
-              <FileText className="h-5 w-5" />
-            </span>
+        {/* Top Header */}
+        <div className="flex items-start justify-between gap-3 border-b border-[#83a9d7]/30 pb-2.5">
+          <div className="flex items-start gap-2.5">
+            <div className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-[#83a9d7]/50 bg-[#eef4fc] text-[#3569a6]">
+              <FileText className="h-3.5 w-3.5" />
+            </div>
             <div>
-              <h2
-                id="enroll-modal-title"
-                className="font-[family-name:var(--font-heading)] text-xl font-extrabold text-[#10243d] sm:text-2xl"
-              >
+              <h2 className="text-base font-bold leading-tight text-[#10243d] sm:text-lg">
                 Apply for Training
               </h2>
-              <p className="mt-1 text-xs text-[#64758a] sm:text-sm">
+              <p className="mt-0.5 text-[11px] leading-snug text-[#64758a] sm:text-xs">
                 Please fill out the form below to register for{" "}
                 <strong className="font-semibold text-[#10243d]">
                   {program.title}
@@ -196,234 +88,135 @@ export function EnrollModal({ program, onClose }: EnrollModalProps) {
             </div>
           </div>
 
-          <div className="flex shrink-0 items-center gap-2">
-            <span className="hidden items-center gap-1.5 rounded-full border border-[#83a9d7]/55 bg-[#eef4fc] px-3 py-1 font-mono text-[11px] font-semibold text-[#10243d] sm:inline-flex">
-              <Calendar className="h-3.5 w-3.5 text-[#3569a6]" />
-              <span>{currentDate}</span>
+          <div className="flex shrink-0 items-center gap-1.5">
+            <span className="inline-flex items-center gap-1 rounded-full border border-[#83a9d7]/60 bg-[#ffffff] px-2.5 py-0.5 font-mono text-[11px] font-medium text-[#10243d]">
+              <Calendar className="h-3 w-3 text-[#3569a6]" />
+              {formattedDate}
             </span>
+
             <button
               type="button"
               onClick={onClose}
-              aria-label="Close enrollment modal"
-              className="flex h-8 w-8 items-center justify-center rounded-xl border border-[#83a9d7]/50 bg-[#ffffff] text-[#4c617a] transition-colors hover:border-[#3569a6] hover:bg-[#eef4fc] hover:text-[#10243d]"
+              aria-label="Close modal"
+              className="flex h-7 w-7 items-center justify-center rounded-full border border-[#83a9d7]/50 bg-[#ffffff] text-[#64758a] transition hover:bg-[#eef4fc] hover:text-[#10243d]"
             >
-              <X className="h-4 w-4" />
+              <X className="h-3.5 w-3.5" />
             </button>
           </div>
         </div>
 
-        {submitted ? (
-          <div className="py-8 text-center">
-            <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-[#eef4fc] text-[#15803d]">
-              <CheckCircle2 className="h-6 w-6" />
-            </div>
-            <h3 className="mt-4 font-[family-name:var(--font-heading)] text-xl font-extrabold text-[#10243d]">
-              Application Received, {values.fullName.trim()}!
-            </h3>
-            <p className="mx-auto mt-2 max-w-md text-sm leading-relaxed text-[#64758a]">
-              We&apos;ve registered your interest in{" "}
-              <strong className="text-[#10243d]">{program.title}</strong> on{" "}
-              <strong className="text-[#10243d]">{currentDate}</strong> and
-              will send updates to{" "}
-              <strong className="text-[#10243d]">{values.email.trim()}</strong>.
-            </p>
-            <div className="mt-6 flex flex-wrap items-center justify-center gap-3">
-              <button
-                type="button"
-                onClick={handleClearForm}
-                className="rounded-xl border border-[#83a9d7]/65 bg-[#ffffff] px-4 py-2.5 text-sm font-semibold text-[#10243d] transition-colors hover:bg-[#eef4fc]"
-              >
-                Submit Another
-              </button>
-              <button
-                type="button"
-                onClick={onClose}
-                className="rounded-xl bg-[#10243d] px-6 py-2.5 text-sm font-semibold text-[#ffffff] shadow-[0_10px_22px_rgba(16,36,61,0.16)] transition-all hover:bg-[#0d2038]"
-              >
-                Done
-              </button>
-            </div>
+        {/* Form */}
+        <form onSubmit={handleSubmit} className="mt-3 space-y-2.5">
+          <div>
+            <label className="flex items-center gap-1.5 text-xs font-semibold text-[#10243d]">
+              <User className="h-3.5 w-3.5 text-[#3569a6]" />
+              <span>Full name</span>
+              <span className="text-red-500">*</span>
+            </label>
+            <input
+              type="text"
+              required
+              value={form.fullName}
+              onChange={(e) => setForm({ ...form, fullName: e.target.value })}
+              placeholder="Enter your full name"
+              className="mt-1 w-full rounded-xl border border-[#83a9d7]/60 bg-[#ffffff] px-3 py-1.5 text-xs text-[#10243d] placeholder:text-[#94a3b8] focus:border-[#3569a6] focus:outline-none sm:text-sm"
+            />
           </div>
-        ) : (
-          <form onSubmit={handleSubmit} noValidate className="mt-5 space-y-4">
-            {/* Full Name */}
-            <div>
-              <label
-                htmlFor="enroll-fullname"
-                className="flex items-center gap-1.5 text-xs font-bold text-[#10243d] sm:text-sm"
-              >
-                <User className="h-3.5 w-3.5 text-[#3569a6]" />
-                <span>Full name</span>
-                <span className="text-[#dc2626]">*</span>
-              </label>
-              <input
-                id="enroll-fullname"
-                type="text"
-                value={values.fullName}
-                onChange={(e) => handleFieldChange("fullName", e.target.value)}
-                onBlur={() => handleFieldBlur("fullName")}
-                placeholder="Enter your full name"
-                aria-invalid={Boolean(errors.fullName)}
-                className={`mt-1.5 w-full rounded-xl border bg-[#ffffff] px-3.5 py-2.5 text-sm text-[#10243d] placeholder:text-[#8fa0b5] focus:outline-none ${
-                  errors.fullName
-                    ? "border-[#dc2626] focus:border-[#dc2626]"
-                    : "border-[#83a9d7]/60 focus:border-[#3569a6]"
-                }`}
-              />
-              {errors.fullName && (
-                <p className="mt-1 text-xs font-medium text-[#dc2626]">
-                  {errors.fullName}
-                </p>
-              )}
-            </div>
 
-            {/* Email Address */}
-            <div>
-              <label
-                htmlFor="enroll-email"
-                className="flex items-center gap-1.5 text-xs font-bold text-[#10243d] sm:text-sm"
-              >
-                <Mail className="h-3.5 w-3.5 text-[#3569a6]" />
-                <span>Email address</span>
-                <span className="text-[#dc2626]">*</span>
-              </label>
-              <input
-                id="enroll-email"
-                type="email"
-                value={values.email}
-                onChange={(e) => handleFieldChange("email", e.target.value)}
-                onBlur={() => handleFieldBlur("email")}
-                placeholder="you@example.com"
-                aria-invalid={Boolean(errors.email)}
-                className={`mt-1.5 w-full rounded-xl border bg-[#ffffff] px-3.5 py-2.5 text-sm text-[#10243d] placeholder:text-[#8fa0b5] focus:outline-none ${
-                  errors.email
-                    ? "border-[#dc2626] focus:border-[#dc2626]"
-                    : "border-[#83a9d7]/60 focus:border-[#3569a6]"
-                }`}
-              />
-              <p className="mt-1 text-xs text-[#64758a]">
-                We&apos;ll send confirmation and updates to this email
-              </p>
-              {errors.email && (
-                <p className="mt-0.5 text-xs font-medium text-[#dc2626]">
-                  {errors.email}
-                </p>
-              )}
-            </div>
-
-            {/* Phone Number */}
-            <div>
-              <label
-                htmlFor="enroll-phone"
-                className="flex items-center gap-1.5 text-xs font-bold text-[#10243d] sm:text-sm"
-              >
-                <Phone className="h-3.5 w-3.5 text-[#3569a6]" />
-                <span>Phone number</span>
-                <span className="text-[#dc2626]">*</span>
-              </label>
-              <input
-                id="enroll-phone"
-                type="tel"
-                value={values.phone}
-                onChange={(e) => handleFieldChange("phone", e.target.value)}
-                onBlur={() => handleFieldBlur("phone")}
-                placeholder="+977 98XXXXXXXX"
-                aria-invalid={Boolean(errors.phone)}
-                className={`mt-1.5 w-full rounded-xl border bg-[#ffffff] px-3.5 py-2.5 text-sm text-[#10243d] placeholder:text-[#8fa0b5] focus:outline-none ${
-                  errors.phone
-                    ? "border-[#dc2626] focus:border-[#dc2626]"
-                    : "border-[#83a9d7]/60 focus:border-[#3569a6]"
-                }`}
-              />
-              <p className="mt-1 text-xs text-[#64758a]">
-                Include area or country code for direct contact
-              </p>
-              {errors.phone && (
-                <p className="mt-0.5 text-xs font-medium text-[#dc2626]">
-                  {errors.phone}
-                </p>
-              )}
-            </div>
-
-            {/* Address */}
-            <div>
-              <label
-                htmlFor="enroll-address"
-                className="flex items-center gap-1.5 text-xs font-bold text-[#10243d] sm:text-sm"
-              >
-                <MapPin className="h-3.5 w-3.5 text-[#3569a6]" />
-                <span>Address</span>
-                <span className="text-[#dc2626]">*</span>
-              </label>
-              <textarea
-                id="enroll-address"
-                rows={3}
-                value={values.address}
-                onChange={(e) => handleFieldChange("address", e.target.value)}
-                onBlur={() => handleFieldBlur("address")}
-                placeholder="Enter your full address (street, city, postal code)"
-                aria-invalid={Boolean(errors.address)}
-                className={`mt-1.5 w-full rounded-xl border bg-[#ffffff] px-3.5 py-2.5 text-sm text-[#10243d] placeholder:text-[#8fa0b5] focus:outline-none ${
-                  errors.address
-                    ? "border-[#dc2626] focus:border-[#dc2626]"
-                    : "border-[#83a9d7]/60 focus:border-[#3569a6]"
-                }`}
-              />
-              {errors.address && (
-                <p className="mt-1 text-xs font-medium text-[#dc2626]">
-                  {errors.address}
-                </p>
-              )}
-            </div>
-
-            {/* What Happens Next Card */}
-            <div className="rounded-2xl border border-[#83a9d7]/45 bg-[#eef4fc]/80 p-4">
-              <div className="flex items-center gap-2 text-xs font-bold text-[#10243d] sm:text-sm">
-                <Clock className="h-4 w-4 text-[#3569a6]" />
-                <span>What happens next?</span>
-              </div>
-              <ol className="mt-2.5 space-y-1.5 text-xs text-[#4c617a] sm:text-sm">
-                <li>
-                  <span className="font-bold text-[#3569a6]">1.</span>{" "}
-                  You&apos;ll receive a confirmation email within 24 hours
-                </li>
-                <li>
-                  <span className="font-bold text-[#3569a6]">2.</span> Our
-                  team will review your application
-                </li>
-                <li>
-                  <span className="font-bold text-[#3569a6]">3.</span>{" "}
-                  We&apos;ll contact you with further details about the training
-                </li>
-              </ol>
-            </div>
-
-            {/* Footer Actions */}
-            <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
-              <button
-                type="button"
-                onClick={handleClearForm}
-                className="rounded-xl border border-[#83a9d7]/55 bg-[#ffffff] px-4 py-2.5 text-xs font-semibold text-[#4c617a] transition-colors hover:border-[#3569a6] hover:bg-[#eef4fc] hover:text-[#10243d] sm:text-sm"
-              >
-                Clear form
-              </button>
-
-              <button
-                type="submit"
-                className="inline-flex items-center gap-2 rounded-xl bg-[#10243d] px-5 py-2.5 text-xs font-semibold text-[#ffffff] shadow-[0_10px_22px_rgba(16,36,61,0.18)] transition-all hover:bg-[#0d2038] sm:text-sm"
-              >
-                <Send className="h-4 w-4 text-[#a9c4e3]" />
-                <span>Submit Application</span>
-              </button>
-            </div>
-
-            <p className="text-center text-xs text-[#64758a]">
-              <span className="font-bold text-[#dc2626]">*</span> Required
-              fields
+          <div>
+            <label className="flex items-center gap-1.5 text-xs font-semibold text-[#10243d]">
+              <Mail className="h-3.5 w-3.5 text-[#3569a6]" />
+              <span>Email address</span>
+              <span className="text-red-500">*</span>
+            </label>
+            <input
+              type="email"
+              required
+              value={form.email}
+              onChange={(e) => setForm({ ...form, email: e.target.value })}
+              placeholder="you@example.com"
+              className="mt-1 w-full rounded-xl border border-[#83a9d7]/60 bg-[#ffffff] px-3 py-1.5 text-xs text-[#10243d] placeholder:text-[#94a3b8] focus:border-[#3569a6] focus:outline-none sm:text-sm"
+            />
+            <p className="mt-0.5 text-[10px] text-[#64758a] sm:text-[11px]">
+              We&apos;ll send confirmation and updates to this email
             </p>
-          </form>
-        )}
+          </div>
+
+          <div>
+            <label className="flex items-center gap-1.5 text-xs font-semibold text-[#10243d]">
+              <Phone className="h-3.5 w-3.5 text-[#3569a6]" />
+              <span>Phone number</span>
+              <span className="text-red-500">*</span>
+            </label>
+            <input
+              type="tel"
+              required
+              value={form.phone}
+              onChange={(e) => setForm({ ...form, phone: e.target.value })}
+              placeholder="+977 98XXXXXXXX"
+              className="mt-1 w-full rounded-xl border border-[#83a9d7]/60 bg-[#ffffff] px-3 py-1.5 text-xs text-[#10243d] placeholder:text-[#94a3b8] focus:border-[#3569a6] focus:outline-none sm:text-sm"
+            />
+            <p className="mt-0.5 text-[10px] text-[#64758a] sm:text-[11px]">
+              Include area or country code for direct contact
+            </p>
+          </div>
+
+          <div>
+            <label className="flex items-center gap-1.5 text-xs font-semibold text-[#10243d]">
+              <MapPin className="h-3.5 w-3.5 text-[#3569a6]" />
+              <span>Address</span>
+              <span className="text-red-500">*</span>
+            </label>
+            <textarea
+              rows={2}
+              required
+              value={form.address}
+              onChange={(e) => setForm({ ...form, address: e.target.value })}
+              placeholder="Enter your full address (street, city, postal code)"
+              className="mt-1 w-full resize-none rounded-xl border border-[#83a9d7]/60 bg-[#ffffff] px-3 py-1.5 text-xs text-[#10243d] placeholder:text-[#94a3b8] focus:border-[#3569a6] focus:outline-none sm:text-sm"
+            />
+          </div>
+
+          {/* Info Box */}
+          <div className="rounded-xl border border-[#83a9d7]/50 bg-[#eef4fc] px-3.5 py-2.5 text-xs text-[#10243d]">
+            <p className="flex items-center gap-1.5 text-xs font-semibold text-[#10243d]">
+              <Clock className="h-3.5 w-3.5 text-[#3569a6]" />
+              <span>What happens next?</span>
+            </p>
+            <ol className="mt-1 space-y-0.5 text-[11px] leading-snug text-[#52607a]">
+              <li>1. You&apos;ll receive a confirmation email within 24 hours</li>
+              <li>2. Our team will review your application</li>
+              <li>3. We&apos;ll contact you with further details about the training</li>
+            </ol>
+          </div>
+
+          {/* Footer Actions */}
+          <div className="flex items-center justify-between gap-3 pt-1">
+            <button
+              type="button"
+              onClick={() => setForm(initialForm)}
+              className="rounded-xl border border-[#83a9d7]/60 bg-[#ffffff] px-4 py-1.5 text-xs font-semibold text-[#10243d] transition hover:bg-[#eef4fc]"
+            >
+              Clear form
+            </button>
+
+            <button
+              type="submit"
+              className="inline-flex items-center gap-1.5 rounded-xl bg-[#10243d] px-4 py-1.5 text-xs font-semibold text-[#ffffff] shadow-[0_8px_20px_rgba(16,36,61,0.18)] transition hover:bg-[#0d2038]"
+            >
+              <Send className="h-3.5 w-3.5" />
+              <span>Submit Application</span>
+            </button>
+          </div>
+
+          <p className="text-center text-[11px] text-[#64758a]">
+            <span className="text-red-500">*</span> Required fields
+          </p>
+        </form>
       </div>
-    </div>
+    </div>,
+    document.body
   );
 }
+
+export default EnrollModal;
