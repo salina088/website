@@ -27,7 +27,8 @@ export function AboutCta() {
 
             <div className="mt-7 flex flex-wrap items-center justify-center gap-3.5">
               <Link
-                href={cta.primaryButton.href}
+                href="/start-project"
+                scroll={true}
                 className="rounded-xl bg-[#10243d] px-6 py-3 text-xs font-semibold text-[#ffffff] shadow-[0_10px_24px_rgba(16,36,61,0.18)] transition hover:-translate-y-0.5 hover:bg-[#0d2038] sm:text-sm"
               >
                 {cta.primaryButton.label}

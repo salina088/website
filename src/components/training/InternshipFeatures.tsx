@@ -137,11 +137,11 @@ export function InternshipFeatures({
   return (
     <section
       id="internship-features"
-      className="border-b border-[#a9c4e3]/40 bg-gradient-to-b from-[#f7f8fb] via-[#eef4fc]/55 to-[#ffffff] py-16 sm:py-20"
+      className="overflow-x-clip border-b border-[#a9c4e3]/40 bg-gradient-to-b from-[#f7f8fb] via-[#eef4fc]/55 to-[#ffffff] py-14 sm:py-16"
     >
-      <div className="mx-auto max-w-6xl px-6">
+      <div className="mx-auto max-w-6xl px-4 sm:px-6">
         {/* Centered Header */}
-        <div className="mx-auto mb-12 max-w-2xl text-center">
+        <div className="mx-auto mb-10 max-w-2xl text-center">
           <span className="inline-flex items-center gap-1.5 rounded-full border border-[#83a9d7]/55 bg-[#eef4fc] px-3.5 py-1 text-xs font-semibold tracking-wider text-[#537ca9] uppercase">
             <span className="text-[#3569a6]">✳</span>
             <span>{eyebrow}</span>
