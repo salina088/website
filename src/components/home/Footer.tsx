@@ -26,27 +26,15 @@ export default function Footer() {
         <div className="grid grid-cols-1 gap-10 border-b border-[#639CC5]/25 pb-12 sm:grid-cols-2 md:grid-cols-12">
           {/* Left: SynthBit Identity */}
           <div className="sm:col-span-2 md:col-span-5">
-            <Link href="/" className="group inline-flex items-center gap-3.5">
-              <span className="relative flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-2xl border border-[#639CC5]/50 bg-[#E6EFF6] p-0.5 shadow-xs transition-all duration-300 group-hover:scale-105 group-hover:border-[#03203D]">
+            <div className="group inline-flex items-center select-none">
+              <span className="relative flex h-14 w-36 shrink-0 items-center justify-center overflow-hidden sm:h-16 sm:w-40">
                 <img
                   src="/images/synthbit-logo.jpg"
                   alt="SynthBit Group Pvt. Ltd. logo"
-                  className="h-full w-full rounded-[14px] object-cover"
+                  className="h-full w-full scale-125 object-contain mix-blend-multiply transition-transform duration-300 group-hover:scale-135"
                 />
               </span>
-
-              <span className="flex flex-col leading-none">
-                <span className="font-[family-name:var(--font-heading)] text-xl font-extrabold tracking-tight text-[#03203D]">
-                  Synth
-                  <span className="bg-gradient-to-r from-[#03203D] via-[#2B638E] to-[#639CC5] bg-clip-text text-transparent">
-                    Bit
-                  </span>
-                </span>
-                <span className="mt-1.5 text-[10px] font-bold tracking-[0.28em] text-[#639CC5] uppercase">
-                  Group Pvt. Ltd.
-                </span>
-              </span>
-            </Link>
+            </div>
 
             <p className="mt-4 max-w-sm text-sm leading-relaxed text-[#03203D]/75">
               Building high-performance software, reliable cloud systems, and
