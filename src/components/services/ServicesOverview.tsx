@@ -418,12 +418,17 @@ export const ServicesOverview: React.FC = () => {
                           {item.description}
                         </p>
 
-                        <div className="mt-8 flex items-center gap-3 text-xs font-bold tracking-[0.2em] text-[#315f95] transition-transform duration-300 group-hover:translate-x-1">
-                          <span className="text-lg transition-transform duration-300 group-hover:translate-x-0.5 group-hover:-translate-y-0.5">
+                        <Link
+                          href={`/services/${encodeURIComponent(item.id)}`}
+                          className="group/exp relative z-20 mt-8 inline-flex cursor-pointer items-center gap-3 text-xs font-bold tracking-[0.2em] text-[#315f95] transition-all duration-300 hover:text-[#10243d]"
+                        >
+                          <span className="text-lg transition-transform duration-300 group-hover/exp:translate-x-1 group-hover/exp:-translate-y-1">
                             ↗
                           </span>
-                          <span className="uppercase">Explore our expertise</span>
-                        </div>
+                          <span className="uppercase underline-offset-4 group-hover/exp:underline">
+                            Explore our expertise
+                          </span>
+                        </Link>
                       </div>
                     </div>
                   </div>

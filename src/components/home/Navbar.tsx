@@ -81,27 +81,15 @@ export default function Navbar() {
         }`}
       >
         {/* Brand Lockup */}
-        <Link href="/" className="group flex shrink-0 items-center gap-3">
-          <span className="relative flex h-10 w-20 sm:w-24 items-center justify-center overflow-hidden rounded-2xl border border-[#a9c4e3]/75 bg-white px-2 shadow-[0_6px_18px_-8px_rgba(16,36,61,0.18)] transition-all duration-300 group-hover:border-[#3569a6]">
+        <div className="group flex shrink-0 items-center select-none">
+          <span className="relative flex h-11 w-28 sm:w-32 items-center justify-center overflow-hidden">
             <img
               src="/images/synthbit-logo.jpg"
               alt="SynthBit Group Pvt. Ltd. logo"
-              className="h-full w-full scale-125 object-contain transition-transform duration-300 group-hover:scale-135"
+              className="h-full w-full scale-125 object-contain mix-blend-multiply transition-transform duration-300 group-hover:scale-135"
             />
           </span>
-
-          <span className="flex flex-col leading-none">
-            <span className="sb-nav-brand flex items-baseline text-[1.05rem] sm:text-[1.15rem] font-extrabold text-[#10243d]">
-              <span>Synth</span>
-              <span className="bg-gradient-to-r from-[#10243d] via-[#3569a6] to-[#4778ae] bg-clip-text text-transparent">
-                Bit
-              </span>
-            </span>
-            <span className="mt-1 text-[8px] sm:text-[9px] font-extrabold tracking-[0.24em] text-[#537ca9] uppercase">
-              Group Pvt. Ltd.
-            </span>
-          </span>
-        </Link>
+        </div>
 
         {/* Center Nav Links */}
         <nav className="hidden items-center gap-4 lg:gap-7 md:flex">
@@ -128,19 +116,19 @@ export default function Navbar() {
             );
           })}
         </nav>
-{/* Desktop Pill CTA Button */}
-<div className="hidden shrink-0 md:block">
-  <Link
-    href="/start-project"
-    className="sb-nav-cta group/cta relative z-10 pointer-events-auto inline-flex items-center justify-center gap-2 rounded-full bg-[#10243d] px-4 lg:px-6 py-2.5 text-xs font-extrabold tracking-[0.14em] text-white uppercase whitespace-nowrap shadow-[0_10px_24px_-10px_rgba(16,36,61,0.45)] transition-colors duration-300 hover:bg-[#1b395e]"
-  >
-    <span>Start Project</span>
-    <span className="transition-transform duration-300 group-hover/cta:translate-x-0.5">
-      →
-    </span>
-  </Link>
-</div>
-        
+
+        {/* Desktop Pill CTA Button */}
+        <div className="hidden shrink-0 md:block">
+          <Link
+            href="/start-project"
+            className="sb-nav-cta group/cta relative z-10 pointer-events-auto inline-flex items-center justify-center gap-2 rounded-full bg-[#10243d] px-4 lg:px-6 py-2.5 text-xs font-extrabold tracking-[0.14em] text-white uppercase whitespace-nowrap shadow-[0_10px_24px_-10px_rgba(16,36,61,0.45)] transition-colors duration-300 hover:bg-[#1b395e]"
+          >
+            <span>Start Project</span>
+            <span className="transition-transform duration-300 group-hover/cta:translate-x-0.5">
+              →
+            </span>
+          </Link>
+        </div>
 
         {/* Mobile Toggle */}
         <button
