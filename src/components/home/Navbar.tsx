@@ -26,6 +26,10 @@ export default function Navbar() {
     return () => window.removeEventListener('scroll', onScroll);
   }, []);
 
+  if (pathname?.startsWith('/admin')) {
+    return null;
+  }
+
   return (
     <header className="sb-nav fixed top-0 right-0 left-0 z-50 w-full px-3 pt-3 sm:px-6 sm:pt-4">
       <style>{`
@@ -82,13 +86,16 @@ export default function Navbar() {
       >
         {/* Brand Lockup */}
         <div className="group flex shrink-0 items-center select-none">
-          <span className="relative flex h-11 w-28 sm:w-32 items-center justify-center overflow-hidden">
+          <Link
+            href="/"
+            className="relative flex h-11 w-28 sm:w-32 items-center justify-center overflow-hidden"
+          >
             <img
               src="/images/synthbit-logo.jpg"
               alt="SynthBit Group Pvt. Ltd. logo"
               className="h-full w-full scale-125 object-contain mix-blend-multiply transition-transform duration-300 group-hover:scale-135"
             />
-          </span>
+          </Link>
         </div>
 
         {/* Center Nav Links */}
@@ -162,7 +169,7 @@ export default function Navbar() {
             );
           })}
           <Link
-            href="/contact"
+            href="/start-project"
             onClick={() => setMobileOpen(false)}
             className="sb-nav-cta mt-3 inline-flex w-full items-center justify-center gap-2 rounded-full bg-[#10243d] px-5 py-3 text-xs font-extrabold tracking-[0.14em] text-white uppercase shadow-[0_10px_22px_-10px_rgba(16,36,61,0.45)]"
           >
