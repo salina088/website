@@ -2,7 +2,7 @@
 
 import { useRef, useState } from 'react';
 
-interface PartnerItem {
+export interface PartnerItem {
   id: string;
   name: string;
   badge: string;
@@ -12,64 +12,94 @@ interface PartnerItem {
   image?: string;
 }
 
-const partners: PartnerItem[] = [
-  {
-    id: 'grace',
-    name: 'Grace Consultancy',
-    badge: 'GC',
-    category: 'Education & Migration',
-    description:
-      'Clearer student guidance workflows and a dependable web presence for advisors.',
-    href: '/services',
-    image: '/images/grace.jpg',
-  },
-  {
-    id: 'omkara',
-    name: 'Omkara Travels',
-    badge: 'OT',
-    category: 'Travel & Mobility',
-    description:
-      'Streamlined booking coordination and responsive support for smooth journeys.',
-    href: '/services',
-    image: '/images/omkara.jpg',
-  },
-  {
-    id: 'bhattarai',
-    name: 'Bhattarai Furniture',
-    badge: 'BF',
-    category: 'Home & Craftsmanship',
-    description:
-      'Structured product showcases and clean catalogs for custom interior pieces.',
-    href: '/services',
-    image: '/images/bhattarai.jpg',
-  },
-  {
-    id: 'livo',
-    name: 'Livo Furniture',
-    badge: 'LF',
-    category: 'Modern Living',
-    description:
-      'Refined visual identity and organized storefront experience for everyday shoppers.',
-    href: '/services',
-    image: '/images/livo.jpg',
-  },
-  {
-    id: 'siya',
-    name: 'Siya Steels',
-    badge: 'SS',
-    category: 'Industrial & Materials',
-    description:
-      'Reliable inventory visibility and clear communication across supply channels.',
-    href: '/services',
-    image: '/images/siya.jpg',
-  },
-];
+export interface PartnersCmsData {
+  eyebrow: string;
+  heading: string;
+  highlightText: string;
+  subtitle: string;
+  items: PartnerItem[];
+}
+
+export const DEFAULT_PARTNERS_DATA: PartnersCmsData = {
+  eyebrow: 'Trusted Partnerships',
+  heading: 'Built With Our',
+  highlightText: 'Partners',
+  subtitle:
+    'Organizations and teams that rely on SynthBit for dependable systems, clear workflows, and lasting tools.',
+  items: [
+    {
+      id: 'grace',
+      name: 'Grace Consultancy',
+      badge: 'GC',
+      category: 'Education & Migration',
+      description:
+        'Clearer student guidance workflows and a dependable web presence for advisors.',
+      href: '/services',
+      image: '/images/grace.jpg',
+    },
+    {
+      id: 'omkara',
+      name: 'Omkara Travels',
+      badge: 'OT',
+      category: 'Travel & Mobility',
+      description:
+        'Streamlined booking coordination and responsive support for smooth journeys.',
+      href: '/services',
+      image: '/images/omkara.jpg',
+    },
+    {
+      id: 'bhattarai',
+      name: 'Bhattarai Furniture',
+      badge: 'BF',
+      category: 'Home & Craftsmanship',
+      description:
+        'Structured product showcases and clean catalogs for custom interior pieces.',
+      href: '/services',
+      image: '/images/bhattarai.jpg',
+    },
+    {
+      id: 'livo',
+      name: 'Livo Furniture',
+      badge: 'LF',
+      category: 'Modern Living',
+      description:
+        'Refined visual identity and organized storefront experience for everyday shoppers.',
+      href: '/services',
+      image: '/images/livo.jpg',
+    },
+    {
+      id: 'siya',
+      name: 'Siya Steels',
+      badge: 'SS',
+      category: 'Industrial & Materials',
+      description:
+        'Reliable inventory visibility and clear communication across supply channels.',
+      href: '/services',
+      image: '/images/siya.jpg',
+    },
+  ],
+};
+
+interface PartnershipsProps {
+  data?: Partial<PartnersCmsData> | null;
+}
 
 // Adjust marquee speeds (lower seconds = faster continuous slide)
 const PILL_MARQUEE_SECONDS = 24;
 const CARD_MARQUEE_SECONDS = 28;
 
-export default function Partnerships() {
+export default function Partnerships({ data }: PartnershipsProps) {
+  const sectionData: PartnersCmsData = {
+    ...DEFAULT_PARTNERS_DATA,
+    ...(data ?? {}),
+    items:
+      data?.items && data.items.length > 0
+        ? data.items
+        : DEFAULT_PARTNERS_DATA.items,
+  };
+
+  const partners = sectionData.items;
+
   const [activeId, setActiveId] = useState<string>(partners[0].id);
   const [isCardPaused, setIsCardPaused] = useState<boolean>(false);
   const cardTrackRef = useRef<HTMLDivElement | null>(null);
@@ -211,19 +241,18 @@ export default function Partnerships() {
 
       <div className="relative z-10 mx-auto max-w-5xl px-6 text-center">
         <span className="inline-flex items-center rounded-full border border-[#639CC5]/45 bg-[#E6EFF6] px-4 py-1.5 text-[11px] font-extrabold tracking-[0.22em] text-[#03203D] uppercase shadow-2xs transition-transform duration-300 hover:-translate-y-0.5">
-          Trusted Partnerships
+          {sectionData.eyebrow}
         </span>
 
         <h2 className="mt-4 font-[family-name:var(--font-heading)] text-3xl font-extrabold tracking-tight text-[#03203D] sm:text-5xl">
-          Built With Our{' '}
+          {sectionData.heading}{' '}
           <span className="bg-gradient-to-r from-[#03203D] via-[#2B638E] to-[#639CC5] bg-clip-text text-transparent">
-            Partners
+            {sectionData.highlightText}
           </span>
         </h2>
 
         <p className="mx-auto mt-3.5 max-w-2xl text-sm leading-relaxed text-[#03203D]/75 sm:text-base">
-          Organizations and teams that rely on SynthBit for dependable systems,
-          clear workflows, and lasting tools.
+          {sectionData.subtitle}
         </p>
 
         {/* Small Box: Continuous Moving Pill Switcher Bar */}
@@ -321,12 +350,12 @@ export default function Partnerships() {
                       </div>
                     </div>
 
-                    <button
-                      type="button"
-                      className="sb-partner-cta inline-flex shrink-0 cursor-default items-center justify-center self-start rounded-xl border border-[#639CC5]/45 bg-white px-4 py-2.5 text-xs font-extrabold text-[#03203D] transition-all duration-300 hover:-translate-y-0.5 hover:border-[#03203D] hover:bg-[#03203D] hover:text-white sm:self-center"
+                    <a
+                      href={partner.href || '/services'}
+                      className="sb-partner-cta inline-flex shrink-0 items-center justify-center self-start rounded-xl border border-[#639CC5]/45 bg-white px-4 py-2.5 text-xs font-extrabold text-[#03203D] transition-all duration-300 hover:-translate-y-0.5 hover:border-[#03203D] hover:bg-[#03203D] hover:text-white sm:self-center"
                     >
                       <span>Partner</span>
-                    </button>
+                    </a>
                   </div>
                 </div>
               );
