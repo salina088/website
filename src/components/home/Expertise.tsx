@@ -9,9 +9,10 @@ import {
   Wrench,
   Palette,
   Cloud,
+  type LucideIcon,
 } from 'lucide-react';
 
-interface ExpertiseTrack {
+export interface ExpertiseTrackItem {
   id: string;
   slug: string;
   title: string;
@@ -19,65 +20,130 @@ interface ExpertiseTrack {
   description: string;
   image: string;
   imageAlt: string;
-  pills: [string, string, string];
-  icon: React.ElementType;
+  pills: [string, string, string] | string[];
+  iconKey?: 'analytics' | 'consulting' | 'design' | 'devops';
 }
 
-const tracks: ExpertiseTrack[] = [
-  {
-    id: '01',
-    slug: 'track-01',
-    title: 'Data Analytics & Business Intelligence',
-    shortSubtitle: 'Clarity across every daily metric',
-    description:
-      'Interactive reporting dashboards and structured data pipelines that turn daily records into clear, actionable insights for faster decisions.',
-    image: '/images/data.jpg',
-    imageAlt: 'Data Analytics and Business Intelligence visual',
-    pills: ['Live KPI Dashboards', 'Automated Reports', 'Trend Forecasting'],
-    icon: BarChart3,
-  },
-  {
-    id: '02',
-    slug: 'track-02',
-    title: 'IT Consulting & Maintenance Support',
-    shortSubtitle: 'Steady care that keeps teams moving',
-    description:
-      'Proactive infrastructure audits, preventive maintenance, and responsive local technical care designed to keep your operations running smoothly.',
-    image: '/images/It.jpg',
-    imageAlt: 'IT Consulting and Maintenance Support team',
-    pills: ['System Health Audits', 'Scheduled Backups', 'Dedicated Support'],
-    icon: Wrench,
-  },
-  {
-    id: '03',
-    slug: 'track-03',
-    title: 'Graphic Design & Branding Solutions',
-    shortSubtitle: 'Visual identity built to stand out',
-    description:
-      'Cohesive brand identities, typography systems, and clean visual layouts crafted to give your organization a memorable presence everywhere.',
-    image: '/images/design.jpg',
-    imageAlt: 'Graphic Design and Branding visual swatches',
-    pills: ['Brand Identity', 'UI Design Systems', 'Campaign Visuals'],
-    icon: Palette,
-  },
-  {
-    id: '04',
-    slug: 'track-04',
-    title: 'Cloud Computing & DevOps',
-    shortSubtitle: 'Resilient hosting and effortless releases',
-    description:
-      'Dependable cloud architecture and streamlined deployment pipelines that keep your applications online, secure, and ready to scale.',
-    image: '/images/devop.jpg',
-    imageAlt: 'Cloud Computing and DevOps network visual',
-    pills: ['Managed Cloud Setup', 'Smooth Deployments', 'Uptime & Security'],
-    icon: Cloud,
-  },
-];
+export interface ExpertiseCmsData {
+  eyebrow: string;
+  heading: string;
+  highlightText: string;
+  subtitle: string;
+  ctaLabel: string;
+  ctaHref: string;
+  tracks: ExpertiseTrackItem[];
+}
 
-export default function Expertise() {
+const ICON_BY_KEY: Record<string, LucideIcon> = {
+  analytics: BarChart3,
+  consulting: Wrench,
+  design: Palette,
+  devops: Cloud,
+};
+
+const ICON_BY_ID: Record<string, LucideIcon> = {
+  '01': BarChart3,
+  '02': Wrench,
+  '03': Palette,
+  '04': Cloud,
+};
+
+export const DEFAULT_EXPERTISE_DATA: ExpertiseCmsData = {
+  eyebrow: 'What We Do Together',
+  heading: 'Built For How',
+  highlightText: 'Real Teams Work',
+  subtitle:
+    'Clean systems, thoughtful visuals, and steady support that make everyday work feel effortless.',
+  ctaLabel: 'View All Services',
+  ctaHref: '/services',
+  tracks: [
+    {
+      id: '01',
+      slug: 'track-01',
+      title: 'Data Analytics & Business Intelligence',
+      shortSubtitle: 'Clarity across every daily metric',
+      description:
+        'Interactive reporting dashboards and structured data pipelines that turn daily records into clear, actionable insights for faster decisions.',
+      image: '/images/data.jpg',
+      imageAlt: 'Data Analytics and Business Intelligence visual',
+      pills: ['Live KPI Dashboards', 'Automated Reports', 'Trend Forecasting'],
+      iconKey: 'analytics',
+    },
+    {
+      id: '02',
+      slug: 'track-02',
+      title: 'IT Consulting & Maintenance Support',
+      shortSubtitle: 'Steady care that keeps teams moving',
+      description:
+        'Proactive infrastructure audits, preventive maintenance, and responsive local technical care designed to keep your operations running smoothly.',
+      image: '/images/It.jpg',
+      imageAlt: 'IT Consulting and Maintenance Support team',
+      pills: ['System Health Audits', 'Scheduled Backups', 'Dedicated Support'],
+      iconKey: 'consulting',
+    },
+    {
+      id: '03',
+      slug: 'track-03',
+      title: 'Graphic Design & Branding Solutions',
+      shortSubtitle: 'Visual identity built to stand out',
+      description:
+        'Cohesive brand identities, typography systems, and clean visual layouts crafted to give your organization a memorable presence everywhere.',
+      image: '/images/design.jpg',
+      imageAlt: 'Graphic Design and Branding visual swatches',
+      pills: ['Brand Identity', 'UI Design Systems', 'Campaign Visuals'],
+      iconKey: 'design',
+    },
+    {
+      id: '04',
+      slug: 'track-04',
+      title: 'Cloud Computing & DevOps',
+      shortSubtitle: 'Resilient hosting and effortless releases',
+      description:
+        'Dependable cloud architecture and streamlined deployment pipelines that keep your applications online, secure, and ready to scale.',
+      image: '/images/devop.jpg',
+      imageAlt: 'Cloud Computing and DevOps network visual',
+      pills: ['Managed Cloud Setup', 'Smooth Deployments', 'Uptime & Security'],
+      iconKey: 'devops',
+    },
+  ],
+};
+
+interface ExpertiseProps {
+  data?: Partial<ExpertiseCmsData> | null;
+}
+
+function resolveTrackIcon(track: ExpertiseTrackItem): LucideIcon {
+  if (track.iconKey && ICON_BY_KEY[track.iconKey]) {
+    return ICON_BY_KEY[track.iconKey];
+  }
+  return ICON_BY_ID[track.id] ?? BarChart3;
+}
+
+export default function Expertise({ data }: ExpertiseProps) {
+  const sectionData: ExpertiseCmsData = {
+    ...DEFAULT_EXPERTISE_DATA,
+    ...(data ?? {}),
+    tracks:
+      data?.tracks && data.tracks.length > 0
+        ? data.tracks.map((track, idx) => {
+            const fallback = DEFAULT_EXPERTISE_DATA.tracks[idx] ?? DEFAULT_EXPERTISE_DATA.tracks[0];
+            return {
+              ...fallback,
+              ...track,
+              pills:
+                track.pills && track.pills.length > 0
+                  ? track.pills.slice(0, 3)
+                  : fallback.pills,
+            };
+          })
+        : DEFAULT_EXPERTISE_DATA.tracks,
+  };
+
+  const tracks = sectionData.tracks;
   const [activeIndex, setActiveIndex] = useState(0);
-  const active = tracks[activeIndex];
-  const ActiveIcon = active.icon;
+  const safeIndex = activeIndex < tracks.length ? activeIndex : 0;
+  const active = tracks[safeIndex];
+  const ActiveIcon = resolveTrackIcon(active);
 
   return (
     <section className="relative overflow-hidden bg-[#F4F8FB] py-24 text-[#03203D]">
@@ -87,27 +153,26 @@ export default function Expertise() {
         <div className="flex flex-col justify-between gap-6 md:flex-row md:items-end">
           <div className="max-w-2xl">
             <span className="inline-flex items-center rounded-full border border-[#639CC5]/45 bg-white px-4 py-1.5 text-[11px] font-extrabold tracking-[0.22em] text-[#03203D] uppercase shadow-2xs">
-              What We Do Together
+              {sectionData.eyebrow}
             </span>
 
             <h2 className="mt-4 font-[family-name:var(--font-heading)] text-3xl leading-[1.12] font-extrabold tracking-tight text-[#03203D] sm:text-5xl">
-              Built For How{' '}
+              {sectionData.heading}{' '}
               <span className="bg-gradient-to-r from-[#03203D] via-[#2B638E] to-[#639CC5] bg-clip-text text-transparent">
-                Real Teams Work
+                {sectionData.highlightText}
               </span>
             </h2>
 
             <p className="mt-3.5 max-w-xl text-sm leading-relaxed text-[#03203D]/75 sm:text-base">
-              Clean systems, thoughtful visuals, and steady support that make
-              everyday work feel effortless.
+              {sectionData.subtitle}
             </p>
           </div>
 
           <Link
-            href="/services"
+            href={sectionData.ctaHref || '/services'}
             className="inline-flex shrink-0 items-center gap-1.5 self-start rounded-xl border border-[#639CC5]/40 bg-white px-5 py-3 text-xs font-bold text-[#03203D] shadow-2xs transition-all duration-300 hover:border-[#03203D] hover:bg-[#E6EFF6] md:self-end"
           >
-            <span>View All Services</span>
+            <span>{sectionData.ctaLabel}</span>
             <ChevronRight className="h-4 w-4 text-[#639CC5]" />
           </Link>
         </div>
@@ -115,10 +180,10 @@ export default function Expertise() {
         <div className="mt-12 grid grid-cols-1 gap-7 lg:grid-cols-12">
           <div className="flex flex-col justify-between gap-3.5 lg:col-span-5">
             {tracks.map((item, idx) => {
-              const isSelected = idx === activeIndex;
+              const isSelected = idx === safeIndex;
               return (
                 <button
-                  key={item.id}
+                  key={`${item.id}-${idx}`}
                   type="button"
                   onMouseEnter={() => setActiveIndex(idx)}
                   onFocus={() => setActiveIndex(idx)}
@@ -170,7 +235,7 @@ export default function Expertise() {
           </div>
 
           <div
-            key={active.id}
+            key={`${active.id}-${safeIndex}`}
             className="animate-word-cycle flex flex-col justify-between rounded-3xl border border-[#639CC5]/30 bg-white p-5 shadow-[0_22px_50px_-16px_rgba(3,32,61,0.14)] sm:p-6 lg:col-span-7"
           >
             <div className="relative h-60 w-full overflow-hidden rounded-2xl border border-[#639CC5]/30 bg-[#E6EFF6] sm:h-72">

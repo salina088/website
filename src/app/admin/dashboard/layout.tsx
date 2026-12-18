@@ -18,6 +18,8 @@ import {
   Bell,
   LogOut,
   CheckCircle2,
+  Menu,
+  X,
   type LucideIcon,
 } from "lucide-react";
 import {
@@ -26,7 +28,9 @@ import {
   DEFAULT_SETTINGS,
   EMPTY_SUBMISSIONS,
   type AdminFeedback,
+  type ContentKey,
   type HeroContent,
+  type HomePageCmsPayload,
   type SocialSettings,
   type SubmissionsPayload,
 } from "../../../components/admin/context";
@@ -59,28 +63,55 @@ export default function AdminDashboardLayout({
   const router = useRouter();
 
   const [ready, setReady] = useState(false);
+  const [mobileNavOpen, setMobileNavOpen] = useState(false);
+  const [logoBroken, setLogoBroken] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
   const [hero, setHero] = useState<HeroContent>(DEFAULT_HERO);
+  const [homePage, setHomePage] = useState<Partial<HomePageCmsPayload>>({});
   const [settings, setSettings] = useState<SocialSettings>(DEFAULT_SETTINGS);
   const [submissions, setSubmissions] = useState<SubmissionsPayload>(EMPTY_SUBMISSIONS);
   const [saving, setSaving] = useState(false);
   const [feedback, setFeedback] = useState<AdminFeedback>(null);
 
   const refreshAll = useCallback(async () => {
-    const [heroRes, settingsRes, subsRes] = await Promise.all([
-      fetch("/api/admin/content?key=home-hero"),
-      fetch("/api/admin/content?key=settings"),
-      fetch("/api/admin/submissions"),
+    const [homePageRes, heroRes, settingsRes, subsRes] = await Promise.all([
+      fetch("/api/admin/content?key=home-page", { credentials: "include", cache: "no-store" }),
+      fetch("/api/admin/content?key=home-hero", { credentials: "include", cache: "no-store" }),
+      fetch("/api/admin/content?key=settings", { credentials: "include", cache: "no-store" }),
+      fetch("/api/admin/submissions", { credentials: "include", cache: "no-store" }),
     ]);
+
+    let loadedHero: HeroContent | null = null;
+
+    if (homePageRes.ok) {
+      const json = await homePageRes.json().catch(() => null);
+      const payload = json?.data?.payload as Partial<HomePageCmsPayload> | null | undefined;
+      if (payload && typeof payload === "object") {
+        setHomePage(payload);
+        if (payload.hero) {
+          loadedHero = { ...DEFAULT_HERO, ...payload.hero };
+        }
+      }
+    }
 
     if (heroRes.ok) {
       const json = await heroRes.json().catch(() => null);
-      if (json?.data?.payload) setHero({ ...DEFAULT_HERO, ...json.data.payload });
+      if (json?.data?.payload) {
+        loadedHero = { ...DEFAULT_HERO, ...(loadedHero ?? {}), ...json.data.payload };
+      }
     }
+
+    if (loadedHero) {
+      setHero(loadedHero);
+    }
+
     if (settingsRes.ok) {
       const json = await settingsRes.json().catch(() => null);
-      if (json?.data?.payload) setSettings({ ...DEFAULT_SETTINGS, ...json.data.payload });
+      if (json?.data?.payload) {
+        setSettings({ ...DEFAULT_SETTINGS, ...json.data.payload });
+      }
     }
+
     if (subsRes.ok) {
       const json = await subsRes.json().catch(() => null);
       if (json?.data) {
@@ -96,7 +127,7 @@ export default function AdminDashboardLayout({
 
   useEffect(() => {
     let active = true;
-    fetch("/api/admin/auth")
+    fetch("/api/admin/auth", { credentials: "include", cache: "no-store" })
       .then(async (res) => {
         if (!active) return;
         if (!res.ok) {
@@ -109,59 +140,137 @@ export default function AdminDashboardLayout({
       .catch(() => {
         if (active) router.replace("/admin");
       });
+
     return () => {
       active = false;
     };
-  }, [router, refreshAll]);
+  }, [refreshAll, router]);
 
   useEffect(() => {
-    setFeedback(null);
+    setMobileNavOpen(false);
   }, [pathname]);
 
-  async function publishContent(
-    key: "home-hero" | "settings",
-    payload: HeroContent | SocialSettings
-  ) {
-    setSaving(true);
-    setFeedback(null);
-    try {
-      const res = await fetch("/api/admin/content", {
-        method: "PUT",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ key, payload }),
-      });
-      const data = await res.json().catch(() => ({}));
-      setFeedback(
-        res.ok
-          ? { type: "ok", text: "Changes published to MongoDB." }
-          : { type: "err", text: data.message || "Failed to publish changes." }
-      );
-    } catch {
-      setFeedback({ type: "err", text: "Network error while saving." });
-    } finally {
-      setSaving(false);
-    }
-  }
+  const publishContent = useCallback(
+    async (key: ContentKey, payload: unknown): Promise<boolean> => {
+      setSaving(true);
+      setFeedback(null);
+      try {
+        const res = await fetch("/api/admin/content", {
+          method: "PUT",
+          credentials: "include",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ key, payload }),
+        });
+        const data = await res.json().catch(() => null);
+        if (!res.ok) {
+          setFeedback({
+            type: "err",
+            text: data?.message || "Failed to publish content.",
+          });
+          return false;
+        }
+        setFeedback({
+          type: "ok",
+          text: `Published "${key}" successfully.`,
+        });
+        return true;
+      } catch {
+        setFeedback({
+          type: "err",
+          text: "Network error while publishing content.",
+        });
+        return false;
+      } finally {
+        setSaving(false);
+      }
+    },
+    []
+  );
 
-  async function handleSignOut() {
-    await fetch("/api/admin/auth", { method: "DELETE" });
+  const handleSignOut = useCallback(async () => {
+    await fetch("/api/admin/auth", {
+      method: "DELETE",
+      credentials: "include",
+    }).catch(() => null);
     router.replace("/admin");
-    router.refresh();
-  }
+  }, [router]);
 
   if (!ready) {
     return (
-      <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#f4f7fb] text-sm text-slate-500">
-        Loading SynthBit Admin Dashboard...
+      <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#F4F8FB] text-sm font-medium text-[#03203D]/70">
+        Loading SynthBit Admin Portal...
       </div>
     );
   }
 
-  const totalSubmissions =
-    submissions.inquiries.length +
-    submissions.enrollments.length +
-    submissions.messages.length +
-    submissions.applications.length;
+  const sidebarContent = (
+    <div className="flex h-full flex-col justify-between bg-white">
+      <div className="min-h-0 flex-1 overflow-y-auto">
+        <div className="h-16 flex items-center justify-between px-4 border-b border-[#639CC5]/25 bg-gradient-to-r from-[#F4F8FB] to-white shrink-0">
+          <Link href="/admin/dashboard" className="flex items-center gap-2 min-w-0">
+            {!logoBroken ? (
+              <img
+                src="/images/synthbit-logo.jpg"
+                alt="SynthBit Group Pvt. Ltd."
+                onError={() => setLogoBroken(true)}
+                className="h-10 w-auto max-w-[172px] object-contain mix-blend-multiply"
+              />
+            ) : (
+              <span className="font-[family-name:var(--font-heading)] text-base font-extrabold tracking-tight text-[#03203D]">
+                SynthBit
+              </span>
+            )}
+          </Link>
+          <button
+            type="button"
+            onClick={() => setMobileNavOpen(false)}
+            aria-label="Close navigation"
+            className="lg:hidden p-1.5 rounded-lg text-[#03203D]/70 hover:bg-[#E6EFF6]"
+          >
+            <X className="w-4 h-4" />
+          </button>
+        </div>
+
+        <div className="px-4 pt-3 pb-1 text-[10px] font-extrabold uppercase tracking-[0.2em] text-[#2B638E]">
+          Admin Portal
+        </div>
+
+        <nav className="px-3 pb-4 space-y-1">
+          {NAV_ITEMS.map((item) => {
+            const Icon = item.icon;
+            const isActive =
+              pathname === item.href ||
+              (item.href !== "/admin/dashboard" && pathname.startsWith(item.href));
+            return (
+              <Link
+                key={item.href}
+                href={item.href}
+                className={`flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-xs font-semibold transition ${
+                  isActive
+                    ? "bg-gradient-to-r from-[#03203D] to-[#2B638E] text-white shadow-sm"
+                    : "text-[#03203D]/75 hover:bg-[#E6EFF6]/80 hover:text-[#03203D]"
+                }`}
+              >
+                <Icon className={`w-4 h-4 shrink-0 ${isActive ? "text-white" : "text-[#639CC5]"}`} />
+                <span className="truncate">{item.label}</span>
+              </Link>
+            );
+          })}
+        </nav>
+      </div>
+
+      <div className="p-3 border-t border-[#639CC5]/20 shrink-0 bg-[#F4F8FB]/60">
+        <button
+          type="button"
+          onClick={handleSignOut}
+          className="w-full flex items-center justify-center gap-2 px-3 py-2.5 rounded-xl text-xs font-semibold text-red-600 bg-white border border-red-200/80 hover:bg-red-50 transition cursor-pointer"
+        >
+          <LogOut className="w-4 h-4" />
+          <span>Sign Out</span>
+        </button>
+      </div>
+    </div>
+  );
 
   return (
     <AdminContext.Provider
@@ -169,6 +278,8 @@ export default function AdminDashboardLayout({
         searchQuery,
         hero,
         setHero,
+        homePage,
+        setHomePage,
         settings,
         setSettings,
         submissions,
@@ -180,109 +291,92 @@ export default function AdminDashboardLayout({
         handleSignOut,
       }}
     >
-      <div className="fixed inset-0 z-40 flex bg-[#f4f7fb] text-slate-900 overflow-hidden">
-        <aside className="w-72 shrink-0 bg-white border-r border-slate-200 flex flex-col justify-between h-full overflow-hidden">
-          <div className="overflow-y-auto">
-            <div className="px-6 pt-4 pb-3 border-b border-slate-100">
-              <Link href="/" className="inline-block">
-                <img
-                  src="/images/synthbit-logo.jpg"
-                  alt="SynthBit Group Pvt. Ltd."
-                  className="h-9 w-auto object-contain mix-blend-multiply"
-                />
-              </Link>
-              <p className="text-[11px] font-medium text-slate-400 mt-1">Admin Portal</p>
-            </div>
-
-            <nav className="px-4 py-3 space-y-1.5">
-              {NAV_ITEMS.map(({ label, href, icon: Icon }) => {
-                const active =
-                  href === "/admin/dashboard"
-                    ? pathname === "/admin/dashboard"
-                    : pathname?.startsWith(href);
-                return (
-                  <Link
-                    key={href}
-                    href={href}
-                    className={`w-full flex items-center gap-3.5 px-4 py-2.5 rounded-xl text-sm font-medium transition ${
-                      active
-                        ? "bg-[#eef4fc] text-[#10243d] font-semibold"
-                        : "text-slate-600 hover:bg-slate-50 hover:text-[#10243d]"
-                    }`}
-                  >
-                    <Icon className="w-4 h-4 shrink-0" />
-                    <span className="truncate">{label}</span>
-                  </Link>
-                );
-              })}
-            </nav>
-          </div>
-
-          <div className="px-4 py-3 border-t border-slate-100 space-y-1.5 bg-white shrink-0">
-            <button
-              type="button"
-              onClick={handleSignOut}
-              className="w-full flex items-center gap-2.5 px-4 py-2 rounded-xl text-xs font-semibold text-red-600 hover:bg-red-50 transition"
-            >
-              <LogOut className="w-4 h-4" />
-              Sign Out
-            </button>
-            <p className="px-4 text-[11px] text-slate-400">Build • Innovate • Grow</p>
-          </div>
+      <div className="fixed inset-0 z-50 w-full h-screen overflow-hidden bg-[#F4F8FB] text-[#03203D] flex m-0 p-0">
+        {/* Desktop Sidebar */}
+        <aside className="hidden lg:block w-64 shrink-0 border-r border-[#639CC5]/25 h-full">
+          {sidebarContent}
         </aside>
 
-        <div className="flex-1 flex flex-col min-w-0 h-full overflow-hidden">
-          <header className="h-14 shrink-0 bg-white border-b border-slate-200 px-6 lg:px-8 flex items-center justify-between gap-6">
-            <div className="relative w-full max-w-lg">
-              <Search className="w-4 h-4 text-slate-400 absolute left-4 top-1/2 -translate-y-1/2" />
-              <input
-                type="search"
-                name="admin_search"
-                autoComplete="off"
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="Search submissions, emails, courses, roles..."
-                className="w-full pl-10 pr-4 py-1.5 rounded-full bg-slate-50 border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-[#639CC5]"
-              />
+        {/* Mobile Drawer */}
+        {mobileNavOpen && (
+          <div className="fixed inset-0 z-50 lg:hidden flex">
+            <div
+              className="fixed inset-0 bg-[#03203D]/40 backdrop-blur-[1px]"
+              onClick={() => setMobileNavOpen(false)}
+            />
+            <aside className="relative z-10 w-72 max-w-[85vw] h-full border-r border-[#639CC5]/25 shadow-xl">
+              {sidebarContent}
+            </aside>
+          </div>
+        )}
+
+        {/* Right Column */}
+        <div className="flex-1 min-w-0 h-full flex flex-col overflow-hidden">
+          <header className="h-16 shrink-0 bg-white/95 backdrop-blur border-b border-[#639CC5]/25 px-4 sm:px-6 flex items-center justify-between gap-3">
+            <div className="flex items-center gap-3 min-w-0 flex-1">
+              <button
+                type="button"
+                onClick={() => setMobileNavOpen(true)}
+                aria-label="Open navigation"
+                className="lg:hidden p-2 rounded-xl border border-[#639CC5]/35 bg-[#F4F8FB] text-[#03203D] hover:bg-[#E6EFF6] shrink-0"
+              >
+                <Menu className="w-4 h-4" />
+              </button>
+
+              <div className="relative w-full max-w-md">
+                <Search className="w-4 h-4 text-[#639CC5] absolute left-3.5 top-1/2 -translate-y-1/2" />
+                <input
+                  type="text"
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  placeholder="Search submissions, emails, courses, roles..."
+                  className="w-full pl-9 pr-4 py-2 rounded-full bg-[#F4F8FB] border border-[#639CC5]/30 text-xs text-[#03203D] focus:outline-none focus:ring-2 focus:ring-[#639CC5] focus:bg-white transition"
+                />
+              </div>
             </div>
 
-            <div className="flex items-center gap-5 shrink-0">
-              <Link
-                href="/admin/dashboard"
-                className="relative p-2 rounded-full hover:bg-slate-100 text-slate-600"
+            <div className="flex items-center gap-3 shrink-0">
+              <button
+                type="button"
                 aria-label="Notifications"
+                className="p-2 rounded-full text-[#2B638E] hover:bg-[#E6EFF6] transition cursor-pointer"
               >
                 <Bell className="w-4 h-4" />
-                {totalSubmissions > 0 && (
-                  <span className="absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-[#10243d]" />
-                )}
-              </Link>
-
-              <div className="flex items-center gap-3 pl-4 border-l border-slate-200">
-                <div className="w-8 h-8 rounded-full bg-[#10243d] text-white text-xs font-bold flex items-center justify-center">
+              </button>
+              <div className="flex items-center gap-2.5 pl-2.5 border-l border-[#639CC5]/25">
+                <div className="w-8 h-8 rounded-full bg-gradient-to-br from-[#03203D] to-[#639CC5] text-white text-xs font-extrabold flex items-center justify-center shadow-xs">
                   SB
                 </div>
-                <div className="leading-tight">
-                  <div className="text-xs font-semibold text-[#10243d]">SynthBit Admin</div>
-                  <div className="text-[11px] text-slate-400">Authenticated</div>
+                <div className="hidden sm:block text-left leading-tight">
+                  <div className="text-xs font-bold text-[#03203D]">SynthBit Admin</div>
+                  <div className="text-[10px] font-semibold text-emerald-700 flex items-center gap-1">
+                    <CheckCircle2 className="w-3 h-3" /> Authenticated
+                  </div>
                 </div>
               </div>
             </div>
           </header>
 
-          <main className="flex-1 min-h-0 overflow-y-auto px-6 lg:px-8 py-4 space-y-4 w-full">
+          <main className="flex-1 min-w-0 overflow-y-auto px-4 sm:px-6 lg:px-7 py-4">
             {feedback && (
               <div
-                className={`flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm border ${
+                className={`mb-4 px-4 py-3 rounded-2xl border text-xs font-semibold flex items-center justify-between gap-4 shadow-xs ${
                   feedback.type === "ok"
-                    ? "bg-emerald-50 border-emerald-200 text-emerald-800"
-                    : "bg-red-50 border-red-200 text-red-700"
+                    ? "bg-emerald-50/90 border-emerald-200 text-emerald-900"
+                    : "bg-red-50/90 border-red-200 text-red-800"
                 }`}
               >
-                <CheckCircle2 className="w-4 h-4 shrink-0" />
-                <span>{feedback.text}</span>
+                <span className="min-w-0">{feedback.text}</span>
+                <button
+                  type="button"
+                  onClick={() => setFeedback(null)}
+                  className="text-[11px] font-bold underline shrink-0 cursor-pointer"
+                >
+                  Dismiss
+                </button>
               </div>
             )}
+
             {children}
           </main>
         </div>

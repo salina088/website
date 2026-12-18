@@ -1,13 +1,22 @@
 "use client";
 
 import React, { createContext, useContext } from "react";
+import type { HeroCmsData } from "@/components/home/Hero";
+import type { PartnersCmsData } from "@/components/home/Patnerships";
+import type { ExpertiseCmsData } from "@/components/home/Expertise";
+import type { AboutSynthBitCmsData } from "@/components/home/AboutSynthBit";
+import type { TestimonialsCmsData } from "@/components/home/Testimonials";
+import type { FooterCmsData } from "@/components/home/Footer";
 
-export interface HeroContent {
-  tagline: string;
-  headline: string;
-  subheadline: string;
-  primaryCta: string;
-  secondaryCta: string;
+export type HeroContent = HeroCmsData;
+
+export interface HomePageCmsPayload {
+  hero: HeroCmsData;
+  partners: PartnersCmsData;
+  expertise: ExpertiseCmsData;
+  about: AboutSynthBitCmsData;
+  testimonials: TestimonialsCmsData;
+  footer: FooterCmsData;
 }
 
 export interface SocialSettings {
@@ -40,14 +49,18 @@ export interface SubmissionsPayload {
 }
 
 export type AdminFeedback = { type: "ok" | "err"; text: string } | null;
+export type ContentKey = "home-page" | "home-hero" | "settings";
 
 export const DEFAULT_HERO: HeroContent = {
   tagline: "SOFTWARE • CLOUD & DEVOPS • DATA & BRANDING",
-  headline: "Custom Software Engineered To Scale",
+  headline: "Custom Software",
+  highlightText: "Engineered To Scale",
   subheadline:
     "SynthBit builds dependable business applications, resilient cloud infrastructure, and clear visual identities tailored for ambitious teams.",
   primaryCta: "Explore Our Services",
+  primaryCtaHref: "/services",
   secondaryCta: "Discover SynthBit",
+  secondaryCtaHref: "/about",
 };
 
 export const DEFAULT_SETTINGS: SocialSettings = {
@@ -68,16 +81,15 @@ export interface AdminContextValue {
   searchQuery: string;
   hero: HeroContent;
   setHero: React.Dispatch<React.SetStateAction<HeroContent>>;
+  homePage: Partial<HomePageCmsPayload>;
+  setHomePage: React.Dispatch<React.SetStateAction<Partial<HomePageCmsPayload>>>;
   settings: SocialSettings;
   setSettings: React.Dispatch<React.SetStateAction<SocialSettings>>;
   submissions: SubmissionsPayload;
   saving: boolean;
   feedback: AdminFeedback;
   setFeedback: React.Dispatch<React.SetStateAction<AdminFeedback>>;
-  publishContent: (
-    key: "home-hero" | "settings",
-    payload: HeroContent | SocialSettings
-  ) => Promise<void>;
+  publishContent: (key: ContentKey, payload: unknown) => Promise<boolean>;
   refreshAll: () => Promise<void>;
   handleSignOut: () => Promise<void>;
 }
