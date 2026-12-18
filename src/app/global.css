@@ -34,6 +34,7 @@
   }
 }
 
+<<<<<<< Updated upstream
 .animate-word-cycle {
   animation: wordCycle 0.4s cubic-bezier(0.16, 1, 0.3, 1) forwards;
 }
@@ -55,4 +56,52 @@ body:has([data-admin-shell]) {
   margin: 0 !important;
   padding: 0 !important;
   overflow: hidden !important;
+=======
+@keyframes floatGlow {
+  0%, 100% {
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  50% {
+    transform: translate3d(12px, -14px, 0) scale(1.06);
+  }
+}
+
+.animate-letter-reveal {
+  display: inline-block;
+  opacity: 0;
+  animation: letterReveal 0.55s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.animate-word-cycle {
+  animation: wordCycle 0.35s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.animate-float-glow {
+  animation: floatGlow 9s ease-in-out infinite;
+}
+
+/* Light Periwinkle + Crisp White + Amber/Blue Accent Theme (from Image 1) */
+.theme-periwinkle {
+  --bg-page: #f8f9ff;
+  --bg-surface: #ffffff;
+  --bg-tint: #eef1fc;
+  --accent-primary: #5b6ee1;   /* periwinkle / royal blue */
+  --accent-soft: #9aa7ea;      /* soft lavender-blue wave tone */
+  --accent-warm: #f59e0b;      /* warm amber highlight */
+  --text-main: #182033;
+  --text-muted: #52607a;
+  --border-subtle: rgba(91, 110, 225, 0.22);
+  --border-hover: rgba(91, 110, 225, 0.55);
+
+  background-color: var(--bg-page);
+  color: var(--text-main);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-letter-reveal,
+  .animate-word-cycle,
+  .animate-float-glow {
+    animation: none;
+  }
+>>>>>>> Stashed changes
 }
