@@ -6,6 +6,21 @@ import Enrollment from "../../../../models/Enrollment";
 import { ContactMessage } from "../../../../models/ContactMessage";
 import { ProjectInquiry } from "../../../../models/ProjectInquiry";
 
+export const dynamic = "force-dynamic";
+
+function serializeEnrollment(doc: Record<string, unknown>) {
+  return {
+    ...doc,
+    _id: doc._id ? String(doc._id) : "",
+    createdAt: doc.createdAt
+      ? new Date(String(doc.createdAt)).toISOString()
+      : undefined,
+    updatedAt: doc.updatedAt
+      ? new Date(String(doc.updatedAt)).toISOString()
+      : undefined,
+  };
+}
+
 export async function GET() {
   try {
     if (!(await isAdminAuthenticated())) {
@@ -17,7 +32,7 @@ export async function GET() {
 
     await connectDB();
 
-    const [enrollments, messages, inquiries, applications] = await Promise.all([
+    const [rawEnrollments, messages, inquiries, applications] = await Promise.all([
       Enrollment.find().sort({ createdAt: -1 }).lean(),
       ContactMessage.find().sort({ createdAt: -1 }).lean(),
       ProjectInquiry.find().sort({ createdAt: -1 }).lean(),
@@ -31,8 +46,13 @@ export async function GET() {
         : Promise.resolve([]),
     ]);
 
+    const enrollments = (rawEnrollments as Array<Record<string, unknown>>).map(
+      serializeEnrollment
+    );
+
     return NextResponse.json({
       success: true,
+      enrollments,
       data: { enrollments, messages, applications, inquiries },
     });
   } catch (error) {

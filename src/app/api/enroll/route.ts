@@ -2,6 +2,8 @@ import { NextResponse } from "next/server";
 import { connectDB } from "../../../lib/mongodb";
 import Enrollment from "../../../models/Enrollment";
 
+export const dynamic = "force-dynamic";
+
 export async function POST(req: Request) {
   try {
     await connectDB();
@@ -30,6 +32,7 @@ export async function POST(req: Request) {
       course,
       programId,
       message,
+      status: "new",
     });
 
     return NextResponse.json(
@@ -42,16 +45,32 @@ export async function POST(req: Request) {
       { status: 201 }
     );
   } catch (error) {
-    console.error("Enrollment Error:", error);
-
+    console.error("POST /api/enroll error:", error);
     const reason =
       error instanceof Error ? error.message : "Database connection or save error";
-
     return NextResponse.json(
-      {
-        success: false,
-        message: `Enrollment failed: ${reason}`,
-      },
+      { success: false, message: `Enrollment failed: ${reason}` },
+      { status: 500 }
+    );
+  }
+}
+
+export async function GET() {
+  try {
+    await connectDB();
+    const rows = await Enrollment.find({}).sort({ createdAt: -1 }).lean();
+    const enrollments = rows.map((r) => ({
+      ...r,
+      _id: String(r._id),
+      createdAt: r.createdAt ? new Date(String(r.createdAt)).toISOString() : undefined,
+      updatedAt: r.updatedAt ? new Date(String(r.updatedAt)).toISOString() : undefined,
+    }));
+
+    return NextResponse.json({ success: true, enrollments }, { status: 200 });
+  } catch (error) {
+    console.error("GET /api/enroll error:", error);
+    return NextResponse.json(
+      { success: false, message: "Failed to load enrollments", enrollments: [] },
       { status: 500 }
     );
   }

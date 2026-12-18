@@ -4,6 +4,7 @@ import {connectDB} from "../../../../lib/mongodb"
 
 
 
+
 interface ICareerApplication extends Document {
   roleId: string;
   roleCode: string;

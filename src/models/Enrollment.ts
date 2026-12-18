@@ -9,10 +9,17 @@ const EnrollmentSchema = new Schema(
     course: { type: String, required: true, trim: true },
     programId: { type: String },
     message: { type: String },
+    status: {
+      type: String,
+      enum: ["new", "contacted", "enrolled", "rejected"],
+      default: "new",
+    },
+    adminNotes: { type: String, default: "" },
   },
   { timestamps: true }
 );
 
-const Enrollment = models.Enrollment || model("Enrollment", EnrollmentSchema);
+const Enrollment =
+  (models.Enrollment as mongoose.Model<any>) || model("Enrollment", EnrollmentSchema);
 
 export default Enrollment;
