@@ -100,35 +100,36 @@ export default function EnrollmentsRoutePage() {
   }, [submissions, fetchedEnrollments]);
 
   const items = useMemo<EnrollItem[]>(() => {
-    return sourceList
-      .map((r) => {
-        const id = String(r._id ?? "");
-        const ov = overrides[id];
-        if (ov?.deleted) return null;
+    const mapped: Array<EnrollItem | null> = sourceList.map((r) => {
+      const id = String(r._id ?? "");
+      const ov = overrides[id];
+      if (ov?.deleted) return null;
 
-        return {
-          _id: id,
-          fullName: String(r.fullName || r.name || "—"),
-          email: String(r.email || ""),
-          phone: String(r.phone || ""),
-          address: r.address ? String(r.address) : undefined,
-          course: String(r.course || "—"),
-          programId: r.programId ? String(r.programId) : undefined,
-          message: r.message ? String(r.message) : undefined,
-          status: (ov?.status ||
-            (r.status as EnrollStatus) ||
-            "new") as EnrollStatus,
-          adminNotes:
-            ov?.adminNotes !== undefined
-              ? ov.adminNotes
-              : r.adminNotes
-                ? String(r.adminNotes)
-                : "",
-          createdAt: r.createdAt ? String(r.createdAt) : undefined,
-        } satisfies EnrollItem;
-      })
-      .filter((row): row is EnrollItem => {
-        if (!row) return false;
+      return {
+        _id: id,
+        fullName: String(r.fullName || r.name || "—"),
+        email: String(r.email || ""),
+        phone: String(r.phone || ""),
+        address: r.address ? String(r.address) : undefined,
+        course: String(r.course || "—"),
+        programId: r.programId ? String(r.programId) : undefined,
+        message: r.message ? String(r.message) : undefined,
+        status: (ov?.status ||
+          (r.status as EnrollStatus) ||
+          "new") as EnrollStatus,
+        adminNotes:
+          ov?.adminNotes !== undefined
+            ? ov.adminNotes
+            : r.adminNotes
+              ? String(r.adminNotes)
+              : "",
+        createdAt: r.createdAt ? String(r.createdAt) : undefined,
+      };
+    });
+
+    return mapped
+      .filter((row): row is EnrollItem => row !== null)
+      .filter((row) => {
         if (internOnly && !row.course.toLowerCase().includes("intern")) {
           return false;
         }
