@@ -1,8 +1,31 @@
-import { NextResponse } from "next/server";
+import { NextRequest, NextResponse } from "next/server";
 import { connectDB } from "../../../lib/mongodb";
 import Enrollment from "../../../models/Enrollment";
 
 export const dynamic = "force-dynamic";
+
+function escapeRegex(value: string): string {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
+function csvCell(value: unknown): string {
+  const str = String(value ?? "");
+  const safe = /^[=+\-@\t\r]/.test(str) ? `'${str}` : str;
+  return `"${safe.replaceAll('"', '""')}"`;
+}
+
+function formatCsvDate(val: unknown): string {
+  if (!val) return "Recent";
+  const d = new Date(String(val));
+  if (Number.isNaN(d.getTime())) return "Recent";
+  return d.toLocaleDateString("en-US", {
+    month: "short",
+    day: "numeric",
+    year: "numeric",
+  });
+}
+
+const VALID_STATUSES = new Set(["new", "contacted", "enrolled", "archived"]);
 
 export async function POST(req: Request) {
   try {
@@ -55,16 +78,81 @@ export async function POST(req: Request) {
   }
 }
 
-export async function GET() {
+export async function GET(req: NextRequest) {
   try {
     await connectDB();
-    const rows = await Enrollment.find({}).sort({ createdAt: -1 }).lean();
+
+    const { searchParams } = new URL(req.url);
+    const internOnly = searchParams.get("internOnly") === "true";
+    const statusParam = (searchParams.get("status") || "all").trim().toLowerCase();
+    const q = (searchParams.get("q") || "").trim();
+    const format = (searchParams.get("format") || "json").trim().toLowerCase();
+
+    const filter: Record<string, unknown> = {};
+
+    if (internOnly) {
+      filter.course = { $regex: "intern", $options: "i" };
+    }
+
+    if (statusParam !== "all" && VALID_STATUSES.has(statusParam)) {
+      filter.status = statusParam;
+    }
+
+    if (q) {
+      const escaped = escapeRegex(q);
+      filter.$or = [
+        { fullName: { $regex: escaped, $options: "i" } },
+        { email: { $regex: escaped, $options: "i" } },
+        { phone: { $regex: escaped, $options: "i" } },
+        { address: { $regex: escaped, $options: "i" } },
+        { course: { $regex: escaped, $options: "i" } },
+      ];
+    }
+
+    const rows = await Enrollment.find(filter).sort({ createdAt: -1 }).lean();
     const enrollments = rows.map((r) => ({
       ...r,
       _id: String(r._id),
       createdAt: r.createdAt ? new Date(String(r.createdAt)).toISOString() : undefined,
       updatedAt: r.updatedAt ? new Date(String(r.updatedAt)).toISOString() : undefined,
     }));
+
+    if (format === "csv") {
+      const headers = [
+        "Name",
+        "Email",
+        "Phone",
+        "Address",
+        "Course",
+        "Status",
+        "Date",
+      ];
+      const lines = enrollments.map((r) =>
+        [
+          csvCell(r.fullName || "—"),
+          csvCell(r.email || ""),
+          csvCell(r.phone || ""),
+          csvCell(r.address || ""),
+          csvCell(r.course || "—"),
+          csvCell(r.status || "new"),
+          csvCell(formatCsvDate(r.createdAt)),
+        ].join(",")
+      );
+
+      const csv = [headers.map(csvCell).join(","), ...lines].join("\n");
+      const filename = internOnly
+        ? "synthbit-intern-enrollments.csv"
+        : "synthbit-enrollments.csv";
+
+      return new NextResponse(csv, {
+        status: 200,
+        headers: {
+          "Content-Type": "text/csv; charset=utf-8",
+          "Content-Disposition": `attachment; filename="${filename}"`,
+          "Cache-Control": "no-store",
+        },
+      });
+    }
 
     return NextResponse.json({ success: true, enrollments }, { status: 200 });
   } catch (error) {

@@ -1,8 +1,18 @@
 import { aboutData } from "../../data/about";
 import { AboutImage } from "./AboutImage";
 
-export function CompanyOverview() {
-  const { overview } = aboutData;
+type CompanyOverviewData = typeof aboutData.overview;
+
+type CompanyOverviewProps = {
+  data?: Partial<CompanyOverviewData> | null;
+};
+
+export function CompanyOverview({ data }: CompanyOverviewProps) {
+  const fallback = aboutData.overview;
+  const overview: CompanyOverviewData = {
+    ...fallback,
+    ...(data ?? {}),
+  };
 
   return (
     <div className="flex h-full flex-col justify-between space-y-6">
@@ -22,7 +32,7 @@ export function CompanyOverview() {
       </div>
 
       <AboutImage
-        src={overview.image}
+        src={overview.image || fallback.image}
         alt="Syntbit Technology workspace"
         variant="curved"
       />

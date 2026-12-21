@@ -1,7 +1,13 @@
 import { aboutData, type CoreValueItem } from "../../data/about";
 import { ScrollReveal } from "./ScrollReveal";
 
-function ValueIcon({ icon }: { icon: CoreValueItem["icon"] }) {
+type CoreValuesData = typeof aboutData.coreValues;
+
+type CoreValuesProps = {
+  data?: unknown;
+};
+
+function ValueIcon({ icon }: { icon?: string }) {
   if (icon === "bulb") {
     return (
       <svg className="h-5 w-5 text-[#3569a6]" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
@@ -32,8 +38,90 @@ function ValueIcon({ icon }: { icon: CoreValueItem["icon"] }) {
   );
 }
 
-export function CoreValues() {
-  const { coreValues } = aboutData;
+function normalizeCoreValues(input: unknown): CoreValuesData {
+  const fallback = aboutData.coreValues;
+
+  if (Array.isArray(input)) {
+    const items = input.map((item, index) => {
+      const base = fallback.items[index] ?? fallback.items[0];
+      const record =
+        typeof item === "object" && item !== null
+          ? (item as Partial<CoreValueItem> & { _id?: string })
+          : {};
+
+      const icon: CoreValueItem["icon"] =
+        record.icon === "bulb" ||
+        record.icon === "heart" ||
+        record.icon === "shield" ||
+        record.icon === "users"
+          ? record.icon
+          : base?.icon ?? "bulb";
+
+      return {
+        id:
+          typeof record.id === "string" && record.id
+            ? record.id
+            : record._id ?? base?.id ?? `value-${index}`,
+        icon,
+        title: typeof record.title === "string" ? record.title : base?.title ?? "",
+        description:
+          typeof record.description === "string"
+            ? record.description
+            : base?.description ?? "",
+      };
+    });
+
+    return {
+      ...fallback,
+      items: items.length > 0 ? items : fallback.items,
+    };
+  }
+
+  const record =
+    typeof input === "object" && input !== null
+      ? (input as Partial<CoreValuesData> & { items?: unknown[] })
+      : {};
+
+  const rawItems = Array.isArray(record.items) ? record.items : fallback.items;
+  const items = rawItems.map((item, index) => {
+    const base = fallback.items[index] ?? fallback.items[0];
+    const itemRecord =
+      typeof item === "object" && item !== null
+        ? (item as Partial<CoreValueItem> & { _id?: string })
+        : {};
+
+    const icon: CoreValueItem["icon"] =
+      itemRecord.icon === "bulb" ||
+      itemRecord.icon === "heart" ||
+      itemRecord.icon === "shield" ||
+      itemRecord.icon === "users"
+        ? itemRecord.icon
+        : base?.icon ?? "bulb";
+
+    return {
+      id:
+        typeof itemRecord.id === "string" && itemRecord.id
+          ? itemRecord.id
+          : itemRecord._id ?? base?.id ?? `value-${index}`,
+      icon,
+      title: typeof itemRecord.title === "string" ? itemRecord.title : base?.title ?? "",
+      description:
+        typeof itemRecord.description === "string"
+          ? itemRecord.description
+          : base?.description ?? "",
+    };
+  });
+
+  return {
+    badge: typeof record.badge === "string" ? record.badge : fallback.badge,
+    title: typeof record.title === "string" ? record.title : fallback.title,
+    subtitle: typeof record.subtitle === "string" ? record.subtitle : fallback.subtitle,
+    items: items.length > 0 ? items : fallback.items,
+  };
+}
+
+export function CoreValues({ data }: CoreValuesProps) {
+  const coreValues = normalizeCoreValues(data);
 
   return (
     <section className="relative border-b border-[#a9c4e3]/40 bg-[#f7f8fb] py-16 sm:py-24">

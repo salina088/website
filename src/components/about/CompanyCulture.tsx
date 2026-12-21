@@ -1,35 +1,147 @@
 import { aboutData } from "../../data/about";
 import { ScrollReveal } from "./ScrollReveal";
 
-export function CompanyCulture() {
-  const culture = aboutData.culture ?? {
-    badge: "Our Culture",
-    titleStart: "Crafted by ",
-    titleHighlight: "Builders",
-    titleEnd: ", Built for What Comes Next",
+type CultureHighlight = {
+  id: string;
+  emoji: string;
+  label: string;
+};
+
+type CultureImageSlot = {
+  src: string;
+  alt: string;
+};
+
+type CultureData = {
+  badge: string;
+  titleStart: string;
+  titleHighlight: string;
+  titleEnd: string;
+  description: string;
+  highlights: CultureHighlight[];
+  images: {
+    tall: CultureImageSlot;
+    topRight: CultureImageSlot;
+    bottomRight: CultureImageSlot;
+  };
+};
+
+type CompanyCultureProps = {
+  data?: unknown;
+};
+
+const DEFAULT_CULTURE: CultureData = {
+  badge: "Our Culture",
+  titleStart: "Crafted by ",
+  titleHighlight: "Builders",
+  titleEnd: ", Built for What Comes Next",
+  description:
+    "At Syntbit, great software starts with an environment where builders feel trusted, inspired, and challenged. We blend deep engineering discipline with open collaboration to turn ambitious ideas into lasting digital products.",
+  highlights: [
+    { id: "excellence", emoji: "🏆", label: "Excellence in everything we do" },
+    { id: "collaboration", emoji: "🤝", label: "Collaborative & supportive environment" },
+    { id: "learning", emoji: "📚", label: "Continuous learning & growth" },
+    { id: "mindset", emoji: "💡", label: "Innovation-driven mindset" },
+  ],
+  images: {
+    tall: {
+      src: "/images/about/engineer.jpg",
+      alt: "Syntbit engineers collaborating around laptops",
+    },
+    topRight: {
+      src: "/images/about/product.jpg",
+      alt: "Interactive product design and code review",
+    },
+    bottomRight: {
+      src: "/images/about/dashboard.jpg",
+      alt: "Real-time analytics and cloud architecture",
+    },
+  },
+};
+
+function normalizeImageSlot(input: unknown, fallback: CultureImageSlot): CultureImageSlot {
+  if (typeof input !== "object" || input === null) {
+    return fallback;
+  }
+  const record = input as Partial<CultureImageSlot>;
+  return {
+    src: typeof record.src === "string" && record.src ? record.src : fallback.src,
+    alt: typeof record.alt === "string" && record.alt ? record.alt : fallback.alt,
+  };
+}
+
+function normalizeCulture(input: unknown): CultureData {
+  const base: CultureData =
+    (aboutData as { culture?: Partial<CultureData> }).culture
+      ? {
+          ...DEFAULT_CULTURE,
+          ...(aboutData as { culture?: Partial<CultureData> }).culture,
+          images: {
+            ...DEFAULT_CULTURE.images,
+            ...((aboutData as { culture?: { images?: Partial<CultureData["images"]> } }).culture
+              ?.images ?? {}),
+          },
+        }
+      : DEFAULT_CULTURE;
+
+  if (typeof input !== "object" || input === null) {
+    return base;
+  }
+
+  const record = input as Partial<CultureData> & {
+    highlights?: unknown[];
+    images?: Partial<Record<keyof CultureData["images"], unknown>>;
+  };
+
+  const highlights =
+    Array.isArray(record.highlights) && record.highlights.length > 0
+      ? record.highlights.map((item, idx) => {
+          const fallbackItem = base.highlights[idx] ?? base.highlights[0];
+          const itemRecord =
+            typeof item === "object" && item !== null
+              ? (item as Partial<CultureHighlight> & { _id?: string })
+              : {};
+          return {
+            id:
+              typeof itemRecord.id === "string" && itemRecord.id
+                ? itemRecord.id
+                : itemRecord._id ?? fallbackItem?.id ?? `highlight-${idx}`,
+            emoji:
+              typeof itemRecord.emoji === "string" && itemRecord.emoji
+                ? itemRecord.emoji
+                : fallbackItem?.emoji ?? "✦",
+            label:
+              typeof itemRecord.label === "string"
+                ? itemRecord.label
+                : fallbackItem?.label ?? "",
+          };
+        })
+      : base.highlights;
+
+  return {
+    badge: typeof record.badge === "string" ? record.badge : base.badge,
+    titleStart:
+      typeof record.titleStart === "string" ? record.titleStart : base.titleStart,
+    titleHighlight:
+      typeof record.titleHighlight === "string"
+        ? record.titleHighlight
+        : base.titleHighlight,
+    titleEnd: typeof record.titleEnd === "string" ? record.titleEnd : base.titleEnd,
     description:
-      "At Syntbit, great software starts with an environment where builders feel trusted, inspired, and challenged. We blend deep engineering discipline with open collaboration to turn ambitious ideas into lasting digital products.",
-    highlights: [
-      { id: "excellence", emoji: "🏆", label: "Excellence in everything we do" },
-      { id: "collaboration", emoji: "🤝", label: "Collaborative & supportive environment" },
-      { id: "learning", emoji: "📚", label: "Continuous learning & growth" },
-      { id: "mindset", emoji: "💡", label: "Innovation-driven mindset" },
-    ],
+      typeof record.description === "string"
+        ? record.description
+        : base.description,
+    highlights,
     images: {
-      tall: {
-        src: "/images/about/engineer.jpg",
-        alt: "Syntbit engineers collaborating around laptops",
-      },
-      topRight: {
-        src: "/images/about/product.jpg",
-        alt: "Interactive product design and code review",
-      },
-      bottomRight: {
-        src: "/images/about/dashboard.jpg",
-        alt: "Real-time analytics and cloud architecture",
-      },
+      tall: normalizeImageSlot(record.images?.tall, base.images.tall),
+      topRight: normalizeImageSlot(record.images?.topRight, base.images.topRight),
+      bottomRight: normalizeImageSlot(record.images?.bottomRight, base.images.bottomRight),
     },
   };
+}
+
+export function CompanyCulture({ data }: CompanyCultureProps) {
+  const culture = normalizeCulture(data);
 
   return (
     <section className="relative overflow-hidden border-b border-[#a9c4e3]/40 bg-gradient-to-b from-[#f7f8fb] via-[#eef4fc]/55 to-[#ffffff] py-16 text-[#10243d] sm:py-24">

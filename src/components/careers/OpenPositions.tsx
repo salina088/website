@@ -196,6 +196,27 @@ export function OpenPositions() {
     setMounted(true);
   }, []);
 
+  // Lock background scroll and allow Escape to close while modal is open
+  useEffect(() => {
+    if (!applyingRole) return;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape" && !submitting) {
+        setApplyingRole(null);
+        setSubmittedId(null);
+        setErrorMsg(null);
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+
+    return () => {
+      document.body.style.overflow = prevOverflow;
+      window.removeEventListener("keydown", onKeyDown);
+    };
+  }, [applyingRole, submitting]);
+
   const filteredRoles =
     selectedDept === "All"
       ? OPEN_ROLES
@@ -218,9 +239,17 @@ export function OpenPositions() {
 
   const handleApplySubmit = async (e: FormEvent) => {
     e.preventDefault();
-    if (!applyingRole) return;
+    if (!applyingRole || submitting) return;
 
-    const validationError = validateApplyForm(formData);
+    const normalized: ApplyFormState = {
+      fullName: formData.fullName.trim(),
+      email: formData.email.trim().toLowerCase(),
+      phone: formData.phone.trim(),
+      portfolioUrl: formData.portfolioUrl.trim(),
+      coverNote: formData.coverNote.trim(),
+    };
+
+    const validationError = validateApplyForm(normalized);
     if (validationError) {
       setErrorMsg(validationError);
       return;
@@ -239,42 +268,51 @@ export function OpenPositions() {
           roleTitle: applyingRole.title,
           department: applyingRole.department,
           appliedDate,
-          fullName: formData.fullName.trim(),
-          email: formData.email.trim(),
-          phone: formData.phone.trim(),
-          portfolioUrl: formData.portfolioUrl.trim(),
-          coverNote: formData.coverNote.trim(),
+          fullName: normalized.fullName,
+          email: normalized.email,
+          phone: normalized.phone,
+          portfolioUrl: normalized.portfolioUrl,
+          coverNote: normalized.coverNote,
         }),
       });
 
       const data = await res.json().catch(() => ({}));
 
-      if (!res.ok) {
+      if (!res.ok || data?.success === false) {
         setErrorMsg(
           typeof data?.message === "string" && data.message.trim()
             ? data.message
             : `Request failed (${res.status}). Check /api/careers/apply route.`
         );
-        setSubmitting(false);
         return;
       }
 
+      setFormData(INITIAL_FORM);
       setSubmittedId(
-        typeof data?.applicationId === "string" ? data.applicationId : "CONFIRMED"
+        typeof data?.applicationId === "string" && data.applicationId.trim()
+          ? data.applicationId
+          : "CONFIRMED"
       );
-      setSubmitting(false);
     } catch {
-      setErrorMsg("Network error while submitting application. Please try again.");
+      setErrorMsg(
+        "Network error while submitting application. Please try again."
+      );
+    } finally {
       setSubmitting(false);
     }
   };
 
   const modalContent = applyingRole ? (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-[#10243d]/55 p-3 sm:p-5 backdrop-blur-xs"
+      className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-[#10243d]/55 p-3 backdrop-blur-xs sm:p-5"
       role="dialog"
       aria-modal="true"
       aria-labelledby="apply-modal-title"
+      onClick={(e) => {
+        if (e.target === e.currentTarget && !submitting) {
+          closeApplyModal();
+        }
+      }}
     >
       <div className="relative my-auto max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-3xl border border-[#83a9d7]/60 bg-[#ffffff] p-5 shadow-[0_24px_60px_rgba(16,36,61,0.25)] sm:p-7">
         {/* Modal Header with Top-Right Date Pill */}
@@ -303,8 +341,9 @@ export function OpenPositions() {
             <button
               type="button"
               onClick={closeApplyModal}
+              disabled={submitting}
               aria-label="Close application modal"
-              className="rounded-full border border-[#c6d8ec] p-2 text-[#64758a] transition hover:bg-[#eef4fc] hover:text-[#10243d]"
+              className="rounded-full border border-[#c6d8ec] p-2 text-[#64758a] transition hover:bg-[#eef4fc] hover:text-[#10243d] disabled:opacity-50"
             >
               <X className="h-4 w-4" />
             </button>
@@ -344,19 +383,24 @@ export function OpenPositions() {
             className="mt-4 space-y-3.5"
           >
             <div>
-              <label className="block text-xs font-semibold text-[#10243d]">
+              <label
+                htmlFor="apply-full-name"
+                className="block text-xs font-semibold text-[#10243d]"
+              >
                 Full Name <span className="text-[#3569a6]">*</span>
               </label>
               <input
+                id="apply-full-name"
                 type="text"
                 required
                 value={formData.fullName}
-                onChange={(e) =>
+                onChange={(e) => {
+                  if (errorMsg) setErrorMsg(null);
                   setFormData((prev) => ({
                     ...prev,
                     fullName: e.target.value,
-                  }))
-                }
+                  }));
+                }}
                 placeholder="Your full name"
                 className="mt-1 w-full rounded-xl border border-[#c6d8ec] bg-[#f9fbfe] px-3.5 py-2 text-sm text-[#10243d] outline-none transition focus:border-[#3569a6] focus:bg-[#ffffff]"
               />
@@ -364,38 +408,48 @@ export function OpenPositions() {
 
             <div className="grid gap-3.5 sm:grid-cols-2">
               <div>
-                <label className="block text-xs font-semibold text-[#10243d]">
+                <label
+                  htmlFor="apply-email"
+                  className="block text-xs font-semibold text-[#10243d]"
+                >
                   Email Address <span className="text-[#3569a6]">*</span>
                 </label>
                 <input
+                  id="apply-email"
                   type="email"
                   required
                   value={formData.email}
-                  onChange={(e) =>
+                  onChange={(e) => {
+                    if (errorMsg) setErrorMsg(null);
                     setFormData((prev) => ({
                       ...prev,
                       email: e.target.value,
-                    }))
-                  }
+                    }));
+                  }}
                   placeholder="you@example.com"
                   className="mt-1 w-full rounded-xl border border-[#c6d8ec] bg-[#f9fbfe] px-3.5 py-2 text-sm text-[#10243d] outline-none transition focus:border-[#3569a6] focus:bg-[#ffffff]"
                 />
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-[#10243d]">
+                <label
+                  htmlFor="apply-phone"
+                  className="block text-xs font-semibold text-[#10243d]"
+                >
                   Phone Number <span className="text-[#3569a6]">*</span>
                 </label>
                 <input
+                  id="apply-phone"
                   type="tel"
                   required
                   value={formData.phone}
-                  onChange={(e) =>
+                  onChange={(e) => {
+                    if (errorMsg) setErrorMsg(null);
                     setFormData((prev) => ({
                       ...prev,
                       phone: e.target.value,
-                    }))
-                  }
+                    }));
+                  }}
                   placeholder="98XXXXXXXX"
                   className="mt-1 w-full rounded-xl border border-[#c6d8ec] bg-[#f9fbfe] px-3.5 py-2 text-sm text-[#10243d] outline-none transition focus:border-[#3569a6] focus:bg-[#ffffff]"
                 />
@@ -403,43 +457,56 @@ export function OpenPositions() {
             </div>
 
             <div>
-              <label className="block text-xs font-semibold text-[#10243d]">
+              <label
+                htmlFor="apply-portfolio"
+                className="block text-xs font-semibold text-[#10243d]"
+              >
                 GitHub / Portfolio URL
               </label>
               <input
+                id="apply-portfolio"
                 type="url"
                 value={formData.portfolioUrl}
-                onChange={(e) =>
+                onChange={(e) => {
+                  if (errorMsg) setErrorMsg(null);
                   setFormData((prev) => ({
                     ...prev,
                     portfolioUrl: e.target.value,
-                  }))
-                }
+                  }));
+                }}
                 placeholder="https://github.com/username"
                 className="mt-1 w-full rounded-xl border border-[#c6d8ec] bg-[#f9fbfe] px-3.5 py-2 text-sm text-[#10243d] outline-none transition focus:border-[#3569a6] focus:bg-[#ffffff]"
               />
             </div>
 
             <div>
-              <label className="block text-xs font-semibold text-[#10243d]">
+              <label
+                htmlFor="apply-cover-note"
+                className="block text-xs font-semibold text-[#10243d]"
+              >
                 Why are you a great fit?
               </label>
               <textarea
+                id="apply-cover-note"
                 rows={3}
                 value={formData.coverNote}
-                onChange={(e) =>
+                onChange={(e) => {
+                  if (errorMsg) setErrorMsg(null);
                   setFormData((prev) => ({
                     ...prev,
                     coverNote: e.target.value,
-                  }))
-                }
+                  }));
+                }}
                 placeholder="Share a brief note about your experience or projects..."
                 className="mt-1 w-full rounded-xl border border-[#c6d8ec] bg-[#f9fbfe] px-3.5 py-2 text-sm text-[#10243d] outline-none transition focus:border-[#3569a6] focus:bg-[#ffffff]"
               />
             </div>
 
             {errorMsg && (
-              <div className="rounded-xl border border-red-200 bg-red-50 px-3.5 py-2 text-xs font-medium text-red-700">
+              <div
+                role="alert"
+                className="rounded-xl border border-red-200 bg-red-50 px-3.5 py-2 text-xs font-medium text-red-700"
+              >
                 {errorMsg}
               </div>
             )}
@@ -448,7 +515,8 @@ export function OpenPositions() {
               <button
                 type="button"
                 onClick={closeApplyModal}
-                className="rounded-xl border border-[#c6d8ec] bg-[#ffffff] px-4 py-2.5 text-xs font-semibold text-[#4c617a] transition hover:bg-[#f2f6fb] sm:text-sm"
+                disabled={submitting}
+                className="rounded-xl border border-[#c6d8ec] bg-[#ffffff] px-4 py-2.5 text-xs font-semibold text-[#4c617a] transition hover:bg-[#f2f6fb] disabled:opacity-50 sm:text-sm"
               >
                 Cancel
               </button>

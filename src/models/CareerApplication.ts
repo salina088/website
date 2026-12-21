@@ -1,9 +1,18 @@
-import { NextResponse } from "next/server";
-import {connectDB} from "../lib/mongodb";
+import { NextRequest, NextResponse } from "next/server";
+import { connectDB } from "../lib/mongodb";
 import { CareerApplication } from "../models/CareerApplication";
+
+export const dynamic = "force-dynamic";
 
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const PHONE_FORMAT_REGEX = /^[+\d][\d\s()-]{8,24}$/;
+const VALID_STATUSES = new Set([
+  "new",
+  "reviewing",
+  "shortlisted",
+  "hired",
+  "rejected",
+]);
 
 function hasMinPhoneDigits(phone: string, minDigits = 10): boolean {
   const digitsOnly = phone.replace(/\D/g, "");
@@ -20,12 +29,22 @@ function isValidHttpUrl(value: string): boolean {
   }
 }
 
+function escapeRegex(value: string): string {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
+function csvCell(value: unknown): string {
+  const str = String(value ?? "");
+  const safe = /^[=+\-@\t\r]/.test(str) ? `'${str}` : str;
+  return `"${safe.replaceAll('"', '""')}"`;
+}
+
 export async function POST(req: Request) {
   try {
     const body = await req.json().catch(() => null);
     if (!body || typeof body !== "object") {
       return NextResponse.json(
-        { message: "Invalid request payload." },
+        { success: false, message: "Invalid request payload." },
         { status: 400 }
       );
     }
@@ -43,42 +62,51 @@ export async function POST(req: Request) {
 
     if (!roleId || !roleCode || !roleTitle || !department) {
       return NextResponse.json(
-        { message: "Role details are missing." },
+        { success: false, message: "Role details are missing." },
         { status: 400 }
       );
     }
 
     if (!appliedDate) {
       return NextResponse.json(
-        { message: "Application date is missing." },
+        { success: false, message: "Application date is missing." },
         { status: 400 }
       );
     }
 
     if (fullName.length < 2) {
       return NextResponse.json(
-        { message: "Please enter your full name (at least 2 characters)." },
+        {
+          success: false,
+          message: "Please enter your full name (at least 2 characters).",
+        },
         { status: 400 }
       );
     }
 
     if (!EMAIL_REGEX.test(email)) {
       return NextResponse.json(
-        { message: "Please enter a valid email address." },
+        { success: false, message: "Please enter a valid email address." },
         { status: 400 }
       );
     }
 
     if (!hasMinPhoneDigits(phone, 10)) {
       return NextResponse.json(
-        { message: "Please enter a valid phone number (at least 10 digits)." },
+        {
+          success: false,
+          message: "Please enter a valid phone number (at least 10 digits).",
+        },
         { status: 400 }
       );
     }
 
     if (!isValidHttpUrl(portfolioUrl)) {
       return NextResponse.json(
-        { message: "Portfolio/GitHub URL must start with http:// or https://." },
+        {
+          success: false,
+          message: "Portfolio/GitHub URL must start with http:// or https://.",
+        },
         { status: 400 }
       );
     }
@@ -96,10 +124,12 @@ export async function POST(req: Request) {
       phone,
       portfolioUrl,
       coverNote,
+      status: "new",
     });
 
     return NextResponse.json(
       {
+        success: true,
         message: "Application submitted successfully.",
         applicationId: created._id.toString(),
       },
@@ -108,7 +138,137 @@ export async function POST(req: Request) {
   } catch (err) {
     const reason = err instanceof Error ? err.message : "Database error";
     return NextResponse.json(
-      { message: `Failed to save application: ${reason}` },
+      { success: false, message: `Failed to save application: ${reason}` },
+      { status: 500 }
+    );
+  }
+}
+
+export async function GET(req: NextRequest) {
+  try {
+    await connectDB();
+
+    const { searchParams } = new URL(req.url);
+    const internOnly = searchParams.get("internOnly") === "true";
+    const statusParam = (searchParams.get("status") || "all").trim().toLowerCase();
+    const roleCode = (searchParams.get("roleCode") || "all").trim().toUpperCase();
+    const q = (searchParams.get("q") || "").trim();
+    const format = (searchParams.get("format") || "json").trim().toLowerCase();
+
+    const filter: Record<string, unknown> = {};
+
+    if (internOnly) {
+      filter.$or = [
+        { roleCode: "SB-04" },
+        { department: { $regex: "intern", $options: "i" } },
+        { roleTitle: { $regex: "intern", $options: "i" } },
+      ];
+    }
+
+    if (statusParam !== "all" && VALID_STATUSES.has(statusParam)) {
+      filter.status = statusParam;
+    }
+
+    if (roleCode !== "ALL" && roleCode) {
+      filter.roleCode = roleCode;
+    }
+
+    if (q) {
+      const escaped = escapeRegex(q);
+      const searchClauses = [
+        { fullName: { $regex: escaped, $options: "i" } },
+        { email: { $regex: escaped, $options: "i" } },
+        { phone: { $regex: escaped, $options: "i" } },
+        { roleCode: { $regex: escaped, $options: "i" } },
+        { roleTitle: { $regex: escaped, $options: "i" } },
+      ];
+
+      if (filter.$or) {
+        filter.$and = [{ $or: filter.$or }, { $or: searchClauses }];
+        delete filter.$or;
+      } else {
+        filter.$or = searchClauses;
+      }
+    }
+
+    const rows = await CareerApplication.find(filter)
+      .sort({ createdAt: -1 })
+      .lean();
+
+    const applications = rows.map((r) => ({
+      ...r,
+      _id: String(r._id),
+      status: r.status || "new",
+      createdAt: r.createdAt
+        ? new Date(String(r.createdAt)).toISOString()
+        : undefined,
+      updatedAt: r.updatedAt
+        ? new Date(String(r.updatedAt)).toISOString()
+        : undefined,
+    }));
+
+    if (format === "csv") {
+      const headers = [
+        "Role Code",
+        "Role Title",
+        "Department",
+        "Applicant Name",
+        "Email",
+        "Phone",
+        "Portfolio / GitHub",
+        "Why Great Fit",
+        "Status",
+        "Applied Date",
+      ];
+
+      const lines = applications.map((r) =>
+        [
+          csvCell(r.roleCode),
+          csvCell(r.roleTitle),
+          csvCell(r.department || ""),
+          csvCell(r.fullName),
+          csvCell(r.email),
+          csvCell(r.phone),
+          csvCell(r.portfolioUrl || ""),
+          csvCell(r.coverNote || ""),
+          csvCell(r.status),
+          csvCell(
+            r.appliedDate ||
+              (r.createdAt
+                ? new Date(r.createdAt).toLocaleDateString("en-US", {
+                    month: "short",
+                    day: "numeric",
+                    year: "numeric",
+                  })
+                : "Recent")
+          ),
+        ].join(",")
+      );
+
+      const csv = [headers.map(csvCell).join(","), ...lines].join("\n");
+      const filename = internOnly
+        ? "synthbit-intern-applications.csv"
+        : "synthbit-career-applications.csv";
+
+      return new NextResponse(csv, {
+        status: 200,
+        headers: {
+          "Content-Type": "text/csv; charset=utf-8",
+          "Content-Disposition": `attachment; filename="${filename}"`,
+          "Cache-Control": "no-store",
+        },
+      });
+    }
+
+    return NextResponse.json({ success: true, applications }, { status: 200 });
+  } catch (err) {
+    const reason = err instanceof Error ? err.message : "Database error";
+    return NextResponse.json(
+      {
+        success: false,
+        message: `Failed to load applications: ${reason}`,
+        applications: [],
+      },
       { status: 500 }
     );
   }

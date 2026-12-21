@@ -1,8 +1,88 @@
 import { aboutData } from "../../data/about";
 import { ScrollReveal } from "./ScrollReveal";
 
-export function KeyMilestones() {
-  const { milestones } = aboutData;
+type MilestonesData = typeof aboutData.milestones;
+type MilestoneItem = MilestonesData["items"][number];
+
+type KeyMilestonesProps = {
+  data?: unknown;
+};
+
+function normalizeMilestones(input: unknown): MilestonesData {
+  const fallback = aboutData.milestones;
+
+  if (Array.isArray(input)) {
+    const items = input.map((item, index) => {
+      const base = fallback.items[index] ?? fallback.items[0];
+      const record =
+        typeof item === "object" && item !== null
+          ? (item as Partial<MilestoneItem> & { _id?: string })
+          : {};
+
+      return {
+        id:
+          typeof record.id === "string" && record.id
+            ? record.id
+            : record._id ?? base?.id ?? `milestone-${index}`,
+        year: typeof record.year === "string" ? record.year : base?.year ?? "",
+        title: typeof record.title === "string" ? record.title : base?.title ?? "",
+        description:
+          typeof record.description === "string"
+            ? record.description
+            : base?.description ?? "",
+      };
+    });
+
+    return {
+      ...fallback,
+      items: items.length > 0 ? items : fallback.items,
+    };
+  }
+
+  const record =
+    typeof input === "object" && input !== null
+      ? (input as Partial<MilestonesData> & { items?: unknown[] })
+      : {};
+
+  const rawItems = Array.isArray(record.items) ? record.items : fallback.items;
+  const items = rawItems.map((item, index) => {
+    const base = fallback.items[index] ?? fallback.items[0];
+    const itemRecord =
+      typeof item === "object" && item !== null
+        ? (item as Partial<MilestoneItem> & { _id?: string })
+        : {};
+
+    return {
+      id:
+        typeof itemRecord.id === "string" && itemRecord.id
+          ? itemRecord.id
+          : itemRecord._id ?? base?.id ?? `milestone-${index}`,
+      year:
+        typeof itemRecord.year === "string"
+          ? itemRecord.year
+          : base?.year ?? "",
+      title:
+        typeof itemRecord.title === "string"
+          ? itemRecord.title
+          : base?.title ?? "",
+      description:
+        typeof itemRecord.description === "string"
+          ? itemRecord.description
+          : base?.description ?? "",
+    };
+  });
+
+  return {
+    badge: typeof record.badge === "string" ? record.badge : fallback.badge,
+    title: typeof record.title === "string" ? record.title : fallback.title,
+    subtitle:
+      typeof record.subtitle === "string" ? record.subtitle : fallback.subtitle,
+    items: items.length > 0 ? items : fallback.items,
+  };
+}
+
+export function KeyMilestones({ data }: KeyMilestonesProps) {
+  const milestones = normalizeMilestones(data);
 
   return (
     <section className="relative border-b border-[#a9c4e3]/40 bg-gradient-to-b from-[#eef4fc]/55 via-[#f7f8fb] to-[#ffffff] py-16 sm:py-24">

@@ -1,8 +1,38 @@
 import Link from "next/link";
 import { aboutData } from "../../data/about";
 
-export function AboutCta() {
-  const { cta } = aboutData;
+type AboutCtaData = typeof aboutData.cta;
+
+type AboutCtaProps = {
+  data?: Partial<AboutCtaData> & {
+    primaryButton?: Partial<AboutCtaData["primaryButton"]>;
+    secondaryButton?: Partial<AboutCtaData["secondaryButton"]>;
+  };
+};
+
+function stripTrailingArrow(label: string): string {
+  return label.replace(/\s*(?:->|→|⟶|➔)\s*$/u, "").trim();
+}
+
+export function AboutCta({ data }: AboutCtaProps) {
+  const fallback = aboutData.cta;
+
+  const cta = {
+    ...fallback,
+    ...(data ?? {}),
+    primaryButton: {
+      ...fallback.primaryButton,
+      ...(data?.primaryButton ?? {}),
+    },
+    secondaryButton: {
+      ...fallback.secondaryButton,
+      ...(data?.secondaryButton ?? {}),
+    },
+  };
+
+  const primaryLabel =
+    stripTrailingArrow(cta.primaryButton.label) || "Start a Project";
+  const primaryHref = "/start-project";
 
   return (
     <section className="bg-[#f7f8fb] py-10 sm:py-14">
@@ -27,15 +57,11 @@ export function AboutCta() {
 
             <div className="mt-7 flex flex-wrap items-center justify-center gap-3.5">
               <Link
-<<<<<<< Updated upstream
-                href="/start-project"
+                href={primaryHref}
                 scroll={true}
-=======
-                href={cta.primaryButton.href}
->>>>>>> Stashed changes
                 className="rounded-xl bg-[#10243d] px-6 py-3 text-xs font-semibold text-[#ffffff] shadow-[0_10px_24px_rgba(16,36,61,0.18)] transition hover:-translate-y-0.5 hover:bg-[#0d2038] sm:text-sm"
               >
-                {cta.primaryButton.label}
+                {primaryLabel}
               </Link>
               <Link
                 href={cta.secondaryButton.href}

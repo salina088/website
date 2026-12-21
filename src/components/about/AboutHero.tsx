@@ -4,8 +4,19 @@ import { useEffect, useState } from "react";
 import { aboutData } from "../../data/about";
 import { AboutImage } from "./AboutImage";
 
-export function AboutHero() {
-  const { hero } = aboutData;
+type AboutHeroData = typeof aboutData.hero;
+
+type AboutHeroProps = {
+  data?: Partial<AboutHeroData> | null;
+};
+
+export function AboutHero({ data }: AboutHeroProps) {
+  const fallback = aboutData.hero;
+  const hero: AboutHeroData = {
+    ...fallback,
+    ...(data ?? {}),
+  };
+
   const [mounted, setMounted] = useState(false);
 
   useEffect(() => {

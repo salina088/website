@@ -32,6 +32,12 @@ function extractEnrollments(payload: unknown): Array<Record<string, unknown>> {
     : [];
 }
 
+const PRIMARY_PILL_BTN =
+  "inline-flex items-center gap-1.5 rounded-full bg-gradient-to-r from-[#082644] via-[#0f3d6b] to-[#276096] px-4 py-2 text-xs font-semibold text-white shadow-[0_8px_20px_rgba(15,61,107,0.28)] transition hover:brightness-110 disabled:opacity-60";
+
+const SECONDARY_PILL_BTN =
+  "inline-flex items-center gap-1.5 rounded-full border border-[#b9d0ea] bg-white px-4 py-2 text-xs font-semibold text-[#0f2238] shadow-[0_2px_8px_rgba(15,56,99,0.06)] transition hover:border-[#7ea6d4] hover:bg-[#eef4fc] disabled:opacity-60";
+
 export default function EnrollmentsRoutePage() {
   const { submissions, searchQuery } = useAdmin();
   const [internOnly, setInternOnly] = useState(false);
@@ -100,12 +106,14 @@ export default function EnrollmentsRoutePage() {
   }, [submissions, fetchedEnrollments]);
 
   const items = useMemo<EnrollItem[]>(() => {
-    const mapped: Array<EnrollItem | null> = sourceList.map((r) => {
+    const result: EnrollItem[] = [];
+
+    for (const r of sourceList) {
       const id = String(r._id ?? "");
       const ov = overrides[id];
-      if (ov?.deleted) return null;
+      if (ov?.deleted) continue;
 
-      return {
+      const row: EnrollItem = {
         _id: id,
         fullName: String(r.fullName || r.name || "—"),
         email: String(r.email || ""),
@@ -125,19 +133,15 @@ export default function EnrollmentsRoutePage() {
               : "",
         createdAt: r.createdAt ? String(r.createdAt) : undefined,
       };
-    });
 
-    return mapped
-      .filter((row): row is EnrollItem => row !== null)
-      .filter((row) => {
-        if (internOnly && !row.course.toLowerCase().includes("intern")) {
-          return false;
-        }
-        if (statusFilter !== "all" && row.status !== statusFilter) {
-          return false;
-        }
-        if (!effectiveSearch) return true;
-        return [
+      if (internOnly && !row.course.toLowerCase().includes("intern")) {
+        continue;
+      }
+      if (statusFilter !== "all" && row.status !== statusFilter) {
+        continue;
+      }
+      if (effectiveSearch) {
+        const matches = [
           row.fullName,
           row.email,
           row.phone,
@@ -146,7 +150,13 @@ export default function EnrollmentsRoutePage() {
         ]
           .filter(Boolean)
           .some((v) => String(v).toLowerCase().includes(effectiveSearch));
-      });
+        if (!matches) continue;
+      }
+
+      result.push(row);
+    }
+
+    return result;
   }, [sourceList, overrides, internOnly, statusFilter, effectiveSearch]);
 
   async function patchEnrollment(
@@ -237,61 +247,65 @@ export default function EnrollmentsRoutePage() {
   const totalCount = sourceList.length;
 
   return (
-    <section className="bg-white border border-slate-200 rounded-2xl p-6 space-y-5">
-      <div className="flex flex-wrap items-center justify-between gap-3">
+    <div className="min-h-full rounded-3xl bg-[#f4f7fb] p-4 sm:p-5 space-y-4">
+      <section className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-[#dce6f2] bg-white px-6 py-4 shadow-[0_6px_24px_rgba(16,36,61,0.04)]">
         <div>
-          <h1 className="text-lg font-bold text-[#10243d]">
+          <h1 className="text-lg font-bold tracking-tight text-[#10243d]">
             Training &amp; Intern Enrollments
           </h1>
-          <p className="text-xs text-slate-500">
+          <p className="mt-0.5 text-xs text-[#64758a]">
             Showing {items.length} of {totalCount} enrollments
           </p>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2.5">
           <button
             type="button"
             onClick={loadEnrollments}
             disabled={loading}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold border border-slate-300 text-[#10243d] hover:bg-slate-50 disabled:opacity-60"
+            className={SECONDARY_PILL_BTN}
           >
             <RefreshCw className={`h-3.5 w-3.5 ${loading ? "animate-spin" : ""}`} />
             Refresh
           </button>
+
           <button
             type="button"
             onClick={() => setInternOnly((v) => !v)}
-            className="px-3 py-1.5 rounded-lg text-xs font-semibold bg-[#10243d] text-white"
+            className={internOnly ? PRIMARY_PILL_BTN : SECONDARY_PILL_BTN}
           >
             {internOnly ? "Show All" : "Intern Only"}
           </button>
+
           <button
             type="button"
             onClick={exportCsv}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold border border-slate-300 text-[#10243d] hover:bg-slate-50"
+            className={PRIMARY_PILL_BTN}
           >
             <Download className="h-3.5 w-3.5" />
             Export CSV
           </button>
         </div>
-      </div>
+      </section>
 
       {fetchError && (
-        <div className="rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-xs text-amber-900">
+        <div className="rounded-2xl border border-amber-300/80 bg-amber-50 px-4 py-3 text-xs text-amber-900 shadow-[0_4px_14px_rgba(16,36,61,0.03)]">
           {fetchError}
         </div>
       )}
 
-      <EnrollmentsTable
-        items={items}
-        loading={loading}
-        search={localSearch}
-        statusFilter={statusFilter}
-        onSearchChange={setLocalSearch}
-        onStatusFilterChange={setStatusFilter}
-        onQuickStatusChange={handleQuickStatus}
-        onSelectItem={setSelected}
-      />
+      <section className="overflow-hidden rounded-2xl border border-[#dce6f2] bg-white p-4 shadow-[0_8px_28px_rgba(16,36,61,0.04)] sm:p-5">
+        <EnrollmentsTable
+          items={items}
+          loading={loading}
+          search={localSearch}
+          statusFilter={statusFilter}
+          onSearchChange={setLocalSearch}
+          onStatusFilterChange={setStatusFilter}
+          onQuickStatusChange={handleQuickStatus}
+          onSelectItem={setSelected}
+        />
+      </section>
 
       <EnrollmentsDrawer
         item={selected}
@@ -300,6 +314,6 @@ export default function EnrollmentsRoutePage() {
         onSave={handleSave}
         onDelete={handleDelete}
       />
-    </section>
+    </div>
   );
 }
