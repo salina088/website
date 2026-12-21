@@ -7,6 +7,7 @@ import type { ExpertiseCmsData } from "@/components/home/Expertise";
 import type { AboutSynthBitCmsData } from "@/components/home/AboutSynthBit";
 import type { TestimonialsCmsData } from "@/components/home/Testimonials";
 import type { FooterCmsData } from "@/components/home/Footer";
+import type { ServicesPageCmsPayload } from "@/lib/services-cms";
 
 export type HeroContent = HeroCmsData;
 
@@ -49,7 +50,11 @@ export interface SubmissionsPayload {
 }
 
 export type AdminFeedback = { type: "ok" | "err"; text: string } | null;
-export type ContentKey = "home-page" | "home-hero" | "settings";
+export type ContentKey =
+  | "home-page"
+  | "home-hero"
+  | "services-page"
+  | "settings";
 
 export const DEFAULT_HERO: HeroContent = {
   tagline: "SOFTWARE • CLOUD & DEVOPS • DATA & BRANDING",
@@ -83,6 +88,10 @@ export interface AdminContextValue {
   setHero: React.Dispatch<React.SetStateAction<HeroContent>>;
   homePage: Partial<HomePageCmsPayload>;
   setHomePage: React.Dispatch<React.SetStateAction<Partial<HomePageCmsPayload>>>;
+  servicesPage: Partial<ServicesPageCmsPayload>;
+  setServicesPage: React.Dispatch<
+    React.SetStateAction<Partial<ServicesPageCmsPayload>>
+  >;
   settings: SocialSettings;
   setSettings: React.Dispatch<React.SetStateAction<SocialSettings>>;
   submissions: SubmissionsPayload;

@@ -10,16 +10,16 @@ interface RootShellProps {
 
 export default function RootShell({ children, navbar }: RootShellProps) {
   const pathname = usePathname();
-  const isAdmin = pathname?.startsWith("/admin") ?? false;
+  const isAdminRoute = pathname?.startsWith("/admin") ?? false;
 
   return (
     <>
-      {!isAdmin && navbar}
+      {!isAdminRoute && navbar}
       <main
         className={
-          isAdmin
-            ? "w-full max-w-full flex-1 overflow-x-clip pt-0 mt-0"
-            : "w-full max-w-full flex-1 overflow-x-clip pt-24"
+          isAdminRoute
+            ? "w-full max-w-full flex-1 overflow-x-clip p-0 m-0"
+            : "w-full max-w-full flex-1 overflow-x-clip pt-20"
         }
       >
         {children}

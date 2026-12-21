@@ -2,11 +2,29 @@
 
 import React, { useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { servicesData, methodologySteps, pillarsData } from "../../data/servicesData";
+import {
+  servicesData,
+  methodologySteps,
+  pillarsData,
+} from "../../data/servicesData";
+import {
+  normalizeServicesPagePayload,
+  type ServicesPageCmsPayload,
+} from "../../lib/services-cms";
 
 const INDEX_MARKS = ["✳", "✦", "◇", "✧"];
 
-export const ServicesOverview: React.FC = () => {
+interface ServicesOverviewProps {
+  data?: Partial<ServicesPageCmsPayload>;
+}
+
+export const ServicesOverview: React.FC<ServicesOverviewProps> = ({ data }) => {
+  const cms = normalizeServicesPagePayload(data, {
+    services: servicesData,
+    methodologySteps,
+    pillars: pillarsData,
+  });
+
   const [activeIndex, setActiveIndex] = useState<number | null>(null);
   const [selectedStep, setSelectedStep] = useState<number>(0);
   const [activePillar, setActivePillar] = useState<number>(0);
@@ -32,7 +50,9 @@ export const ServicesOverview: React.FC = () => {
     return () => observer.disconnect();
   }, []);
 
-  const currentMethod = methodologySteps[selectedStep] ?? methodologySteps[0];
+  const currentMethod =
+    cms.methodologySteps[selectedStep] ?? cms.methodologySteps[0];
+  const totalCount = String(cms.services.length).padStart(2, "0");
 
   return (
     <section
@@ -200,141 +220,74 @@ export const ServicesOverview: React.FC = () => {
         }
 
         @keyframes sbStageSlide {
-          0% {
-            transform: translateY(16px);
-          }
-          100% {
-            transform: translateY(0);
-          }
+          0% { transform: translateY(16px); }
+          100% { transform: translateY(0); }
         }
 
         @keyframes sbPulseRing {
-          0%, 100% {
-            transform: scale(1);
-            opacity: 0.5;
-          }
-          50% {
-            transform: scale(1.45);
-            opacity: 0.08;
-          }
+          0%, 100% { transform: scale(1); opacity: 0.5; }
+          50% { transform: scale(1.45); opacity: 0.08; }
         }
 
         @keyframes sbOrbitSpin {
-          from {
-            transform: rotate(0deg);
-          }
-          to {
-            transform: rotate(360deg);
-          }
+          from { transform: rotate(0deg); }
+          to { transform: rotate(360deg); }
         }
 
         @keyframes sbFloatSlow {
-          0%, 100% {
-            transform: translateY(0px);
-          }
-          50% {
-            transform: translateY(-7px);
-          }
+          0%, 100% { transform: translateY(0px); }
+          50% { transform: translateY(-7px); }
         }
 
         @keyframes sbShineBeam {
-          0% {
-            transform: translateX(-130%) skewX(-20deg);
-          }
-          100% {
-            transform: translateX(240%) skewX(-20deg);
-          }
+          0% { transform: translateX(-130%) skewX(-20deg); }
+          100% { transform: translateX(240%) skewX(-20deg); }
         }
 
         @keyframes sbCtaFloat {
-          0%, 100% {
-            transform: translate3d(0, 0, 0) scale(1);
-          }
-          50% {
-            transform: translate3d(18px, -16px, 0) scale(1.07);
-          }
+          0%, 100% { transform: translate3d(0, 0, 0) scale(1); }
+          50% { transform: translate3d(18px, -16px, 0) scale(1.07); }
         }
 
-        .sb-stage-enter {
-          animation: sbStageSlide 0.45s cubic-bezier(.22, 1, .36, 1) forwards;
-        }
+        .sb-stage-enter { animation: sbStageSlide 0.45s cubic-bezier(.22, 1, .36, 1) forwards; }
+        .sb-pulse-ring { animation: sbPulseRing 2.4s ease-in-out infinite; }
+        .sb-orbit-ring { animation: sbOrbitSpin 14s linear infinite; }
+        .sb-pillar-float { animation: sbFloatSlow 5.2s ease-in-out infinite; }
+        .sb-cta-orb { animation: sbCtaFloat 9.5s ease-in-out infinite; }
 
-        .sb-pulse-ring {
-          animation: sbPulseRing 2.4s ease-in-out infinite;
-        }
-
-        .sb-orbit-ring {
-          animation: sbOrbitSpin 14s linear infinite;
-        }
-
-        .sb-pillar-float {
-          animation: sbFloatSlow 5.2s ease-in-out infinite;
-        }
-
-        .sb-cta-orb {
-          animation: sbCtaFloat 9.5s ease-in-out infinite;
-        }
-
-        .sb-pillar-card {
-          position: relative;
-          overflow: hidden;
-        }
-
+        .sb-pillar-card { position: relative; overflow: hidden; }
         .sb-pillar-card::before {
           content: "";
           position: absolute;
           inset: 0;
           width: 45%;
-          background: linear-gradient(
-            90deg,
-            transparent,
-            rgba(255, 255, 255, 0.55),
-            transparent
-          );
+          background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.55), transparent);
           opacity: 0;
           pointer-events: none;
         }
-
         .sb-pillar-card:hover::before {
           opacity: 1;
           animation: sbShineBeam 0.85s cubic-bezier(.22, 1, .36, 1) forwards;
         }
 
-        .sb-cta-btn {
-          position: relative;
-          overflow: hidden;
-        }
-
+        .sb-cta-btn { position: relative; overflow: hidden; }
         .sb-cta-btn::before {
           content: "";
           position: absolute;
           inset: 0;
           width: 45%;
-          background: linear-gradient(
-            90deg,
-            transparent,
-            rgba(255, 255, 255, 0.35),
-            transparent
-          );
+          background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.35), transparent);
           opacity: 0;
           pointer-events: none;
         }
-
         .sb-cta-btn:hover::before {
           opacity: 1;
           animation: sbShineBeam 0.8s cubic-bezier(.22, 1, .36, 1) forwards;
         }
 
         @media (prefers-reduced-motion: reduce) {
-          .sb-reveal {
-            opacity: 1;
-            transform: none;
-            transition: none;
-          }
-
-          .sb-section *,
-          .sb-section *::before,
-          .sb-section *::after {
+          .sb-reveal { opacity: 1; transform: none; transition: none; }
+          .sb-section *, .sb-section *::before, .sb-section *::after {
             animation-duration: .01ms !important;
             animation-iteration-count: 1 !important;
             transition-duration: .01ms !important;
@@ -343,37 +296,33 @@ export const ServicesOverview: React.FC = () => {
       `}</style>
 
       <div className="relative px-6 py-24 sm:px-10 sm:py-32 lg:px-16">
-        {/* Decorative drifting orbs */}
         <div className="sb-orb -right-48 top-10 h-[520px] w-[520px]" />
         <div className="sb-orb sb-orb-alt -left-48 top-[45%] h-[460px] w-[460px]" />
 
         <div className="relative z-10 mx-auto max-w-6xl">
-          {/* ================= WHAT WE DELIVER ================= */}
           <header className="sb-reveal mx-auto mb-24 max-w-4xl text-center">
             <div className="mb-6 inline-flex items-center gap-3 text-[10.5px] font-extrabold uppercase tracking-[.36em] text-[#537ca9]">
               <span className="h-px w-9 bg-[#83a9d7]" />
-              What We Do
+              {cms.deliverHeader.eyebrow}
               <span className="h-px w-9 bg-[#83a9d7]" />
             </div>
 
             <h2 className="sb-heading text-5xl leading-[1.02] sm:text-7xl lg:text-[6.1rem]">
-              What We
+              {cms.deliverHeader.headingTop}
               <span className="sb-serif mt-1 block italic text-[1.12em] leading-[0.98] text-[#4778ae]">
-                Deliver.
+                {cms.deliverHeader.headingAccent}
               </span>
             </h2>
 
             <p className="mx-auto mt-7 max-w-xl text-sm font-medium leading-8 text-[#64758a] sm:text-[1.05rem]">
-              We turn ambitious ideas into meaningful digital experiences
-              through thoughtful design, intelligent technology, and
-              purposeful innovation.
+              {cms.deliverHeader.subtitle}
             </p>
 
             <div className="mx-auto mt-9 h-12 w-px bg-gradient-to-b from-[#7da5d4] to-transparent" />
           </header>
 
           <div className="space-y-28 sm:space-y-36">
-            {servicesData.map((item, index) => {
+            {cms.services.map((item, index) => {
               const isHovered = activeIndex === index;
               const isReverse = index % 2 !== 0;
 
@@ -402,7 +351,6 @@ export const ServicesOverview: React.FC = () => {
                           <span className="sb-mark text-xl text-[#4778ae]">
                             {INDEX_MARKS[index % INDEX_MARKS.length]}
                           </span>
-
                           <span className="text-[10.5px] font-extrabold uppercase tracking-[.32em] text-[#6c829e]">
                             {item.id} / Services
                           </span>
@@ -450,7 +398,7 @@ export const ServicesOverview: React.FC = () => {
                       />
 
                       <div className="absolute bottom-5 left-5 z-10 rounded-full border border-white/30 bg-[#10243d]/45 px-4 py-2 text-[10px] font-bold uppercase tracking-[.24em] text-white backdrop-blur-md">
-                        {String(index + 1).padStart(2, "0")} — 09
+                        {String(index + 1).padStart(2, "0")} — {totalCount}
                       </div>
                     </div>
                   </div>
@@ -459,7 +407,6 @@ export const ServicesOverview: React.FC = () => {
             })}
           </div>
 
-          {/* ================= OUR METHODOLOGY ================= */}
           <section
             id="methodology"
             className="sb-reveal relative mt-40 scroll-mt-24 border-t border-[#dce5ef] pt-28 sm:mt-48 sm:pt-36"
@@ -467,24 +414,24 @@ export const ServicesOverview: React.FC = () => {
             <header className="mx-auto mb-20 max-w-4xl text-center">
               <div className="mb-6 inline-flex items-center gap-3 text-[10.5px] font-extrabold uppercase tracking-[.36em] text-[#537ca9]">
                 <span className="h-px w-9 bg-[#83a9d7]" />
-                Our Methodology
+                {cms.methodologyHeader.eyebrow}
                 <span className="h-px w-9 bg-[#83a9d7]" />
               </div>
 
               <h2 className="sb-heading text-4xl leading-[1.05] sm:text-6xl lg:text-[5.3rem]">
-                How We Bring
+                {cms.methodologyHeader.headingTop}
                 <span className="sb-serif mt-2 block italic text-[1.14em] leading-[1.02] text-[#4778ae]">
-                  Ideas to Life.
+                  {cms.methodologyHeader.headingAccent}
                 </span>
               </h2>
 
               <p className="mx-auto mt-6 max-w-xl text-sm font-medium leading-8 text-[#64758a] sm:text-[1.05rem]">
-                A proven, transparent process that delivers results.
+                {cms.methodologyHeader.subtitle}
               </p>
             </header>
 
             <div className="grid grid-cols-2 lg:grid-cols-4 gap-6 border-b border-[#d6e2ef] pb-6">
-              {methodologySteps.map((step, idx) => {
+              {cms.methodologySteps.map((step, idx) => {
                 const isSelected = selectedStep === idx;
                 return (
                   <button
@@ -539,59 +486,60 @@ export const ServicesOverview: React.FC = () => {
               })}
             </div>
 
-            <div
-              key={currentMethod.step}
-              className="sb-stage-enter mt-14 grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-14 items-center"
-            >
-              <div className="lg:col-span-5 flex items-center gap-6">
-                <div className="relative flex items-center justify-center">
-                  <span
-                    aria-hidden="true"
-                    className="sb-orbit-ring pointer-events-none absolute -inset-3 rounded-full border border-dashed border-[#8fb3dc]/70"
-                  />
-                  <span className="sb-serif italic text-7xl sm:text-8xl lg:text-[8.2rem] leading-none text-[#4778ae]">
-                    {String(selectedStep + 1).padStart(2, "0")}
-                  </span>
-                </div>
-
-                <div>
-                  <span className="inline-flex items-center gap-2 text-[10.5px] font-extrabold uppercase tracking-[.3em] text-[#537ca9]">
-                    <span className="sb-mark text-sm">
-                      {INDEX_MARKS[selectedStep % INDEX_MARKS.length]}
-                    </span>
-                    <span>{currentMethod.deliverable}</span>
-                  </span>
-                  <h3 className="sb-heading mt-2 text-2xl leading-[1.08] sm:text-4xl lg:text-[2.6rem] text-[#10243d]">
-                    {currentMethod.phase}
-                  </h3>
-                </div>
-              </div>
-
-              <div className="lg:col-span-7 lg:border-l lg:border-[#d6e2ef] lg:pl-12">
-                <p className="text-base sm:text-lg font-normal leading-[1.95] text-[#4e627a]">
-                  {currentMethod.summary}
-                </p>
-
-                <div className="mt-7 flex items-center gap-3">
-                  {methodologySteps.map((s, i) => (
-                    <button
-                      key={s.step}
-                      type="button"
-                      aria-label={`Select step ${i + 1}`}
-                      onClick={() => setSelectedStep(i)}
-                      className={`h-2 rounded-full transition-all duration-400 cursor-pointer ${
-                        i === selectedStep
-                          ? "w-10 bg-[#10243d]"
-                          : "w-2 bg-[#b9d0ea] hover:bg-[#4778ae]"
-                      }`}
+            {currentMethod && (
+              <div
+                key={currentMethod.step}
+                className="sb-stage-enter mt-14 grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-14 items-center"
+              >
+                <div className="lg:col-span-5 flex items-center gap-6">
+                  <div className="relative flex items-center justify-center">
+                    <span
+                      aria-hidden="true"
+                      className="sb-orbit-ring pointer-events-none absolute -inset-3 rounded-full border border-dashed border-[#8fb3dc]/70"
                     />
-                  ))}
+                    <span className="sb-serif italic text-7xl sm:text-8xl lg:text-[8.2rem] leading-none text-[#4778ae]">
+                      {String(selectedStep + 1).padStart(2, "0")}
+                    </span>
+                  </div>
+
+                  <div>
+                    <span className="inline-flex items-center gap-2 text-[10.5px] font-extrabold uppercase tracking-[.3em] text-[#537ca9]">
+                      <span className="sb-mark text-sm">
+                        {INDEX_MARKS[selectedStep % INDEX_MARKS.length]}
+                      </span>
+                      <span>{currentMethod.deliverable}</span>
+                    </span>
+                    <h3 className="sb-heading mt-2 text-2xl leading-[1.08] sm:text-4xl lg:text-[2.6rem] text-[#10243d]">
+                      {currentMethod.phase}
+                    </h3>
+                  </div>
+                </div>
+
+                <div className="lg:col-span-7 lg:border-l lg:border-[#d6e2ef] lg:pl-12">
+                  <p className="text-base sm:text-lg font-normal leading-[1.95] text-[#4e627a]">
+                    {currentMethod.summary}
+                  </p>
+
+                  <div className="mt-7 flex items-center gap-3">
+                    {cms.methodologySteps.map((s, i) => (
+                      <button
+                        key={s.step}
+                        type="button"
+                        aria-label={`Select step ${i + 1}`}
+                        onClick={() => setSelectedStep(i)}
+                        className={`h-2 rounded-full transition-all duration-400 cursor-pointer ${
+                          i === selectedStep
+                            ? "w-10 bg-[#10243d]"
+                            : "w-2 bg-[#b9d0ea] hover:bg-[#4778ae]"
+                        }`}
+                      />
+                    ))}
+                  </div>
                 </div>
               </div>
-            </div>
+            )}
           </section>
 
-          {/* ================= WHAT MAKES US DIFFERENT ================= */}
           <section
             id="what-makes-us-different"
             className="sb-reveal relative mt-40 scroll-mt-24 border-t border-[#dce5ef] pt-28 sm:mt-48 sm:pt-36"
@@ -599,25 +547,24 @@ export const ServicesOverview: React.FC = () => {
             <header className="mx-auto mb-16 max-w-4xl text-center">
               <div className="mb-6 inline-flex items-center gap-3 text-[10.5px] font-extrabold uppercase tracking-[.36em] text-[#537ca9]">
                 <span className="h-px w-9 bg-[#83a9d7]" />
-                The SynthBit Edge
+                {cms.pillarsHeader.eyebrow}
                 <span className="h-px w-9 bg-[#83a9d7]" />
               </div>
 
               <h2 className="sb-heading text-4xl leading-[1.04] sm:text-6xl lg:text-[5.2rem]">
-                What Makes Us
+                {cms.pillarsHeader.headingTop}
                 <span className="sb-serif mt-2 block italic font-bold text-[1.16em] leading-[1.0] text-[#3569a6]">
-                  Different.
+                  {cms.pillarsHeader.headingAccent}
                 </span>
               </h2>
 
               <p className="mx-auto mt-6 max-w-2xl text-sm sm:text-[1.08rem] font-semibold leading-8 text-[#4e637c]">
-                We combine technical excellence with business acumen to deliver
-                solutions that drive real results.
+                {cms.pillarsHeader.subtitle}
               </p>
             </header>
 
             <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
-              {pillarsData.map((pillar, idx) => {
+              {cms.pillars.map((pillar, idx) => {
                 const isHighlighted = activePillar === idx;
                 return (
                   <div
@@ -675,16 +622,14 @@ export const ServicesOverview: React.FC = () => {
             </div>
           </section>
 
-          {/* ================= CLOSING ================= */}
           <div className="sb-reveal mt-40 border-t border-[#dce5ef] pt-12 text-center">
             <span className="sb-serif text-3xl italic text-[#4778ae] sm:text-4xl">
-              Thoughtfully created. Intentionally delivered.
+              {cms.closingQuote}
             </span>
           </div>
         </div>
       </div>
 
-      {/* ================= READY TO TRANSFORM YOUR BUSINESS? ================= */}
       <div className="sb-reveal relative overflow-hidden border-t border-[#d2e2f3] bg-gradient-to-br from-[#e3effc] via-[#f1f7fe] to-[#dcebfa] px-6 py-20 sm:px-10 sm:py-24 lg:px-16">
         <div
           aria-hidden="true"
@@ -699,28 +644,27 @@ export const ServicesOverview: React.FC = () => {
         <div className="relative z-10 mx-auto max-w-4xl text-center">
           <div className="mb-5 inline-flex items-center gap-3 text-[10.5px] font-extrabold uppercase tracking-[.34em] text-[#3569a6]">
             <span className="h-px w-8 bg-[#6e9cd0]" />
-            <span>✦ Build With Intent</span>
+            <span>{cms.cta.eyebrow}</span>
             <span className="h-px w-8 bg-[#6e9cd0]" />
           </div>
 
           <h2 className="sb-heading text-3xl leading-[1.05] text-[#0d2038] sm:text-5xl lg:text-[4rem]">
-            Got an Idea Worth
+            {cms.cta.headingTop}
             <span className="sb-serif mt-1 block italic font-bold text-[1.14em] leading-[1.02] text-[#3569a6]">
-              Scaling?
+              {cms.cta.headingAccent}
             </span>
           </h2>
 
           <p className="mx-auto mt-5 max-w-xl text-sm sm:text-base font-medium leading-8 text-[#4c617a]">
-            Tell us what you&apos;re building and we&apos;ll map out the right
-            architecture, design, and roadmap to get it moving.
+            {cms.cta.description}
           </p>
 
           <div className="mt-9 flex flex-wrap items-center justify-center gap-4">
             <Link
-              href="/start-project"
+              href={cms.cta.buttonHref || "/start-project"}
               className="sb-cta-btn group/cta inline-flex items-center gap-2.5 rounded-full bg-[#10243d] px-7 py-3.5 text-xs sm:text-sm font-bold tracking-[0.04em] text-white shadow-[0_14px_30px_-12px_rgba(16,36,61,0.45)] transition-all duration-300 hover:-translate-y-0.5 hover:bg-[#1d3f69]"
             >
-              <span>Start Your Project</span>
+              <span>{cms.cta.buttonLabel}</span>
               <span className="transition-transform duration-300 group-hover/cta:translate-x-1">
                 →
               </span>

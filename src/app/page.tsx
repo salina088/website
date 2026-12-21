@@ -1,67 +1,78 @@
-import { headers } from 'next/headers';
-import Hero, { type HeroCmsData } from '../components/home/Hero';
-import Partnerships, { type PartnersCmsData } from '../components/home/Patnerships';
-import Expertise, { type ExpertiseCmsData } from '../components/home/Expertise';
-import AboutSynthBit, { type AboutSynthBitCmsData } from '../components/home/AboutSynthBit';
-import Testimonials, { type TestimonialsCmsData } from '../components/home/Testimonials';
-import Footer, { type FooterCmsData } from '../components/home/Footer';
+import type { ComponentProps } from 'react';
+import Hero from '../components/home/Hero';
+import Partnerships from '../components/home/Patnerships';
+import Expertise from '../components/home/Expertise';
+import AboutSynthBit from '../components/home/AboutSynthBit';
+import Testimonials from '../components/home/Testimonials';
+import Footer from '../components/home/Footer';
+import { getHomeCmsContent, readCmsPayload } from '@/lib/cms-db';
+import type { HomeHeroContent, HomePageContent } from '@/lib/home-cms';
 
 export const dynamic = 'force-dynamic';
 
-interface HomeCmsPayload {
-  hero?: Partial<HeroCmsData> | null;
-  partners?: Partial<PartnersCmsData> | null;
-  expertise?: Partial<ExpertiseCmsData> | null;
-  about?: Partial<AboutSynthBitCmsData> | null;
-  testimonials?: Partial<TestimonialsCmsData> | null;
-  footer?: Partial<FooterCmsData> | null;
-}
+type HeroProp = ComponentProps<typeof Hero>['data'];
+type PartnersProp = ComponentProps<typeof Partnerships>['data'];
+type ExpertiseProp = ComponentProps<typeof Expertise>['data'];
+type AboutProp = ComponentProps<typeof AboutSynthBit>['data'];
+type TestimonialsProp = ComponentProps<typeof Testimonials>['data'];
+type FooterProp = ComponentProps<typeof Footer>['data'];
 
-async function getContentByKey<T>(key: string): Promise<T | null> {
-  try {
-    const hdrs = await headers();
-    const host = hdrs.get('x-forwarded-host') ?? hdrs.get('host');
-    const proto = hdrs.get('x-forwarded-proto') ?? 'http';
-    if (!host) return null;
+type HeroWithAliases = Partial<HomeHeroContent> & {
+  highlightText?: string;
+  primaryCta?: string;
+  secondaryCta?: string;
+};
 
-    const res = await fetch(
-      `${proto}://${host}/api/admin/content?key=${encodeURIComponent(key)}`,
-      { cache: 'no-store' }
-    );
-    if (!res.ok) return null;
+type HomePageWithOptionalFooter = Partial<HomePageContent> & {
+  footer?: Partial<NonNullable<FooterProp>> | null;
+};
 
-    const json = await res.json().catch(() => null);
-    return (json?.data?.payload ?? null) as T | null;
-  } catch {
-    return null;
-  }
+function normalizeHeroForPublic(raw?: HeroWithAliases | null): HeroProp {
+  if (!raw) return undefined;
+
+  const gradientHighlight = raw.gradientHighlight ?? raw.highlightText;
+  const primaryCtaLabel = raw.primaryCtaLabel ?? raw.primaryCta;
+  const secondaryCtaLabel = raw.secondaryCtaLabel ?? raw.secondaryCta;
+
+  return {
+    ...(raw as NonNullable<HeroProp>),
+    ...(gradientHighlight !== undefined ? { gradientHighlight } : {}),
+    ...(primaryCtaLabel !== undefined ? { primaryCtaLabel } : {}),
+    ...(secondaryCtaLabel !== undefined ? { secondaryCtaLabel } : {}),
+  } as HeroProp;
 }
 
 export default async function HomePage() {
+  let homeCms: HomePageWithOptionalFooter | null = null;
+  try {
+    homeCms = (await getHomeCmsContent()) as HomePageWithOptionalFooter;
+  } catch {
+    homeCms = await readCmsPayload<HomePageWithOptionalFooter>('home-page');
+  }
+
   const [
-    heroData,
-    homePageData,
     partnersData,
     expertiseData,
     aboutData,
     testimonialsData,
     settingsData,
   ] = await Promise.all([
-    getContentByKey<Partial<HeroCmsData>>('home-hero'),
-    getContentByKey<HomeCmsPayload>('home-page'),
-    getContentByKey<Partial<PartnersCmsData>>('home-partners'),
-    getContentByKey<Partial<ExpertiseCmsData>>('home-expertise'),
-    getContentByKey<Partial<AboutSynthBitCmsData>>('home-about'),
-    getContentByKey<Partial<TestimonialsCmsData>>('home-testimonials'),
-    getContentByKey<Partial<FooterCmsData>>('settings'),
+    readCmsPayload<PartnersProp>('home-partners'),
+    readCmsPayload<ExpertiseProp>('home-expertise'),
+    readCmsPayload<AboutProp>('home-about'),
+    readCmsPayload<TestimonialsProp>('home-testimonials'),
+    readCmsPayload<FooterProp>('settings'),
   ]);
 
-  const resolvedHero = homePageData?.hero ?? heroData;
-  const resolvedPartners = homePageData?.partners ?? partnersData;
-  const resolvedExpertise = homePageData?.expertise ?? expertiseData;
-  const resolvedAbout = homePageData?.about ?? aboutData;
-  const resolvedTestimonials = homePageData?.testimonials ?? testimonialsData;
-  const resolvedFooter = homePageData?.footer ?? settingsData;
+  const resolvedHero = normalizeHeroForPublic(
+    homeCms?.hero as HeroWithAliases | undefined
+  );
+  const resolvedPartners = (homeCms?.partners ?? partnersData) as PartnersProp;
+  const resolvedExpertise = (homeCms?.expertise ?? expertiseData) as ExpertiseProp;
+  const resolvedAbout = (homeCms?.about ?? aboutData) as AboutProp;
+  const resolvedTestimonials = (homeCms?.testimonials ??
+    testimonialsData) as TestimonialsProp;
+  const resolvedFooter = (homeCms?.footer ?? settingsData) as FooterProp;
 
   return (
     <main className="bg-white text-[#03203D]">

@@ -1,8 +1,7 @@
-import crypto from "crypto";
 import { NextRequest, NextResponse } from "next/server";
 import { revalidatePath } from "next/cache";
-import { cookies } from "next/headers";
-import { MongoClient, type Db } from "mongodb";
+import { getCmsDb } from "../../../../lib/cms-db";
+import { isAdminRequestAuthorized } from "../../../../lib/adminAuth";
 
 export const runtime = "nodejs";
 
@@ -13,72 +12,9 @@ const ALLOWED_KEYS = new Set([
   "home-expertise",
   "home-about",
   "home-testimonials",
+  "services-page",
   "settings",
 ]);
-
-const COOKIE_NAMES = [
-  "synthbit_admin_session",
-  "admin_session",
-  "synthbit_session",
-];
-
-declare global {
-  // eslint-disable-next-line no-var
-  var __synthbitMongoClientPromise: Promise<MongoClient> | undefined;
-}
-
-async function getMongoDb(): Promise<Db> {
-  const uri = process.env.MONGODB_URI;
-  if (!uri) {
-    throw new Error("MONGODB_URI is not configured.");
-  }
-
-  if (!global.__synthbitMongoClientPromise) {
-    const client = new MongoClient(uri);
-    global.__synthbitMongoClientPromise = client.connect();
-  }
-
-  const client = await global.__synthbitMongoClientPromise;
-  const dbName = process.env.MONGODB_DB || "synthbit";
-  return client.db(dbName);
-}
-
-function verifyHmacToken(token: string): boolean {
-  const secret =
-    process.env.ADMIN_SESSION_SECRET ||
-    process.env.AUTH_SECRET ||
-    process.env.SESSION_SECRET;
-
-  // Support signed `payload.signature` tokens when a secret is configured.
-  const dotIdx = token.lastIndexOf(".");
-  if (secret && dotIdx > 0) {
-    const payload = token.slice(0, dotIdx);
-    const sig = token.slice(dotIdx + 1);
-    const expected = crypto
-      .createHmac("sha256", secret)
-      .update(payload)
-      .digest("hex");
-
-    const sigBuf = Buffer.from(sig, "utf8");
-    const expBuf = Buffer.from(expected, "utf8");
-    if (sigBuf.length !== expBuf.length) return false;
-    return crypto.timingSafeEqual(sigBuf, expBuf);
-  }
-
-  return token.trim().length >= 16;
-}
-
-async function isAuthorized(req: NextRequest): Promise<boolean> {
-  const cookieStore = await cookies();
-  for (const name of COOKIE_NAMES) {
-    const val =
-      cookieStore.get(name)?.value || req.cookies.get(name)?.value || "";
-    if (val && verifyHmacToken(val)) {
-      return true;
-    }
-  }
-  return false;
-}
 
 export async function GET(req: NextRequest) {
   const key = req.nextUrl.searchParams.get("key") || "home-page";
@@ -90,7 +26,7 @@ export async function GET(req: NextRequest) {
   }
 
   try {
-    const db = await getMongoDb();
+    const db = await getCmsDb();
     const collectionName = process.env.CMS_COLLECTION || "sitecontents";
     const doc = await db.collection(collectionName).findOne({ key });
 
@@ -106,7 +42,7 @@ export async function GET(req: NextRequest) {
 }
 
 export async function PUT(req: NextRequest) {
-  if (!(await isAuthorized(req))) {
+  if (!(await isAdminRequestAuthorized(req))) {
     return NextResponse.json(
       { ok: false, message: "Unauthorized — please sign in again on /admin." },
       { status: 401 }
@@ -131,7 +67,7 @@ export async function PUT(req: NextRequest) {
   }
 
   try {
-    const db = await getMongoDb();
+    const db = await getCmsDb();
     const collectionName = process.env.CMS_COLLECTION || "sitecontents";
     const now = new Date().toISOString();
 
@@ -144,7 +80,14 @@ export async function PUT(req: NextRequest) {
       { upsert: true }
     );
 
-    revalidatePath("/");
+    if (key === "services-page") {
+      revalidatePath("/services");
+      revalidatePath("/services/[slug]", "page");
+    } else if (key === "settings") {
+      revalidatePath("/", "layout");
+    } else {
+      revalidatePath("/");
+    }
 
     return NextResponse.json({
       ok: true,

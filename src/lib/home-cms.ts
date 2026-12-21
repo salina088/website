@@ -25,16 +25,20 @@ export interface TestimonialItem {
   rating: number;
 }
 
+export interface HomeHeroContent {
+  tagline: string;
+  headline: string;
+  gradientHighlight: string;
+  subheadline: string;
+  primaryCtaLabel: string;
+  primaryCtaHref: string;
+  secondaryCtaLabel: string;
+  secondaryCtaHref: string;
+  showDivider: boolean;
+}
+
 export interface HomePageContent {
-  hero: {
-    tagline: string;
-    headline: string;
-    subheadline: string;
-    primaryCtaLabel: string;
-    primaryCtaHref: string;
-    secondaryCtaLabel: string;
-    secondaryCtaHref: string;
-  };
+  hero: HomeHeroContent;
   partners: {
     eyebrow: string;
     heading: string;
@@ -64,14 +68,16 @@ export interface HomePageContent {
 
 export const DEFAULT_HOME_CONTENT: HomePageContent = {
   hero: {
-    tagline: "SOFTWARE • CLOUD & DEVOPS • DATA & BRANDING",
-    headline: "Custom Software Engineered To Scale",
+    tagline: "SOFTWARE ENGINEERED",
+    headline: "Custom Software",
+    gradientHighlight: "Engineered To Scale",
     subheadline:
       "SynthBit builds dependable business applications, resilient cloud infrastructure, and clear visual identities tailored for ambitious teams.",
     primaryCtaLabel: "Explore Our Services",
     primaryCtaHref: "/services",
-    secondaryCtaLabel: "Discover SynthBit",
+    secondaryCtaLabel: "Inside SynthBit",
     secondaryCtaHref: "/about",
+    showDivider: true,
   },
   partners: {
     eyebrow: "TRUSTED PARTNERSHIPS",
@@ -83,7 +89,8 @@ export const DEFAULT_HOME_CONTENT: HomePageContent = {
         id: "omkara",
         name: "Omkara Travels",
         sector: "TRAVEL & MOBILITY",
-        summary: "Streamlined booking coordination and responsive support for smooth journeys.",
+        summary:
+          "Streamlined booking coordination and responsive support for smooth journeys.",
         badge: "Partner",
       },
     ],
@@ -106,21 +113,24 @@ export const DEFAULT_HOME_CONTENT: HomePageContent = {
         code: "02",
         title: "IT Consulting & Maintenance Support",
         subtitle: "Steady care that keeps teams moving",
-        description: "Proactive infrastructure audits, preventive maintenance, and responsive technical support.",
+        description:
+          "Proactive infrastructure audits, preventive maintenance, and responsive technical support.",
         tags: ["System Health Audits", "Scheduled Backups", "Dedicated Support"],
       },
       {
         code: "03",
         title: "Graphic Design & Branding Solutions",
         subtitle: "Visual identity built to stand out",
-        description: "Cohesive brand systems, UI assets, and marketing collateral.",
+        description:
+          "Cohesive brand systems, UI assets, and marketing collateral.",
         tags: ["Brand Guidelines", "UI Systems", "Print & Digital"],
       },
       {
         code: "04",
         title: "Cloud Computing & DevOps",
         subtitle: "Resilient hosting and effortless releases",
-        description: "Automated deployments, monitoring, and scalable cloud architecture.",
+        description:
+          "Automated deployments, monitoring, and scalable cloud architecture.",
         tags: ["CI/CD Pipelines", "Zero-Downtime Deploys", "Cloud Security"],
       },
     ],
@@ -153,21 +163,33 @@ export const DEFAULT_HOME_CONTENT: HomePageContent = {
   },
 };
 
-export function mergeHomeContent(partial?: Partial<HomePageContent> | null): HomePageContent {
+export function mergeHomeContent(
+  partial?: Partial<HomePageContent> | null
+): HomePageContent {
   if (!partial) return DEFAULT_HOME_CONTENT;
   return {
-    hero: { ...DEFAULT_HOME_CONTENT.hero, ...(partial.hero ?? {}) },
+    hero: {
+      ...DEFAULT_HOME_CONTENT.hero,
+      ...(partial.hero ?? {}),
+    },
     partners: {
       ...DEFAULT_HOME_CONTENT.partners,
       ...(partial.partners ?? {}),
-      items: partial.partners?.items?.length ? partial.partners.items : DEFAULT_HOME_CONTENT.partners.items,
+      items: partial.partners?.items?.length
+        ? partial.partners.items
+        : DEFAULT_HOME_CONTENT.partners.items,
     },
     expertise: {
       ...DEFAULT_HOME_CONTENT.expertise,
       ...(partial.expertise ?? {}),
-      tracks: partial.expertise?.tracks?.length ? partial.expertise.tracks : DEFAULT_HOME_CONTENT.expertise.tracks,
+      tracks: partial.expertise?.tracks?.length
+        ? partial.expertise.tracks
+        : DEFAULT_HOME_CONTENT.expertise.tracks,
     },
-    about: { ...DEFAULT_HOME_CONTENT.about, ...(partial.about ?? {}) },
+    about: {
+      ...DEFAULT_HOME_CONTENT.about,
+      ...(partial.about ?? {}),
+    },
     testimonials: {
       ...DEFAULT_HOME_CONTENT.testimonials,
       ...(partial.testimonials ?? {}),

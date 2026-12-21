@@ -1,6 +1,5 @@
 @import "tailwindcss";
 
-<<<<<<< HEAD
 :root {
   --egyptian-blue: #03203D;
   --stone-blue: #639CC5;
@@ -58,8 +57,6 @@ body:has([data-admin-shell]) {
   padding: 0 !important;
   overflow: hidden !important;
 
-=======
->>>>>>> origin/main
 @keyframes floatGlow {
   0%, 100% {
     transform: translate3d(0, 0, 0) scale(1);
@@ -69,32 +66,20 @@ body:has([data-admin-shell]) {
   }
 }
 
-@keyframes letterReveal {
-  0% {
-    opacity: 0;
-    transform: translateY(8px);
+@layer base {
+  html,
+  body {
+    font-family: var(--font-sans), "Manrope", system-ui, sans-serif;
+    color: #03203d;
+    background-color: #f5f9fc;
   }
-  100% {
-    opacity: 1;
-    transform: translateY(0);
-  }
-}
 
-@keyframes wordCycle {
-  0% {
-    opacity: 0;
-    transform: translateY(6px);
+  h1,
+  h2,
+  .font-editorial {
+    font-family: var(--font-sans), "Manrope", system-ui, sans-serif;
+    letter-spacing: -0.035em;
   }
-  100% {
-    opacity: 1;
-    transform: translateY(0);
-  }
-}
-
-.animate-letter-reveal {
-  display: inline-block;
-  opacity: 0;
-  animation: letterReveal 0.55s cubic-bezier(0.22, 1, 0.36, 1) forwards;
 }
 
 .animate-word-cycle {
@@ -132,8 +117,5 @@ body:has([data-admin-shell]) {
   .animate-float-glow {
     animation: none;
   }
-<<<<<<< HEAD
 }
-=======
->>>>>>> origin/main
 }
