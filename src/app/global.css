@@ -1,5 +1,6 @@
 @import "tailwindcss";
 
+<<<<<<< HEAD
 :root {
   --egyptian-blue: #03203D;
   --stone-blue: #639CC5;
@@ -57,12 +58,36 @@ body:has([data-admin-shell]) {
   padding: 0 !important;
   overflow: hidden !important;
 
+=======
+>>>>>>> origin/main
 @keyframes floatGlow {
   0%, 100% {
     transform: translate3d(0, 0, 0) scale(1);
   }
   50% {
     transform: translate3d(12px, -14px, 0) scale(1.06);
+  }
+}
+
+@keyframes letterReveal {
+  0% {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes wordCycle {
+  0% {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0);
   }
 }
 
@@ -80,21 +105,25 @@ body:has([data-admin-shell]) {
   animation: floatGlow 9s ease-in-out infinite;
 }
 
-/* Light Periwinkle + Crisp White + Amber/Blue Accent Theme (from Image 1) */
-.theme-periwinkle {
-  --bg-page: #f8f9ff;
-  --bg-surface: #ffffff;
-  --bg-tint: #eef1fc;
-  --accent-primary: #5b6ee1;   /* periwinkle / royal blue */
-  --accent-soft: #9aa7ea;      /* soft lavender-blue wave tone */
-  --accent-warm: #f59e0b;      /* warm amber highlight */
-  --text-main: #182033;
-  --text-muted: #52607a;
-  --border-subtle: rgba(91, 110, 225, 0.22);
-  --border-hover: rgba(91, 110, 225, 0.55);
+:root,
+.theme-synthbit {
+  --bg-page: #F4F8FB;
+  --bg-surface: #FFFFFF;
+  --bg-tint: #E6EFF6;
+  --accent-primary: #03203D;
+  --accent-secondary: #2B638E;
+  --accent-soft: #639CC5;
+  --text-main: #03203D;
+  --text-muted: #4A657D;
+  --border-subtle: rgba(99, 156, 197, 0.25);
+  --border-hover: rgba(99, 156, 197, 0.55);
+}
 
-  background-color: var(--bg-page);
-  color: var(--text-main);
+html:has(body[data-admin-shell]),
+body:has([data-admin-shell]) {
+  margin: 0 !important;
+  padding: 0 !important;
+  overflow: hidden !important;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -103,5 +132,8 @@ body:has([data-admin-shell]) {
   .animate-float-glow {
     animation: none;
   }
+<<<<<<< HEAD
 }
+=======
+>>>>>>> origin/main
 }
