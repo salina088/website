@@ -15,12 +15,13 @@ import {
   X,
 } from "lucide-react";
 import { ScrollReveal } from "../about/ScrollReveal";
+import type { CareersRoleItem } from "../../lib/careerscontent";
 
 interface JobOpening {
   id: string;
   code: string;
   title: string;
-  department: "Engineering" | "Design" | "Internship";
+  department: string;
   location: string;
   type: string;
   experience: string;
@@ -121,8 +122,6 @@ const OPEN_ROLES: JobOpening[] = [
   },
 ];
 
-const DEPARTMENTS = ["All", "Engineering", "Design", "Internship"] as const;
-
 interface ApplyFormState {
   fullName: string;
   email: string;
@@ -178,10 +177,9 @@ function validateApplyForm(form: ApplyFormState): string | null {
   return null;
 }
 
-export function OpenPositions() {
+export function OpenPositions({ roles }: { roles: CareersRoleItem[] }) {
   const [mounted, setMounted] = useState(false);
-  const [selectedDept, setSelectedDept] =
-    useState<(typeof DEPARTMENTS)[number]>("All");
+  const [selectedDept, setSelectedDept] = useState("All");
   const [expandedId, setExpandedId] = useState<string | null>(
     "frontend-developer"
   );
@@ -217,10 +215,25 @@ export function OpenPositions() {
     };
   }, [applyingRole, submitting]);
 
+  const publishedRoles: JobOpening[] = roles.map((role) => {
+    const defaultRole = OPEN_ROLES.find((item) => item.id === role.id);
+    return {
+      ...(defaultRole ?? {
+        experience: "",
+        responsibilities: [],
+        requirements: [],
+        href: `/contact?role=${encodeURIComponent(role.id)}`,
+      }),
+      ...role,
+    };
+  });
+  const departments = Array.from(
+    new Set(publishedRoles.map((role) => role.department))
+  );
   const filteredRoles =
     selectedDept === "All"
-      ? OPEN_ROLES
-      : OPEN_ROLES.filter((role) => role.department === selectedDept);
+      ? publishedRoles
+      : publishedRoles.filter((role) => role.department === selectedDept);
 
   const openApplyModal = (role: JobOpening) => {
     setApplyingRole(role);
@@ -569,7 +582,7 @@ export function OpenPositions() {
 
           <ScrollReveal variant="up" delayMs={120}>
             <div className="mt-8 flex flex-wrap items-center justify-center gap-2.5">
-              {DEPARTMENTS.map((dept) => {
+              {["All", ...departments].map((dept) => {
                 const active = selectedDept === dept;
                 return (
                   <button

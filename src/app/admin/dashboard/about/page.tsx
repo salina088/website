@@ -3,7 +3,6 @@
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import {
-  ArrowLeft,
   Award,
   CheckCircle2,
   Compass,
@@ -376,37 +375,32 @@ export default function AdminAboutDashboardPage() {
   );
 
   return (
-    <div className="min-h-screen overflow-x-clip bg-[#f4f7fb] text-[#10243d]">
+    <div className="w-full overflow-x-clip text-[#10243d]">
       <form
         onSubmit={handlePublishAll}
-        className="mx-auto max-w-7xl space-y-4 px-4 py-6 sm:px-6 lg:px-8"
+        className="w-full space-y-4"
       >
-        {/* Studio Header */}
+       {/* Studio Header */}
         <header className="flex flex-col gap-4 rounded-3xl border border-[#83a9d7]/50 bg-white p-5 shadow-[0_12px_32px_rgba(16,36,61,0.06)] lg:flex-row lg:items-center lg:justify-between lg:p-6">
-          <div>
+          <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-2">
-              <Link
-                href="/about"
-                target="_blank"
-                rel="noopener noreferrer"
-                className="inline-flex items-center gap-1.5 rounded-full border border-[#c6d8ec] bg-[#f7fafe] px-3 py-1 text-xs font-semibold text-[#3569a6] hover:bg-[#eef4fc]"
-              >
-                <ArrowLeft className="h-3.5 w-3.5" />
-                <span>About Us Page</span>
-              </Link>
-              <span className="rounded-full border border-[#dce6f2] bg-[#f4f7fb] px-2.5 py-0.5 font-mono text-[11px] font-semibold text-[#537ca9]">
-                ABOUT-PAGE
+              <span className="inline-flex items-center gap-2 rounded-full border border-[#a9c4e3] bg-[#eef4fc] px-4 py-1.5 font-mono text-[11px] font-semibold tracking-[0.22em] text-[#3569a6] uppercase">
+                <Sparkles className="h-3.5 w-3.5 shrink-0 text-[#3569a6]" aria-hidden="true" />
+                <span>CMS KEY: ABOUT-PAGE</span>
               </span>
             </div>
-            <h1 className="mt-2 text-2xl font-extrabold tracking-tight sm:text-3xl">
-              About Page Studio
+            <h1 className="mt-2.5 font-[family-name:var(--font-heading)] text-3xl font-extrabold tracking-tight text-[#0d2038] sm:text-4xl">
+              About Page{" "}
+              <span className="font-serif italic font-medium tracking-normal text-[#3569a6]">
+                Studio
+              </span>
             </h1>
-            <p className="mt-0.5 text-sm text-[#64758a]">
+            <p className="mt-1 text-sm text-[#64758a] sm:text-base">
               Live multi-section editor for Hero, Overview, Goals, Values, Milestones, Culture &amp; CTA.
             </p>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2.5">
+          <div className="flex shrink-0 flex-wrap items-center gap-2.5">
             <Link
               href="/about"
               target="_blank"
@@ -860,7 +854,10 @@ export default function AdminAboutDashboardPage() {
                       ...p,
                       culture: {
                         ...p.culture,
-                        images: { ...p.culture.images, tall: { ...p.culture.images.tall, src: v } },
+                        images: {
+                          ...p.culture.images,
+                          tall: { ...p.culture.images.tall, src: v },
+                        },
                       },
                     }))
                   }
@@ -881,6 +878,24 @@ export default function AdminAboutDashboardPage() {
                     }))
                   }
                 />
+                <div className="sm:col-span-2">
+                  <Field
+                    label="Bottom-Right Image"
+                    value={form.culture.images.bottomRight.src}
+                    onChange={(v) =>
+                      setForm((p) => ({
+                        ...p,
+                        culture: {
+                          ...p.culture,
+                          images: {
+                            ...p.culture.images,
+                            bottomRight: { ...p.culture.images.bottomRight, src: v },
+                          },
+                        },
+                      }))
+                    }
+                  />
+                </div>
               </div>
             )}
 
@@ -892,7 +907,7 @@ export default function AdminAboutDashboardPage() {
                   onChange={(v) => setForm((p) => ({ ...p, cta: { ...p.cta, badge: v } }))}
                 />
                 <Field
-                  label="Heading"
+                  label="Title"
                   value={form.cta.title}
                   onChange={(v) => setForm((p) => ({ ...p, cta: { ...p.cta, title: v } }))}
                 />
@@ -913,16 +928,10 @@ export default function AdminAboutDashboardPage() {
                       ...p,
                       cta: {
                         ...p.cta,
-                        primaryButton: { label: stripTrailingArrow(v), href: "/start-project" },
+                        primaryButton: { ...p.cta.primaryButton, label: v },
                       },
                     }))
                   }
-                />
-                <Field
-                  label="Primary Button Link (Locked)"
-                  value="/start-project"
-                  onChange={() => undefined}
-                  disabled
                 />
                 <Field
                   label="Secondary Button Label"
@@ -937,81 +946,23 @@ export default function AdminAboutDashboardPage() {
                     }))
                   }
                 />
-                <Field
-                  label="Secondary Button Link"
-                  value={form.cta.secondaryButton.href}
-                  onChange={(v) =>
-                    setForm((p) => ({
-                      ...p,
-                      cta: {
-                        ...p.cta,
-                        secondaryButton: { ...p.cta.secondaryButton, href: v },
-                      },
-                    }))
-                  }
-                />
               </div>
             )}
           </section>
 
-          {/* Right: Live Section Preview Card */}
-          <aside className="h-fit rounded-3xl border border-[#83a9d7]/50 bg-gradient-to-br from-white via-[#f7fafe] to-[#eef4fc] p-6 shadow-[0_12px_32px_rgba(16,36,61,0.06)] lg:col-span-5">
-            <span className="inline-block rounded-full border border-[#83a9d7]/60 bg-white px-3 py-1 text-[11px] font-semibold tracking-wider text-[#3569a6] uppercase">
-              {activeTab === "hero" && form.hero.badge}
-              {activeTab === "overview" && form.overview.badge}
-              {activeTab === "goals" && "COMPANY GOALS"}
-              {activeTab === "values" && form.values.badge}
-              {activeTab === "milestones" && form.milestones.badge}
-              {activeTab === "culture" && form.culture.badge}
-              {activeTab === "cta" && form.cta.badge}
+          {/* Right: Live Preview Card */}
+          <aside className="rounded-3xl border border-[#83a9d7]/50 bg-white p-5 shadow-[0_12px_32px_rgba(16,36,61,0.05)] sm:p-6 lg:col-span-5">
+            <span className="inline-block rounded-full border border-[#c6d8ec] bg-[#f7fafe] px-3 py-1 font-mono text-[11px] font-semibold text-[#3569a6] uppercase">
+              {form.hero.badge}
             </span>
-
-            <h3 className="mt-4 text-2xl font-bold leading-snug text-[#10243d]">
-              {activeTab === "hero" && (
-                <>
-                  {form.hero.lineOne} {form.hero.lineTwo}{" "}
-                  <span className="font-serif italic text-[#3569a6]">
-                    {form.hero.highlightLine}
-                  </span>{" "}
-                  {form.hero.lineFour}
-                </>
-              )}
-              {activeTab === "overview" && form.overview.title}
-              {activeTab === "goals" && `${form.goals.length} Goal Cards`}
-              {activeTab === "values" && form.values.title}
-              {activeTab === "milestones" && form.milestones.title}
-              {activeTab === "culture" && (
-                <>
-                  {form.culture.titleStart}
-                  <span className="font-serif italic text-[#3569a6]">
-                    {form.culture.titleHighlight}
-                  </span>
-                  {form.culture.titleEnd}
-                </>
-              )}
-              {activeTab === "cta" && form.cta.title}
+            <h3 className="mt-3 text-2xl font-extrabold leading-tight text-[#10243d]">
+              {form.hero.lineOne} {form.hero.lineTwo}{" "}
+              <span className="italic text-[#3569a6]">{form.hero.highlightLine}</span>{" "}
+              {form.hero.lineFour}
             </h3>
-
-            <p className="mt-3 text-sm leading-relaxed text-[#64758a]">
-              {activeTab === "hero" && form.hero.description}
-              {activeTab === "overview" && form.overview.description}
-              {activeTab === "goals" && (form.goals[0]?.description || "Vision & Mission cards.")}
-              {activeTab === "values" && form.values.subtitle}
-              {activeTab === "milestones" && form.milestones.subtitle}
-              {activeTab === "culture" && form.culture.description}
-              {activeTab === "cta" && form.cta.description}
+            <p className="mt-2.5 text-sm leading-relaxed text-[#64758a]">
+              {form.hero.description}
             </p>
-
-            {activeTab === "cta" && (
-              <div className="mt-5 flex flex-wrap gap-2.5">
-                <span className="rounded-xl bg-[#10243d] px-4 py-2 text-xs font-semibold text-white">
-                  {stripTrailingArrow(form.cta.primaryButton.label) || "Start a Project"}
-                </span>
-                <span className="rounded-xl border border-[#83a9d7]/65 bg-white px-4 py-2 text-xs font-semibold text-[#10243d]">
-                  {form.cta.secondaryButton.label}
-                </span>
-              </div>
-            )}
           </aside>
         </div>
       </form>
@@ -1023,24 +974,23 @@ function Field({
   label,
   value,
   onChange,
-  disabled = false,
 }: {
   label: string;
   value: string;
   onChange: (value: string) => void;
-  disabled?: boolean;
 }) {
   return (
-    <div>
-      <label className="block text-xs font-semibold uppercase text-[#537ca9]">{label}</label>
+    <label className="block">
+      <span className="block text-[11px] font-bold tracking-wider text-[#64758a] uppercase">
+        {label}
+      </span>
       <input
         type="text"
         value={value}
-        disabled={disabled}
         onChange={(e) => onChange(e.target.value)}
-        className="mt-1.5 w-full rounded-xl border border-[#c6d8ec] bg-[#f9fbfe] px-3.5 py-2 text-sm outline-none focus:border-[#3569a6] disabled:cursor-not-allowed disabled:opacity-65"
+        className="mt-1.5 w-full rounded-xl border border-[#c6d8ec] bg-[#f9fbfe] px-3.5 py-2 text-sm text-[#10243d] outline-none focus:border-[#3569a6]"
       />
-    </div>
+    </label>
   );
 }
 
@@ -1054,14 +1004,16 @@ function TextAreaField({
   onChange: (value: string) => void;
 }) {
   return (
-    <div>
-      <label className="block text-xs font-semibold uppercase text-[#537ca9]">{label}</label>
+    <label className="block">
+      <span className="block text-[11px] font-bold tracking-wider text-[#64758a] uppercase">
+        {label}
+      </span>
       <textarea
         rows={3}
         value={value}
         onChange={(e) => onChange(e.target.value)}
-        className="mt-1.5 w-full rounded-xl border border-[#c6d8ec] bg-[#f9fbfe] p-3.5 text-sm outline-none focus:border-[#3569a6]"
+        className="mt-1.5 w-full rounded-xl border border-[#c6d8ec] bg-[#f9fbfe] px-3.5 py-2 text-sm text-[#10243d] outline-none focus:border-[#3569a6]"
       />
-    </div>
+    </label>
   );
 }
