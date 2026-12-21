@@ -8,6 +8,7 @@ import {
   FileText,
   RefreshCw,
   Search,
+  Sparkles,
   Trash2,
   X,
 } from "lucide-react";
@@ -98,15 +99,6 @@ export default function AdminCareersDashboardPage() {
   const [selected, setSelected] = useState<CareerApplication | null>(null);
   const [notesDraft, setNotesDraft] = useState("");
   const [savingNotes, setSavingNotes] = useState(false);
-
-  const openCareersPageSection = useCallback(() => {
-    setActiveTab("studio");
-    requestAnimationFrame(() => {
-      document
-        .getElementById("careers-page-studio")
-        ?.scrollIntoView({ behavior: "smooth", block: "start" });
-    });
-  }, []);
 
   const loadApplications = useCallback(async () => {
     setLoading(true);
@@ -304,25 +296,21 @@ export default function AdminCareersDashboardPage() {
   };
 
   return (
-    <div className="min-h-screen overflow-x-clip bg-[#f4f7fb] text-[#10243d]">
-      <div className="mx-auto max-w-7xl space-y-5 px-4 py-6 sm:px-6 lg:px-8">
+    <div className="w-full overflow-x-clip text-[#10243d]">
+      <div className="w-full space-y-4">
         <header className="flex flex-col gap-4 rounded-3xl border border-[#83a9d7]/50 bg-white p-5 shadow-[0_12px_32px_rgba(16,36,61,0.06)] lg:flex-row lg:items-center lg:justify-between lg:p-6">
           <div>
             <div className="flex flex-wrap items-center gap-2">
-              <button
-                type="button"
-                onClick={openCareersPageSection}
-                className="inline-flex items-center gap-1.5 rounded-full border border-[#c6d8ec] bg-[#f7fafe] px-3 py-1 text-xs font-semibold text-[#3569a6] transition hover:bg-[#eef4fc]"
-              >
-                <Briefcase className="h-3.5 w-3.5" />
-                <span>Careers Page</span>
-              </button>
-              <span className="rounded-full border border-[#dce6f2] bg-[#f4f7fb] px-2.5 py-0.5 font-mono text-[11px] font-semibold text-[#537ca9]">
-                ADMIN · CAREERS
+              <span className="inline-flex items-center gap-1.5 rounded-full border border-[#c6d8ec] bg-[#f7fafe] px-3.5 py-1 font-mono text-xs font-semibold tracking-wider text-[#3569a6] uppercase">
+                <Sparkles className="h-3.5 w-3.5" />
+                <span>CMS KEY: CAREERS-PAGE</span>
               </span>
             </div>
             <h1 className="mt-2 text-2xl font-extrabold tracking-tight sm:text-3xl">
-              Career &amp; Intern Applications
+              Career &amp; Intern{" "}
+              <span className="font-[Georgia,serif] font-normal italic text-[#3569a6]">
+                Applications
+              </span>
             </h1>
             <p className="mt-0.5 text-sm text-[#64758a]">
               Review incoming applicants, update hiring stages, record notes, and manage Careers page sections.

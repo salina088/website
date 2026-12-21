@@ -7,6 +7,10 @@ import {
   Users,
 } from "lucide-react";
 import { ScrollReveal } from "../about/ScrollReveal";
+import type {
+  CareersHeroContent,
+  CareersRoleItem,
+} from "../../lib/careerscontent";
 
 const HERO_STATS = [
   { value: "100%", label: "Mentorship & Growth Focus" },
@@ -14,31 +18,13 @@ const HERO_STATS = [
   { value: "Real", label: "Production Client Projects" },
 ];
 
-const ROLE_SNAPSHOTS = [
-  {
-    code: "01",
-    role: "Frontend Developer",
-    stack: "React · Next.js · TypeScript",
-    mode: "Butwal / Hybrid",
-    href: "#open-positions",
-  },
-  {
-    code: "02",
-    role: "Full-Stack Developer",
-    stack: "Next.js · Node.js · MongoDB",
-    mode: "Butwal / Hybrid",
-    href: "#open-positions",
-  },
-  {
-    code: "03",
-    role: "UI/UX & Brand Designer",
-    stack: "Design Systems · Figma · Editorial",
-    mode: "Butwal / Hybrid",
-    href: "#open-positions",
-  },
-];
-
-export function CareersHero() {
+export function CareersHero({
+  content,
+  roles,
+}: {
+  content: CareersHeroContent;
+  roles: CareersRoleItem[];
+}) {
   return (
     <section className="relative overflow-hidden border-b border-[#a9c4e3]/45 bg-gradient-to-br from-[#eef4fc] via-[#f7f8fb] to-[#ffffff] pt-14 pb-16 sm:pt-20 sm:pb-24">
       {/* Ambient Ice-Blue & Sky Glows */}
@@ -64,16 +50,16 @@ export function CareersHero() {
               <div className="inline-flex items-center gap-2 rounded-full border border-[#83a9d7]/60 bg-[#ffffff]/90 px-4 py-1.5 shadow-[0_6px_20px_rgba(16,36,61,0.05)] backdrop-blur-xs">
                 <Sparkles className="h-3.5 w-3.5 text-[#3569a6]" />
                 <span className="font-mono text-xs font-semibold tracking-[0.2em] text-[#537ca9] uppercase">
-                  CAREERS AT SYNTHBIT
+                  {content.badge}
                 </span>
               </div>
             </ScrollReveal>
 
             <ScrollReveal variant="up" delayMs={110}>
               <h1 className="mt-5 font-[family-name:var(--font-heading)] text-4xl font-extrabold leading-[1.08] tracking-tight text-[#10243d] sm:text-5xl lg:text-[3.35rem]">
-                Build Meaningful Software{" "}
+                {content.headline}{" "}
                 <span className="relative inline-block font-serif italic font-semibold text-[#3569a6]">
-                  With Our Team
+                  {content.highlightText}
                   <span
                     aria-hidden="true"
                     className="absolute right-0 -bottom-1 left-0 h-2 rounded-full bg-[#83a9d7]/35"
@@ -84,9 +70,7 @@ export function CareersHero() {
 
             <ScrollReveal variant="up" delayMs={180}>
               <p className="mt-5 max-w-xl text-base leading-relaxed text-[#64758a] sm:text-lg">
-                Join engineers, designers, and problem-solvers in Butwal
-                building modern web platforms, cloud systems, and data-driven
-                products.
+                {content.description}
               </p>
             </ScrollReveal>
 
@@ -97,7 +81,7 @@ export function CareersHero() {
                   href="#open-positions"
                   className="inline-flex items-center gap-2.5 rounded-xl bg-[#10243d] px-6 py-3.5 text-sm font-semibold text-[#ffffff] shadow-[0_12px_26px_rgba(16,36,61,0.18)] transition-all duration-200 hover:-translate-y-0.5 hover:bg-[#0d2038] hover:shadow-[0_16px_32px_rgba(16,36,61,0.24)]"
                 >
-                  <span>View Open Roles</span>
+                  <span>{content.ctaLabel}</span>
                   <ArrowRight className="h-4 w-4 text-[#a9c4e3]" />
                 </a>
               </div>
@@ -138,22 +122,22 @@ export function CareersHero() {
                         STUDIO SNAPSHOT
                       </p>
                       <p className="text-sm font-bold text-[#10243d]">
-                        Craft · Clarity · Mentorship
+                        {content.snapshotSummary}
                       </p>
                     </div>
                   </div>
                   <span className="inline-flex items-center gap-1 rounded-full bg-[#eef4fc] px-3 py-1 font-mono text-[11px] font-semibold text-[#3569a6]">
                     <MapPin className="h-3 w-3" />
-                    <span>Butwal</span>
+                    <span>{content.locationTag}</span>
                   </span>
                 </div>
 
                 {/* Featured Role Previews */}
                 <div className="mt-4 space-y-2.5">
-                  {ROLE_SNAPSHOTS.map((item) => (
+                  {roles.slice(0, 3).map((item) => (
                     <a
-                      key={item.code}
-                      href={item.href}
+                      key={item.id}
+                      href="#open-positions"
                       className="group flex items-center justify-between gap-3 rounded-2xl border border-[#dce5f1] bg-[#f7f8fb] p-3.5 transition-all duration-200 hover:border-[#3569a6]/65 hover:bg-[#eef4fc]/80"
                     >
                       <div className="flex items-start gap-3">
@@ -162,15 +146,15 @@ export function CareersHero() {
                         </span>
                         <div>
                           <h2 className="text-sm font-bold text-[#10243d] group-hover:text-[#3569a6]">
-                            {item.role}
+                            {item.title}
                           </h2>
                           <p className="mt-0.5 text-xs text-[#64758a]">
-                            {item.stack}
+                            {item.department} · {item.type}
                           </p>
                         </div>
                       </div>
                       <span className="shrink-0 rounded-full border border-[#83a9d7]/50 bg-[#ffffff] px-2.5 py-1 text-[11px] font-medium text-[#4778ae]">
-                        {item.mode}
+                        {item.location}
                       </span>
                     </a>
                   ))}

@@ -5,39 +5,11 @@ import {
   Layers,
 } from "lucide-react";
 import { ScrollReveal } from "../about/ScrollReveal";
+import type { CareersCultureItem } from "../../lib/careerscontent";
 
-const PERKS = [
-  {
-    num: "01",
-    title: "Hands-On Production Impact",
-    description:
-      "Ship real features used by clients from your very first sprint with clear code reviews and ownership.",
-    icon: Code2,
-  },
-  {
-    num: "02",
-    title: "Senior Engineering Mentorship",
-    description:
-      "Work closely with experienced developers who guide architecture, UI polish, and best practices daily.",
-    icon: GraduationCap,
-  },
-  {
-    num: "03",
-    title: "Modern Full-Stack Craft",
-    description:
-      "Build with React, Next.js, TypeScript, Tailwind CSS, Node.js, and cloud tools on clean codebases.",
-    icon: Layers,
-  },
-  {
-    num: "04",
-    title: "Supportive & Collaborative Team",
-    description:
-      "Transparent communication, realistic timelines, and a welcoming studio environment in Butwal.",
-    icon: HeartHandshake,
-  },
-];
+const CULTURE_ICONS = [Code2, GraduationCap, Layers, HeartHandshake];
 
-export function WhyJoinUs() {
+export function WhyJoinUs({ items }: { items: CareersCultureItem[] }) {
   return (
     <section
       id="why-join-us"
@@ -69,11 +41,11 @@ export function WhyJoinUs() {
         </ScrollReveal>
 
         <div className="grid grid-cols-1 gap-6 sm:grid-cols-2">
-          {PERKS.map((perk, index) => {
-            const Icon = perk.icon;
+          {items.map((item, index) => {
+            const Icon = CULTURE_ICONS[index % CULTURE_ICONS.length];
             return (
               <ScrollReveal
-                key={perk.num}
+                key={item.id}
                 variant="up"
                 delayMs={90 + index * 90}
               >
@@ -84,16 +56,16 @@ export function WhyJoinUs() {
                         <Icon className="h-5 w-5" />
                       </span>
                       <span className="font-mono text-xs font-bold tracking-widest text-[#537ca9]">
-                        {perk.num}
+                        {String(index + 1).padStart(2, "0")}
                       </span>
                     </div>
 
                     <h3 className="mt-5 font-[family-name:var(--font-heading)] text-lg font-bold text-[#10243d]">
-                      {perk.title}
+                      {item.title}
                     </h3>
 
                     <p className="mt-2 text-sm leading-relaxed text-[#64758a]">
-                      {perk.description}
+                      {item.description}
                     </p>
                   </div>
                 </article>

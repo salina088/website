@@ -69,17 +69,17 @@ export function EnrollmentsTable({
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="relative w-full max-w-md">
-          <Search className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-slate-400" />
+          <Search className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-[#64758a]" />
           <input
             type="text"
             value={search}
             onChange={(e) => onSearchChange(e.target.value)}
             placeholder="Search name, email, phone, course..."
-            className="w-full rounded-xl border border-slate-200 bg-white py-2 pr-3 pl-10 text-xs text-[#10243d] placeholder:text-slate-400 focus:border-[#3569a6] focus:outline-none"
+            className="w-full rounded-xl border border-[#c6d8ec] bg-[#f9fbfe] py-2 pr-3.5 pl-10 text-sm text-[#10243d] placeholder:text-[#64758a] focus:border-[#3569a6] focus:outline-none"
           />
         </div>
 
-        <div className="flex flex-wrap items-center gap-1.5">
+        <div className="flex flex-wrap items-center gap-2">
           {FILTER_TABS.map((tab) => {
             const active = statusFilter === tab.value;
             return (
@@ -87,10 +87,10 @@ export function EnrollmentsTable({
                 key={tab.label}
                 type="button"
                 onClick={() => onStatusFilterChange(tab.value)}
-                className={`rounded-full border px-3.5 py-1.5 text-xs font-semibold transition ${
+                className={`rounded-full border px-4 py-1.5 text-sm font-semibold transition ${
                   active
                     ? "border-[#10243d] bg-[#10243d] text-white"
-                    : "border-slate-200 bg-white text-slate-700 hover:bg-slate-50"
+                    : "border-[#c6d8ec] bg-white text-[#10243d] hover:bg-[#eef4fc]"
                 }`}
               >
                 {tab.label}
@@ -100,27 +100,27 @@ export function EnrollmentsTable({
         </div>
       </div>
 
-      <div className="overflow-x-auto rounded-2xl border border-slate-200">
-        <table className="w-full border-collapse text-left text-xs">
+      <div className="overflow-x-auto rounded-2xl border border-[#dce6f2]">
+        <table className="w-full min-w-[760px] border-collapse text-left text-sm">
           <thead>
-            <tr className="border-b border-slate-200 bg-slate-50/80 text-[11px] font-bold tracking-wider text-[#10243d] uppercase">
-              <th className="px-4 py-3">Applicant</th>
-              <th className="px-4 py-3">Course</th>
-              <th className="px-4 py-3">Phone</th>
-              <th className="px-4 py-3">Status</th>
-              <th className="px-4 py-3">Date</th>
+            <tr className="border-b border-[#e5edf6] bg-[#f9fbfe] text-xs font-bold tracking-wider text-[#64758a] uppercase">
+              <th className="px-5 py-3.5">Applicant</th>
+              <th className="px-5 py-3.5">Course</th>
+              <th className="px-5 py-3.5">Phone</th>
+              <th className="px-5 py-3.5">Status</th>
+              <th className="px-5 py-3.5">Date</th>
             </tr>
           </thead>
-          <tbody className="divide-y divide-slate-100 bg-white">
+          <tbody className="divide-y divide-[#eef3f9] bg-white">
             {loading ? (
               <tr>
-                <td colSpan={5} className="px-4 py-10 text-center text-slate-500">
+                <td colSpan={5} className="px-5 py-10 text-center text-sm text-[#64758a]">
                   Loading enrollments...
                 </td>
               </tr>
             ) : items.length === 0 ? (
               <tr>
-                <td colSpan={5} className="px-4 py-10 text-center text-slate-500">
+                <td colSpan={5} className="px-5 py-10 text-center text-sm text-[#64758a]">
                   No enrollments found.
                 </td>
               </tr>
@@ -131,24 +131,24 @@ export function EnrollmentsTable({
                   <tr
                     key={row._id}
                     onClick={() => onSelectItem(row)}
-                    className="cursor-pointer transition hover:bg-slate-50/80"
+                    className="cursor-pointer transition hover:bg-[#f9fbfe]"
                   >
-                    <td className="px-4 py-3">
-                      <div className="font-semibold text-[#10243d]">
+                    <td className="px-5 py-4">
+                      <div className="text-sm font-bold text-[#10243d]">
                         {row.fullName}
                       </div>
-                      <div className="text-[11px] text-slate-500">
+                      <div className="text-xs text-[#64758a]">
                         {row.email}
                       </div>
                     </td>
-                    <td className="px-4 py-3 font-medium text-[#10243d]">
+                    <td className="px-5 py-4 text-sm font-semibold text-[#10243d]">
                       {row.course}
                     </td>
-                    <td className="px-4 py-3 text-slate-600">
+                    <td className="px-5 py-4 text-sm text-[#64758a]">
                       {row.phone || "—"}
                     </td>
                     <td
-                      className="px-4 py-3"
+                      className="px-5 py-4"
                       onClick={(e) => e.stopPropagation()}
                     >
                       <select
@@ -159,7 +159,7 @@ export function EnrollmentsTable({
                             e.target.value as EnrollStatus
                           )
                         }
-                        className={`rounded-full border px-2.5 py-1 text-[11px] font-semibold focus:outline-none ${statusBadgeClass(
+                        className={`rounded-full border px-3 py-1 text-xs font-semibold focus:outline-none ${statusBadgeClass(
                           currentStatus
                         )}`}
                       >
@@ -170,7 +170,7 @@ export function EnrollmentsTable({
                         ))}
                       </select>
                     </td>
-                    <td className="px-4 py-3 text-slate-500">
+                    <td className="px-5 py-4 text-sm text-[#64758a]">
                       {formatRowDate(row.createdAt)}
                     </td>
                   </tr>

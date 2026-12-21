@@ -1,4 +1,5 @@
 import { ScrollReveal } from "../about/ScrollReveal";
+import type { CareersProcessStep } from "../../lib/careerscontent";
 
 const HIRING_STEPS = [
   {
@@ -31,7 +32,7 @@ const HIRING_STEPS = [
   },
 ];
 
-export function HiringProcess() {
+export function HiringProcess({ steps }: { steps: CareersProcessStep[] }) {
   return (
     <section
       id="hiring-process"
@@ -63,9 +64,14 @@ export function HiringProcess() {
         </ScrollReveal>
 
         <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-4">
-          {HIRING_STEPS.map((item, index) => (
+          {steps.map((item, index) => {
+            const duration = HIRING_STEPS.find(
+              (defaultStep) => defaultStep.step === item.step
+            )?.duration;
+
+            return (
             <ScrollReveal
-              key={item.step}
+              key={item.id}
               variant="up"
               delayMs={100 + index * 90}
             >
@@ -75,9 +81,11 @@ export function HiringProcess() {
                     <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#10243d] font-mono text-xs font-extrabold text-[#ffffff] transition-colors group-hover:bg-[#0d2038]">
                       {item.step}
                     </span>
-                    <span className="rounded-full border border-[#83a9d7]/55 bg-[#eef4fc] px-2.5 py-0.5 font-mono text-[11px] font-semibold text-[#3569a6]">
-                      {item.duration}
-                    </span>
+                    {duration && (
+                      <span className="rounded-full border border-[#83a9d7]/55 bg-[#eef4fc] px-2.5 py-0.5 font-mono text-[11px] font-semibold text-[#3569a6]">
+                        {duration}
+                      </span>
+                    )}
                   </div>
 
                   <h3 className="mt-5 font-[family-name:var(--font-heading)] text-lg font-bold text-[#10243d]">
@@ -94,7 +102,8 @@ export function HiringProcess() {
                 </div>
               </article>
             </ScrollReveal>
-          ))}
+            );
+          })}
         </div>
       </div>
     </section>
