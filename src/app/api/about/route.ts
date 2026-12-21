@@ -43,7 +43,7 @@ export async function PUT(req: NextRequest) {
     const body = (await req.json()) as Record<string, unknown>;
 
     const updated = await AboutPageModel.findOneAndUpdate(
-      { key: "default" },
+      { key: "default" } as never,
       {
         $set: {
           key: "default",
