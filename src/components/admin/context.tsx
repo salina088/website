@@ -63,8 +63,10 @@ export const DEFAULT_HERO: HeroContent = {
   subheadline:
     "SynthBit builds dependable business applications, resilient cloud infrastructure, and clear visual identities tailored for ambitious teams.",
   primaryCta: "Explore Our Services",
+  primaryCtaLabel: "Explore Our Services",
   primaryCtaHref: "/services",
   secondaryCta: "Discover SynthBit",
+  secondaryCtaLabel: "Discover SynthBit",
   secondaryCtaHref: "/about",
 };
 

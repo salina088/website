@@ -17,6 +17,13 @@ const ALLOWED_KEYS = new Set([
 ]);
 
 export async function GET(req: NextRequest) {
+  if (!(await isAdminRequestAuthorized(req))) {
+    return NextResponse.json(
+      { ok: false, message: "Unauthorized — please sign in again on /admin." },
+      { status: 401 }
+    );
+  }
+
   const key = req.nextUrl.searchParams.get("key") || "home-page";
   if (!ALLOWED_KEYS.has(key)) {
     return NextResponse.json(
@@ -79,6 +86,20 @@ export async function PUT(req: NextRequest) {
       },
       { upsert: true }
     );
+
+    if (key === "home-page") {
+      const hero = (payload as { hero?: unknown }).hero;
+      if (hero && typeof hero === "object" && !Array.isArray(hero)) {
+        await db.collection(collectionName).updateOne(
+          { key: "home-hero" },
+          {
+            $set: { key: "home-hero", payload: hero, updatedAt: now },
+            $setOnInsert: { createdAt: now },
+          },
+          { upsert: true }
+        );
+      }
+    }
 
     if (key === "services-page") {
       revalidatePath("/services");

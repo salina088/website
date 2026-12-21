@@ -69,8 +69,8 @@ export async function getHomeCmsContent(): Promise<HomePageContent> {
 
   const hasHero = Boolean(pagePayload?.hero || legacyHeroPayload);
   const mergedHero = {
-    ...(pagePayload?.hero ?? {}),
     ...(legacyHeroPayload ?? {}),
+    ...(pagePayload?.hero ?? {}),
   } as HomeHeroContent;
 
   const combined: Partial<HomePageContent> = {

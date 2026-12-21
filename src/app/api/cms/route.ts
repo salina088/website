@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { revalidatePath } from "next/cache";
 import { readCmsPayload, writeCmsPayload } from "@/lib/cms-db";
+import { isAdminRequestAuthorized } from "@/lib/adminAuth";
 import {
   mergeHomeContent,
   type HomeHeroContent,
@@ -29,6 +30,13 @@ export async function GET(req: NextRequest) {
 }
 
 export async function POST(req: NextRequest) {
+  if (!(await isAdminRequestAuthorized(req))) {
+    return NextResponse.json(
+      { ok: false, message: "Unauthorized" },
+      { status: 401 }
+    );
+  }
+
   try {
     const body = (await req.json()) as {
       key?: string;

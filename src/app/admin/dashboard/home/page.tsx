@@ -928,14 +928,14 @@ export default function HomeCmsPage() {
               />
             </div>
             <div className="sm:col-span-2 min-w-0">
-              <label className={labelCls}>Location</label>
+              <label className={labelCls}>Address</label>
               <input
                 className={inputCls}
-                value={draft.footer.location}
+                value={draft.footer.address}
                 onChange={(e) =>
                   updateSection("footer", {
                     ...draft.footer,
-                    location: e.target.value,
+                    address: e.target.value,
                   } as FooterCmsData)
                 }
               />

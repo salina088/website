@@ -5,6 +5,18 @@ export interface ServiceItem {
   image: string;
 }
 
+export type ServiceDescriptionItem = Pick<
+  ServiceItem,
+  "id" | "title" | "description"
+>;
+
+export interface ServiceCapability extends ServiceItem {
+  slug: string;
+  tags: string[];
+  imageSrc?: string;
+  imageAlt?: string;
+}
+
 export const servicesData: ServiceItem[] = [
   {
     id: "01",

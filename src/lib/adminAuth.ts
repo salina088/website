@@ -86,7 +86,7 @@ export function verifyAdminSessionToken(
 export async function clearAdminSessionCookies(): Promise<void> {
   const cookieStore = await cookies();
   for (const name of LEGACY_COOKIE_NAMES) {
-    cookieStore.delete({ name, path: "/" });
+    cookieStore.delete(name);
   }
 }
 

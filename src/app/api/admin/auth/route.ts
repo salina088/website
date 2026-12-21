@@ -23,6 +23,23 @@ function getSafeNext(rawNext: unknown): string {
   return rawNext;
 }
 
+function expireAdminCookies(cookieStore: Awaited<ReturnType<typeof cookies>>) {
+  for (const name of [
+    "synthbit_admin_session",
+    "admin_session",
+    "synthbit_session",
+  ]) {
+    cookieStore.set(name, "", {
+      httpOnly: true,
+      sameSite: "lax",
+      secure: process.env.NODE_ENV === "production",
+      path: "/",
+      expires: new Date(0),
+      maxAge: 0,
+    });
+  }
+}
+
 export async function GET() {
   const ok = await isAdminRequestAuthorized();
   if (!ok) {
@@ -53,7 +70,7 @@ export async function POST(req: Request) {
 
   if (!passwordOk || !emailOk) {
     const cookieStore = await cookies();
-    cookieStore.delete(ADMIN_COOKIE_NAME);
+    expireAdminCookies(cookieStore);
     return NextResponse.json(
       { success: false, message: "Invalid email or password" },
       { status: 401 }
@@ -77,6 +94,6 @@ export async function POST(req: Request) {
 
 export async function DELETE() {
   const cookieStore = await cookies();
-  cookieStore.delete(ADMIN_COOKIE_NAME);
+  expireAdminCookies(cookieStore);
   return NextResponse.json({ success: true });
 }

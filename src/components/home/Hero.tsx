@@ -15,6 +15,8 @@ export interface HeroContent {
   secondaryCtaHref: string;
 }
 
+export type HeroCmsData = HeroContent;
+
 const DEFAULT_HERO: HeroContent = {
   tagline: "SOFTWARE ENGINEERING • CLOUD & DEVOPS • DATA & BRANDING",
   headline: "Custom Software",
