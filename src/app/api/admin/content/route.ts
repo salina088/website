@@ -13,6 +13,7 @@ const ALLOWED_KEYS = new Set([
   "home-about",
   "home-testimonials",
   "services-page",
+  "contact-page",
   "settings",
 ]);
 
@@ -104,6 +105,8 @@ export async function PUT(req: NextRequest) {
     if (key === "services-page") {
       revalidatePath("/services");
       revalidatePath("/services/[slug]", "page");
+    } else if (key === "contact-page") {
+      revalidatePath("/contact");
     } else if (key === "settings") {
       revalidatePath("/", "layout");
     } else {

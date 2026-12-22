@@ -1,11 +1,22 @@
-import mongoose, { Schema, models } from "mongoose";
+import mongoose, { Schema, Model, models } from "mongoose";
 
-const SiteContentSchema = new Schema(
+export interface SiteContentDocument {
+  key: string;
+  payload: Record<string, unknown>;
+  createdAt?: Date;
+  updatedAt?: Date;
+}
+
+const SiteContentSchema = new Schema<SiteContentDocument>(
   {
-    key: { type: String, required: true, unique: true }, // e.g. "home-hero", "settings"
-    payload: { type: Schema.Types.Mixed, required: true },
+    key: { type: String, required: true, unique: true, trim: true },
+    payload: { type: Schema.Types.Mixed, required: true, default: {} },
   },
   { timestamps: true }
 );
 
-export default models.SiteContent || mongoose.model("SiteContent", SiteContentSchema);
+const SiteContent: Model<SiteContentDocument> =
+  (models.SiteContent as Model<SiteContentDocument> | undefined) ||
+  mongoose.model<SiteContentDocument>("SiteContent", SiteContentSchema);
+
+export default SiteContent;

@@ -1,14 +1,14 @@
-import { NextResponse } from "next/server";
+import { NextRequest, NextResponse } from "next/server";
 import mongoose from "mongoose";
 import { connectDB } from "../../../../lib/mongodb";
-import { isAdminAuthenticated } from "../../../../lib/adminAuth";
+import { isAdminRequestAuthorized } from "../../../../lib/adminAuth";
 import Enrollment from "../../../../models/Enrollment";
 import { ContactMessage } from "../../../../models/ContactMessage";
 import { ProjectInquiry } from "../../../../models/ProjectInquiry";
 
 export const dynamic = "force-dynamic";
 
-function serializeEnrollment(doc: Record<string, unknown>) {
+function serializeDoc(doc: Record<string, unknown>) {
   return {
     ...doc,
     _id: doc._id ? String(doc._id) : "",
@@ -21,9 +21,9 @@ function serializeEnrollment(doc: Record<string, unknown>) {
   };
 }
 
-export async function GET() {
+export async function GET(req: NextRequest) {
   try {
-    if (!(await isAdminAuthenticated())) {
+    if (!(await isAdminRequestAuthorized(req))) {
       return NextResponse.json(
         { success: false, message: "Unauthorized" },
         { status: 401 }
@@ -32,23 +32,33 @@ export async function GET() {
 
     await connectDB();
 
-    const [rawEnrollments, messages, inquiries, applications] = await Promise.all([
-      Enrollment.find().sort({ createdAt: -1 }).lean(),
-      ContactMessage.find().sort({ createdAt: -1 }).lean(),
-      ProjectInquiry.find().sort({ createdAt: -1 }).lean(),
-      // Read career applications directly from the collection without touching CareerApplication.ts
-      mongoose.connection.db
-        ? mongoose.connection.db
-            .collection("careerapplications")
-            .find()
-            .sort({ createdAt: -1 })
-            .toArray()
-        : Promise.resolve([]),
-    ]);
+    const [rawEnrollments, rawMessages, rawInquiries, rawApplications] =
+      await Promise.all([
+        Enrollment.find().sort({ createdAt: -1 }).lean(),
+        ContactMessage.find().sort({ createdAt: -1 }).lean(),
+        ProjectInquiry.find().sort({ createdAt: -1 }).lean(),
+        // Read career applications directly from the collection without touching CareerApplication.ts
+        mongoose.connection.db
+          ? mongoose.connection.db
+              .collection("careerapplications")
+              .find()
+              .sort({ createdAt: -1 })
+              .toArray()
+          : Promise.resolve([]),
+      ]);
 
     const enrollments = (rawEnrollments as Array<Record<string, unknown>>).map(
-      serializeEnrollment
+      serializeDoc
     );
+    const messages = (rawMessages as Array<Record<string, unknown>>).map(
+      serializeDoc
+    );
+    const inquiries = (rawInquiries as Array<Record<string, unknown>>).map(
+      serializeDoc
+    );
+    const applications = (
+      rawApplications as Array<Record<string, unknown>>
+    ).map(serializeDoc);
 
     return NextResponse.json({
       success: true,

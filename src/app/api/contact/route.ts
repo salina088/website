@@ -2,6 +2,30 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { connectDB } from "../../../lib/mongodb";
 import { ContactMessage } from "../../../models/ContactMessage";
+import SiteContent from "../../../models/SiteContent";
+
+export const dynamic = "force-dynamic";
+
+const CONTACT_CMS_KEY = "contact-page";
+
+export const DEFAULT_CONTACT_CMS = {
+  heroBadge: "CONTACT US",
+  heroTitle: "Get in Touch With SynthBit",
+  heroSubtitle:
+    "Have a question about our services, partnerships, or support? Send us a message and our team will respond promptly.",
+  officeLabel: "Our Office",
+  officeAddress: "Butwal-06, Amarpath, Rupandehi, Nepal",
+  emailLabel: "Email Us",
+  email: "info@synthbitgroup.com",
+  workingHoursLabel: "Working Hours",
+  workingHours: "Sunday - Friday: 10:00 AM - 6:00 PM",
+  mapTitle: "SynthBit Technologies Pvt. Ltd.",
+  mapSubtitle: "6 Amarpath, Butwal, Lumbini Province",
+  mapOpenUrl:
+    "https://www.google.com/maps/search/?api=1&query=Butwal+Amarpath+Rupandehi+Nepal",
+  mapEmbedUrl:
+    "https://www.google.com/maps?q=Amarpath,Butwal,Rupandehi,Nepal&output=embed",
+};
 
 function isMeaningfulText(text: string, minWords: number): boolean {
   const words = text
@@ -50,6 +74,34 @@ const contactSchema = z.object({
     .refine((val) => isMeaningfulText(val, 3), "Please write a clear message."),
 });
 
+export async function GET() {
+  try {
+    if (!process.env.MONGODB_URI) {
+      return NextResponse.json({ success: true, content: DEFAULT_CONTACT_CMS });
+    }
+
+    await connectDB();
+    const doc = await SiteContent.findOneAndUpdate(
+      { key: CONTACT_CMS_KEY },
+      { $setOnInsert: { key: CONTACT_CMS_KEY, payload: DEFAULT_CONTACT_CMS } },
+      { upsert: true, new: true, lean: true }
+    );
+
+    const content = {
+      ...DEFAULT_CONTACT_CMS,
+      ...((doc as { payload?: Record<string, unknown> } | null)?.payload ?? {}),
+    };
+
+    return NextResponse.json({ success: true, content }, { status: 200 });
+  } catch (error) {
+    console.error("GET /api/contact error:", error);
+    return NextResponse.json(
+      { success: false, message: "Failed to load contact content." },
+      { status: 500 }
+    );
+  }
+}
+
 export async function POST(req: Request) {
   try {
     const body = await req.json();
@@ -72,8 +124,17 @@ export async function POST(req: Request) {
       );
     }
 
+    const payload = {
+      fullName: parsed.data.fullName,
+      email: parsed.data.email.toLowerCase(),
+      phone: parsed.data.phone ?? "",
+      subject: parsed.data.subject,
+      message: parsed.data.message,
+      status: "unread" as const,
+    };
+
     if (!process.env.MONGODB_URI) {
-      console.log("New Contact Message (DB not connected yet):", parsed.data);
+      console.log("New Contact Message (DB not connected yet):", payload);
       return NextResponse.json(
         {
           success: true,
@@ -84,13 +145,13 @@ export async function POST(req: Request) {
     }
 
     await connectDB();
-    const saved = await ContactMessage.create(parsed.data);
+    const saved = await ContactMessage.create(payload);
 
     return NextResponse.json(
       {
         success: true,
         message: "Message sent and saved to database!",
-        id: saved._id,
+        id: String(saved._id),
       },
       { status: 201 }
     );
