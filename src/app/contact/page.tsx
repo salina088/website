@@ -3,10 +3,17 @@ import Footer from "../../components/home/Footer";
 import ContactForm from "../../components/contact/ContactForm";
 import { getContactContent } from "../../lib/contact-cms";
 
+export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 export default async function ContactPage() {
-  const content = await getContactContent();
+  let content;
+  try {
+    content = await getContactContent();
+  } catch (error) {
+    console.error("Failed to load contact-cms content:", error);
+    content = await getContactContent();
+  }
 
   return (
     <main className="theme-periwinkle min-h-screen w-full overflow-x-clip bg-[#f8f9ff] text-[#182033]">

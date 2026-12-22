@@ -1,39 +1,23 @@
-import mongoose, { Schema, models, model } from "mongoose";
+import mongoose, { Schema, models, model, type Model } from "mongoose";
 
-const ProjectInquirySchema = new Schema(
+export interface IProjectInquiry {
+  fullName: string;
+  email: string;
+  service: string;
+  budget: string;
+  details: string;
+  status: "new" | "contacted" | "closed";
+  createdAt?: Date;
+  updatedAt?: Date;
+}
+
+const ProjectInquirySchema = new Schema<IProjectInquiry>(
   {
-    fullName: {
-      type: String,
-      required: [true, "Full name is required"],
-      trim: true,
-    },
-    email: {
-      type: String,
-      required: [true, "Email is required"],
-      lowercase: true,
-      trim: true,
-    },
-    service: {
-      type: String,
-      enum: [
-        "Web Development",
-        "Mobile App Development",
-        "UI/UX Design",
-        "Digital Marketing",
-        "Others",
-      ],
-      default: "Web Development",
-    },
-    budget: {
-      type: String,
-      trim: true,
-      default: "NPR 5,000 - 10,000",
-    },
-    details: {
-      type: String,
-      required: [true, "Project details are required"],
-      trim: true,
-    },
+    fullName: { type: String, required: true, trim: true },
+    email: { type: String, required: true, trim: true },
+    service: { type: String, required: true, trim: true },
+    budget: { type: String, required: true, trim: true },
+    details: { type: String, required: true, trim: true },
     status: {
       type: String,
       enum: ["new", "contacted", "closed"],
@@ -43,5 +27,11 @@ const ProjectInquirySchema = new Schema(
   { timestamps: true }
 );
 
-export const ProjectInquiry =
-  models.ProjectInquiry || model("ProjectInquiry", ProjectInquirySchema);
+if (models.ProjectInquiry) {
+  delete models.ProjectInquiry;
+}
+
+export const ProjectInquiry: Model<IProjectInquiry> = model<IProjectInquiry>(
+  "ProjectInquiry",
+  ProjectInquirySchema
+);

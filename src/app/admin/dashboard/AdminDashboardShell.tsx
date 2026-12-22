@@ -76,13 +76,23 @@ export default function AdminDashboardShell({
   const [feedback, setFeedback] = useState<AdminFeedback>(null);
 
   const refreshAll = useCallback(async () => {
-    const [homePageRes, heroRes, servicesPageRes, settingsRes, subsRes] = await Promise.all([
+    const [
+      homePageRes,
+      heroRes,
+      servicesPageRes,
+      startProjectRes,
+      settingsRes,
+      subsRes,
+    ] = await Promise.all([
       fetch("/api/admin/content?key=home-page", { credentials: "include", cache: "no-store" }),
       fetch("/api/admin/content?key=home-hero", { credentials: "include", cache: "no-store" }),
       fetch("/api/admin/content?key=services-page", { credentials: "include", cache: "no-store" }),
+      fetch("/api/admin/content?key=start-project-page", { credentials: "include", cache: "no-store" }),
       fetch("/api/admin/content?key=settings", { credentials: "include", cache: "no-store" }),
       fetch("/api/admin/submissions", { credentials: "include", cache: "no-store" }),
     ]);
+
+    void startProjectRes;
 
     let loadedHero: HeroContent | null = null;
 
