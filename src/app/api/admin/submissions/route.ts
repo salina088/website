@@ -37,7 +37,6 @@ export async function GET(req: NextRequest) {
         Enrollment.find().sort({ createdAt: -1 }).lean(),
         ContactMessage.find().sort({ createdAt: -1 }).lean(),
         ProjectInquiry.find().sort({ createdAt: -1 }).lean(),
-        // Read career applications directly from the collection without touching CareerApplication.ts
         mongoose.connection.db
           ? mongoose.connection.db
               .collection("careerapplications")
@@ -47,17 +46,17 @@ export async function GET(req: NextRequest) {
           : Promise.resolve([]),
       ]);
 
-    const enrollments = (rawEnrollments as Array<Record<string, unknown>>).map(
-      serializeDoc
-    );
-    const messages = (rawMessages as Array<Record<string, unknown>>).map(
-      serializeDoc
-    );
-    const inquiries = (rawInquiries as Array<Record<string, unknown>>).map(
-      serializeDoc
-    );
+    const enrollments = (
+      rawEnrollments as unknown as Record<string, unknown>[]
+    ).map(serializeDoc);
+    const messages = (
+      rawMessages as unknown as Record<string, unknown>[]
+    ).map(serializeDoc);
+    const inquiries = (
+      rawInquiries as unknown as Record<string, unknown>[]
+    ).map(serializeDoc);
     const applications = (
-      rawApplications as Array<Record<string, unknown>>
+      rawApplications as unknown as Record<string, unknown>[]
     ).map(serializeDoc);
 
     return NextResponse.json({
@@ -73,3 +72,4 @@ export async function GET(req: NextRequest) {
     );
   }
 }
+

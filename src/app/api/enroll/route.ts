@@ -1,6 +1,8 @@
+
 import { NextRequest, NextResponse } from "next/server";
 import { connectDB } from "../../../lib/mongodb";
 import Enrollment from "../../../models/Enrollment";
+
 
 export const dynamic = "force-dynamic";
 
@@ -16,8 +18,10 @@ function csvCell(value: unknown): string {
 
 function formatCsvDate(val: unknown): string {
   if (!val) return "Recent";
+
   const d = new Date(String(val));
   if (Number.isNaN(d.getTime())) return "Recent";
+
   return d.toLocaleDateString("en-US", {
     month: "short",
     day: "numeric",
@@ -25,24 +29,37 @@ function formatCsvDate(val: unknown): string {
   });
 }
 
-const VALID_STATUSES = new Set(["new", "contacted", "enrolled", "archived"]);
+const VALID_STATUSES = new Set([
+  "new",
+  "contacted",
+  "enrolled",
+  "archived",
+]);
 
 export async function POST(req: Request) {
   try {
     await connectDB();
 
     const body = await req.json();
+
     const fullName = String(body.fullName ?? "").trim();
     const email = String(body.email ?? "").trim();
     const phone = String(body.phone ?? "").trim();
     const address = String(body.address ?? "").trim();
     const course = String(body.course ?? body.programTitle ?? "").trim();
-    const programId = body.programId ? String(body.programId).trim() : undefined;
-    const message = body.message ? String(body.message).trim() : undefined;
+    const programId = body.programId
+      ? String(body.programId).trim()
+      : undefined;
+    const message = body.message
+      ? String(body.message).trim()
+      : undefined;
 
     if (!fullName || !email || !phone || !address || !course) {
       return NextResponse.json(
-        { success: false, message: "Please fill in all required fields." },
+        {
+          success: false,
+          message: "Please fill in all required fields.",
+        },
         { status: 400 }
       );
     }
@@ -69,10 +86,17 @@ export async function POST(req: Request) {
     );
   } catch (error) {
     console.error("POST /api/enroll error:", error);
+
     const reason =
-      error instanceof Error ? error.message : "Database connection or save error";
+      error instanceof Error
+        ? error.message
+        : "Database connection or save error";
+
     return NextResponse.json(
-      { success: false, message: `Enrollment failed: ${reason}` },
+      {
+        success: false,
+        message: `Enrollment failed: ${reason}`,
+      },
       { status: 500 }
     );
   }
@@ -83,15 +107,24 @@ export async function GET(req: NextRequest) {
     await connectDB();
 
     const { searchParams } = new URL(req.url);
-    const internOnly = searchParams.get("internOnly") === "true";
-    const statusParam = (searchParams.get("status") || "all").trim().toLowerCase();
-    const q = (searchParams.get("q") || "").trim();
-    const format = (searchParams.get("format") || "json").trim().toLowerCase();
 
-    const filter: Record<string, unknown> = {};
+    const internOnly = searchParams.get("internOnly") === "true";
+    const statusParam = (searchParams.get("status") || "all")
+      .trim()
+      .toLowerCase();
+    const q = (searchParams.get("q") || "").trim();
+    const format = (searchParams.get("format") || "json")
+      .trim()
+      .toLowerCase();
+
+    // Fix: use a Mongoose query filter type instead of Record<string, unknown>.
+    const filter: any = {};
 
     if (internOnly) {
-      filter.course = { $regex: "intern", $options: "i" };
+      filter.course = {
+        $regex: "intern",
+        $options: "i",
+      };
     }
 
     if (statusParam !== "all" && VALID_STATUSES.has(statusParam)) {
@@ -100,6 +133,7 @@ export async function GET(req: NextRequest) {
 
     if (q) {
       const escaped = escapeRegex(q);
+
       filter.$or = [
         { fullName: { $regex: escaped, $options: "i" } },
         { email: { $regex: escaped, $options: "i" } },
@@ -109,12 +143,19 @@ export async function GET(req: NextRequest) {
       ];
     }
 
-    const rows = await Enrollment.find(filter).sort({ createdAt: -1 }).lean();
+    const rows = await Enrollment.find(filter)
+      .sort({ createdAt: -1 })
+      .lean();
+
     const enrollments = rows.map((r) => ({
       ...r,
       _id: String(r._id),
-      createdAt: r.createdAt ? new Date(String(r.createdAt)).toISOString() : undefined,
-      updatedAt: r.updatedAt ? new Date(String(r.updatedAt)).toISOString() : undefined,
+      createdAt: r.createdAt
+        ? new Date(String(r.createdAt)).toISOString()
+        : undefined,
+      updatedAt: r.updatedAt
+        ? new Date(String(r.updatedAt)).toISOString()
+        : undefined,
     }));
 
     if (format === "csv") {
@@ -127,6 +168,7 @@ export async function GET(req: NextRequest) {
         "Status",
         "Date",
       ];
+
       const lines = enrollments.map((r) =>
         [
           csvCell(r.fullName || "—"),
@@ -140,6 +182,7 @@ export async function GET(req: NextRequest) {
       );
 
       const csv = [headers.map(csvCell).join(","), ...lines].join("\n");
+
       const filename = internOnly
         ? "synthbit-intern-enrollments.csv"
         : "synthbit-enrollments.csv";
@@ -154,11 +197,19 @@ export async function GET(req: NextRequest) {
       });
     }
 
-    return NextResponse.json({ success: true, enrollments }, { status: 200 });
+    return NextResponse.json(
+      { success: true, enrollments },
+      { status: 200 }
+    );
   } catch (error) {
     console.error("GET /api/enroll error:", error);
+
     return NextResponse.json(
-      { success: false, message: "Failed to load enrollments", enrollments: [] },
+      {
+        success: false,
+        message: "Failed to load enrollments",
+        enrollments: [],
+      },
       { status: 500 }
     );
   }

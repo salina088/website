@@ -1,6 +1,21 @@
+
 import mongoose, { Schema, models, model } from "mongoose";
 
-const EnrollmentSchema = new Schema(
+export interface EnrollmentDocument {
+  fullName: string;
+  email: string;
+  phone: string;
+  address: string;
+  course: string;
+  programId?: string;
+  message?: string;
+  status: "new" | "contacted" | "enrolled" | "rejected";
+  adminNotes: string;
+  createdAt?: Date;
+  updatedAt?: Date;
+}
+
+const EnrollmentSchema = new Schema<EnrollmentDocument>(
   {
     fullName: { type: String, required: true, trim: true },
     email: { type: String, required: true, trim: true },
@@ -20,6 +35,7 @@ const EnrollmentSchema = new Schema(
 );
 
 const Enrollment =
-  (models.Enrollment as mongoose.Model<any>) || model("Enrollment", EnrollmentSchema);
+  (models.Enrollment as mongoose.Model<EnrollmentDocument>) ||
+  model<EnrollmentDocument>("Enrollment", EnrollmentSchema);
 
 export default Enrollment;
