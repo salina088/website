@@ -91,6 +91,7 @@ export const DEFAULT_HOME_CONTENT: HomePageContent = {
         sector: "TRAVEL & MOBILITY",
         summary:
           "Streamlined booking coordination and responsive support for smooth journeys.",
+        logoUrl: "/images/omkara.jpg",
         badge: "Partner",
       },
     ],
@@ -108,6 +109,7 @@ export const DEFAULT_HOME_CONTENT: HomePageContent = {
         description:
           "Interactive reporting dashboards and structured data pipelines that turn daily records into clear, actionable insights for faster decisions.",
         tags: ["Live KPI Dashboards", "Automated Reports", "Trend Forecasting"],
+        imageUrl: "/images/expertise-01.jpg",
       },
       {
         code: "02",
@@ -116,6 +118,7 @@ export const DEFAULT_HOME_CONTENT: HomePageContent = {
         description:
           "Proactive infrastructure audits, preventive maintenance, and responsive technical support.",
         tags: ["System Health Audits", "Scheduled Backups", "Dedicated Support"],
+        imageUrl: "/images/expertise-02.jpg",
       },
       {
         code: "03",
@@ -124,6 +127,7 @@ export const DEFAULT_HOME_CONTENT: HomePageContent = {
         description:
           "Cohesive brand systems, UI assets, and marketing collateral.",
         tags: ["Brand Guidelines", "UI Systems", "Print & Digital"],
+        imageUrl: "/images/expertise-03.jpg",
       },
       {
         code: "04",
@@ -132,6 +136,7 @@ export const DEFAULT_HOME_CONTENT: HomePageContent = {
         description:
           "Automated deployments, monitoring, and scalable cloud architecture.",
         tags: ["CI/CD Pipelines", "Zero-Downtime Deploys", "Cloud Security"],
+        imageUrl: "/images/expertise-04.jpg",
       },
     ],
   },
@@ -167,6 +172,7 @@ export function mergeHomeContent(
   partial?: Partial<HomePageContent> | null
 ): HomePageContent {
   if (!partial) return DEFAULT_HOME_CONTENT;
+  const fallbackPartner = DEFAULT_HOME_CONTENT.partners.items[0];
   return {
     hero: {
       ...DEFAULT_HOME_CONTENT.hero,
@@ -176,14 +182,28 @@ export function mergeHomeContent(
       ...DEFAULT_HOME_CONTENT.partners,
       ...(partial.partners ?? {}),
       items: partial.partners?.items?.length
-        ? partial.partners.items
+        ? partial.partners.items.map((item, idx) => ({
+            ...fallbackPartner,
+            ...item,
+            logoUrl:
+              item.logoUrl ??
+              DEFAULT_HOME_CONTENT.partners.items[idx]?.logoUrl ??
+              fallbackPartner.logoUrl,
+          }))
         : DEFAULT_HOME_CONTENT.partners.items,
     },
     expertise: {
       ...DEFAULT_HOME_CONTENT.expertise,
       ...(partial.expertise ?? {}),
       tracks: partial.expertise?.tracks?.length
-        ? partial.expertise.tracks
+        ? partial.expertise.tracks.map((track, idx) => {
+            const fallbackTrack = DEFAULT_HOME_CONTENT.expertise.tracks[idx % 4];
+            return {
+              ...fallbackTrack,
+              ...track,
+              imageUrl: track.imageUrl ?? fallbackTrack.imageUrl,
+            };
+          })
         : DEFAULT_HOME_CONTENT.expertise.tracks,
     },
     about: {

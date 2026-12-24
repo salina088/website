@@ -4,6 +4,10 @@ import {
   type HomeHeroContent,
   type HomePageContent,
 } from "@/lib/home-cms";
+import {
+  mergeWebsiteSettings,
+  type WebsiteSettings,
+} from "@/lib/settings-cms";
 
 declare global {
   // eslint-disable-next-line no-var
@@ -79,4 +83,11 @@ export async function getHomeCmsContent(): Promise<HomePageContent> {
   };
 
   return mergeHomeContent(combined);
+}
+
+export async function getWebsiteSettings(): Promise<WebsiteSettings> {
+  const payload = await readCmsPayload<Partial<WebsiteSettings>>(
+    "website-settings"
+  );
+  return mergeWebsiteSettings(payload);
 }
