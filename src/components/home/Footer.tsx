@@ -1,5 +1,9 @@
+'use client';
+
+import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { MapPin, Phone, Mail } from 'lucide-react';
+import type { WebsiteSettings } from '@/lib/settings-cms';
 
 export interface FooterLinkItem {
   label: string;
@@ -14,6 +18,7 @@ export interface FooterCmsData {
   phone: string;
   email: string;
   copyrightOwner: string;
+  copyrightText?: string;
   pages: FooterLinkItem[];
   services: FooterLinkItem[];
 }
@@ -53,21 +58,107 @@ function sanitizeTelHref(phone: string): string {
 }
 
 export default function Footer({ data }: FooterProps) {
+  const [cmsSettings, setCmsSettings] = useState<Partial<WebsiteSettings> | null>(
+    null
+  );
+  const [cmsFooter, setCmsFooter] = useState<Partial<FooterCmsData> | null>(
+    null
+  );
+
+  useEffect(() => {
+    let active = true;
+    const controller = new AbortController();
+
+    Promise.all([
+      fetch('/api/admin/settings', {
+        cache: 'no-store',
+        signal: controller.signal,
+        headers: { 'Cache-Control': 'no-cache' },
+      })
+        .then((res) => (res.ok ? res.json() : null))
+        .catch(() => null),
+      fetch('/api/admin/content?key=home-page', {
+        cache: 'no-store',
+        signal: controller.signal,
+        headers: { 'Cache-Control': 'no-cache' },
+      })
+        .then((res) => (res.ok ? res.json() : null))
+        .catch(() => null),
+    ]).then(([settingsJson, contentJson]) => {
+      if (!active) return;
+
+      const settingsPayload = settingsJson?.payload ?? settingsJson;
+      if (settingsPayload && typeof settingsPayload === 'object') {
+        setCmsSettings(settingsPayload as Partial<WebsiteSettings>);
+      }
+
+      const contentPayload =
+        contentJson?.data?.payload ?? contentJson?.payload ?? contentJson;
+      if (contentPayload?.footer && typeof contentPayload.footer === 'object') {
+        setCmsFooter(contentPayload.footer as Partial<FooterCmsData>);
+      }
+    });
+
+    return () => {
+      active = false;
+      controller.abort();
+    };
+  }, []);
+
+  const settingsTagline = cmsSettings?.brand?.footerDescription?.trim();
+  const settingsAddress = cmsSettings?.contact?.address?.trim();
+  const settingsPhone = cmsSettings?.contact?.phone?.trim();
+  const settingsEmail = cmsSettings?.contact?.email?.trim();
+  const settingsCompany = cmsSettings?.brand?.companyName?.trim();
+  const settingsCopyright = cmsSettings?.brand?.copyrightText?.trim();
+
+  const mergedFooterSource: Partial<FooterCmsData> = {
+    ...(cmsFooter ?? {}),
+    ...(data ?? {}),
+  };
+
   const footerData: FooterCmsData = {
     ...DEFAULT_FOOTER_DATA,
-    ...(data ?? {}),
+    ...mergedFooterSource,
+    logoUrl: mergedFooterSource.logoUrl?.trim() || DEFAULT_FOOTER_DATA.logoUrl,
+    logoAlt: mergedFooterSource.logoAlt?.trim() || DEFAULT_FOOTER_DATA.logoAlt,
+    tagline:
+      mergedFooterSource.tagline?.trim() ||
+      settingsTagline ||
+      DEFAULT_FOOTER_DATA.tagline,
+    address:
+      mergedFooterSource.address?.trim() ||
+      settingsAddress ||
+      DEFAULT_FOOTER_DATA.address,
+    phone:
+      mergedFooterSource.phone?.trim() ||
+      settingsPhone ||
+      DEFAULT_FOOTER_DATA.phone,
+    email:
+      mergedFooterSource.email?.trim() ||
+      settingsEmail ||
+      DEFAULT_FOOTER_DATA.email,
+    copyrightOwner:
+      mergedFooterSource.copyrightOwner?.trim() ||
+      settingsCompany ||
+      DEFAULT_FOOTER_DATA.copyrightOwner,
+    copyrightText:
+      mergedFooterSource.copyrightText?.trim() || settingsCopyright,
     pages:
-      data?.pages && data.pages.length > 0
-        ? data.pages
+      mergedFooterSource.pages && mergedFooterSource.pages.length > 0
+        ? mergedFooterSource.pages
         : DEFAULT_FOOTER_DATA.pages,
     services:
-      data?.services && data.services.length > 0
-        ? data.services
+      mergedFooterSource.services && mergedFooterSource.services.length > 0
+        ? mergedFooterSource.services
         : DEFAULT_FOOTER_DATA.services,
   };
 
   const phoneHref = sanitizeTelHref(footerData.phone);
   const emailHref = `mailto:${footerData.email || DEFAULT_FOOTER_DATA.email}`;
+  const copyrightLine =
+    footerData.copyrightText?.trim() ||
+    `© ${new Date().getFullYear()} ${footerData.copyrightOwner}. All rights reserved.`;
 
   return (
     <footer className="relative w-full overflow-x-clip border-t border-[#639CC5]/25 bg-white pt-14 pb-10 text-[#03203D]">
@@ -156,10 +247,7 @@ export default function Footer({ data }: FooterProps) {
             </a>
           </div>
 
-          <p className="text-[#03203D]/60">
-            &copy; {new Date().getFullYear()} {footerData.copyrightOwner}. All
-            rights reserved.
-          </p>
+          <p className="text-[#03203D]/60">{copyrightLine}</p>
         </div>
       </div>
     </footer>

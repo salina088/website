@@ -1,6 +1,6 @@
 'use client';
 
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
 export interface PartnerItem {
   id: string;
@@ -8,6 +8,7 @@ export interface PartnerItem {
   badge: string;
   category: string;
   description: string;
+  summary?: string;
   href: string;
   image?: string;
 }
@@ -17,6 +18,7 @@ export interface PartnersCmsData {
   heading: string;
   highlightText: string;
   subtitle: string;
+  ctaLabel?: string;
   items: PartnerItem[];
 }
 
@@ -26,6 +28,7 @@ export const DEFAULT_PARTNERS_DATA: PartnersCmsData = {
   highlightText: 'Partners',
   subtitle:
     'Organizations and teams that rely on SynthBit for dependable systems, clear workflows, and lasting tools.',
+  ctaLabel: 'Partner',
   items: [
     {
       id: 'grace',
@@ -84,33 +87,98 @@ interface PartnershipsProps {
   data?: Partial<PartnersCmsData> | null;
 }
 
-// Adjust marquee speeds (lower seconds = faster continuous slide)
 const PILL_MARQUEE_SECONDS = 24;
 const CARD_MARQUEE_SECONDS = 28;
 
+function resolvePartnerDescription(item: Partial<PartnerItem>): string {
+  const desc = typeof item.description === 'string' ? item.description.trim() : '';
+  if (desc) return desc;
+  const summary = typeof item.summary === 'string' ? item.summary.trim() : '';
+  return summary;
+}
+
 export default function Partnerships({ data }: PartnershipsProps) {
+  const [cmsPartners, setCmsPartners] = useState<Partial<PartnersCmsData> | null>(
+    null
+  );
+
+  useEffect(() => {
+    if (data) return;
+    let active = true;
+    const controller = new AbortController();
+
+    fetch(`/api/admin/content?key=home-page&_t=${Date.now()}`, {
+      cache: 'no-store',
+      signal: controller.signal,
+      headers: { 'Cache-Control': 'no-cache' },
+    })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((json) => {
+        if (!active) return;
+        const payload = json?.data?.payload ?? json?.payload ?? json;
+        const partnersPayload = payload?.partners;
+        if (partnersPayload && typeof partnersPayload === 'object') {
+          setCmsPartners(partnersPayload as Partial<PartnersCmsData>);
+        }
+      })
+      .catch(() => {
+        // Keep prop/default fallback
+      });
+
+    return () => {
+      active = false;
+      controller.abort();
+    };
+  }, [data]);
+
+  const effectiveData = data ?? cmsPartners;
+
+  const rawItems =
+    effectiveData?.items && effectiveData.items.length > 0
+      ? effectiveData.items
+      : DEFAULT_PARTNERS_DATA.items;
+
+  const normalizedItems: PartnerItem[] = rawItems.map((item, idx) => {
+    const fallback = DEFAULT_PARTNERS_DATA.items[idx];
+    const resolvedDesc =
+      resolvePartnerDescription(item) || fallback?.description || '';
+    return {
+      id: item.id || fallback?.id || `partner-${idx}`,
+      name: item.name || fallback?.name || 'Partner',
+      badge: item.badge || fallback?.badge || 'PT',
+      category: item.category || fallback?.category || 'Partner',
+      description: resolvedDesc,
+      href: item.href || fallback?.href || '/services',
+      image: item.image ?? fallback?.image ?? '',
+    };
+  });
+
   const sectionData: PartnersCmsData = {
     ...DEFAULT_PARTNERS_DATA,
-    ...(data ?? {}),
-    items:
-      data?.items && data.items.length > 0
-        ? data.items
-        : DEFAULT_PARTNERS_DATA.items,
+    ...(effectiveData ?? {}),
+    eyebrow: effectiveData?.eyebrow?.trim() || DEFAULT_PARTNERS_DATA.eyebrow,
+    heading: effectiveData?.heading?.trim() || DEFAULT_PARTNERS_DATA.heading,
+    highlightText:
+      effectiveData?.highlightText?.trim() || DEFAULT_PARTNERS_DATA.highlightText,
+    subtitle:
+      effectiveData?.subtitle !== undefined
+        ? effectiveData.subtitle
+        : DEFAULT_PARTNERS_DATA.subtitle,
+    ctaLabel: effectiveData?.ctaLabel?.trim() || DEFAULT_PARTNERS_DATA.ctaLabel,
+    items: normalizedItems,
   };
 
   const partners = sectionData.items;
 
-  const [activeId, setActiveId] = useState<string>(partners[0].id);
+  const [activeId, setActiveId] = useState<string>(partners[0]?.id ?? '');
   const [isCardPaused, setIsCardPaused] = useState<boolean>(false);
   const cardTrackRef = useRef<HTMLDivElement | null>(null);
 
   const activePartner =
     partners.find((item) => item.id === activeId) ?? partners[0];
 
-  // Duplicate list for seamless continuous marquee loop
   const marqueePartners = [...partners, ...partners];
 
-  // Move the big card marquee track to align the selected partner's card in view
   const handleSelectPartner = (id: string, pauseForInspection: boolean) => {
     setActiveId(id);
     setIsCardPaused(pauseForInspection);
@@ -138,6 +206,8 @@ export default function Partnerships({ data }: PartnershipsProps) {
       track.style.animation = '';
     }
   };
+
+  if (!activePartner) return null;
 
   return (
     <section className="sb-partners relative overflow-hidden border-y border-[#639CC5]/25 bg-white py-20 text-[#03203D]">
@@ -236,7 +306,6 @@ export default function Partnerships({ data }: PartnershipsProps) {
         }
       `}</style>
 
-      {/* Soft Stone Blue Ambient Glow */}
       <div className="sb-partner-glow pointer-events-none absolute top-1/2 left-1/2 h-72 w-[680px] -translate-x-1/2 -translate-y-1/2 rounded-full bg-[#639CC5]/15 blur-[140px]" />
 
       <div className="relative z-10 mx-auto max-w-5xl px-6 text-center">
@@ -251,11 +320,12 @@ export default function Partnerships({ data }: PartnershipsProps) {
           </span>
         </h2>
 
-        <p className="mx-auto mt-3.5 max-w-2xl text-sm leading-relaxed text-[#03203D]/75 sm:text-base">
-          {sectionData.subtitle}
-        </p>
+        {sectionData.subtitle ? (
+          <p className="mx-auto mt-3.5 max-w-2xl text-sm leading-relaxed text-[#03203D]/75 sm:text-base">
+            {sectionData.subtitle}
+          </p>
+        ) : null}
 
-        {/* Small Box: Continuous Moving Pill Switcher Bar */}
         <div
           className="sb-partner-marquee-wrap mx-auto mt-9 w-full max-w-4xl overflow-hidden rounded-full border border-[#639CC5]/30 bg-[#F4F8FB] p-2 shadow-[0_10px_28px_-12px_rgba(3,32,61,0.14)]"
           onMouseLeave={handleResumeCardMarquee}
@@ -293,7 +363,6 @@ export default function Partnerships({ data }: PartnershipsProps) {
           </div>
         </div>
 
-        {/* Big Box: Continuous Linear Marquee */}
         <div
           className="sb-partner-cards-wrap mx-auto mt-7 w-full max-w-4xl overflow-hidden rounded-3xl py-2"
           onMouseLeave={handleResumeCardMarquee}
@@ -320,7 +389,6 @@ export default function Partnerships({ data }: PartnershipsProps) {
                 >
                   <div className="flex flex-col justify-between gap-6 sm:flex-row sm:items-center">
                     <div className="flex min-w-0 flex-1 flex-col gap-5 sm:flex-row sm:items-center">
-                      {/* Image Slot */}
                       <div className="group/img flex h-24 w-36 shrink-0 items-center justify-center overflow-hidden rounded-2xl border border-[#639CC5]/35 bg-white px-3 shadow-2xs transition-all duration-300 hover:-translate-y-0.5 hover:border-[#2B638E]">
                         {partner.image ? (
                           <img
@@ -344,9 +412,11 @@ export default function Partnerships({ data }: PartnershipsProps) {
                           {partner.name}
                         </h3>
 
-                        <p className="mt-1.5 text-sm leading-relaxed text-[#03203D]/75">
-                          {partner.description}
-                        </p>
+                        {partner.description ? (
+                          <p className="mt-1.5 text-sm leading-relaxed text-[#03203D]/75">
+                            {partner.description}
+                          </p>
+                        ) : null}
                       </div>
                     </div>
 
@@ -354,7 +424,7 @@ export default function Partnerships({ data }: PartnershipsProps) {
                       href={partner.href || '/services'}
                       className="sb-partner-cta inline-flex shrink-0 items-center justify-center self-start rounded-xl border border-[#639CC5]/45 bg-white px-4 py-2.5 text-xs font-extrabold text-[#03203D] transition-all duration-300 hover:-translate-y-0.5 hover:border-[#03203D] hover:bg-[#03203D] hover:text-white sm:self-center"
                     >
-                      <span>Partner</span>
+                      <span>{sectionData.ctaLabel || 'Partner'}</span>
                     </a>
                   </div>
                 </div>

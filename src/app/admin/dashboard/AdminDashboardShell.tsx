@@ -174,7 +174,6 @@ export default function AdminDashboardShell({
   const publishContent = useCallback(
     async (key: ContentKey, payload: unknown): Promise<boolean> => {
       setSaving(true);
-      setFeedback(null);
       try {
         const res = await fetch("/api/admin/content", {
           method: "PUT",
@@ -184,22 +183,28 @@ export default function AdminDashboardShell({
         });
         const data = await res.json().catch(() => null);
         if (!res.ok) {
-          setFeedback({
-            type: "err",
-            text: data?.message || "Failed to publish content.",
-          });
+          if (key !== "home-page") {
+            setFeedback({
+              type: "err",
+              text: data?.message || "Failed to publish content.",
+            });
+          }
           return false;
         }
-        setFeedback({
-          type: "ok",
-          text: `Published "${key}" successfully.`,
-        });
+        if (key !== "home-page") {
+          setFeedback({
+            type: "ok",
+            text: `Published "${key}" successfully.`,
+          });
+        }
         return true;
       } catch {
-        setFeedback({
-          type: "err",
-          text: "Network error while publishing content.",
-        });
+        if (key !== "home-page") {
+          setFeedback({
+            type: "err",
+            text: "Network error while publishing content.",
+          });
+        }
         return false;
       } finally {
         setSaving(false);
@@ -425,25 +430,6 @@ export default function AdminDashboardShell({
           </header>
 
           <main className="min-w-0 flex-1 overflow-y-auto px-5 py-6 sm:px-7 lg:px-8">
-            {feedback && (
-              <div
-                className={`mb-5 flex items-center justify-between gap-4 rounded-2xl border px-4 py-3.5 text-xs font-bold shadow-xs ${
-                  feedback.type === "ok"
-                    ? "border-emerald-200 bg-emerald-50/90 text-emerald-900"
-                    : "border-red-200 bg-red-50/90 text-red-800"
-                }`}
-              >
-                <span className="min-w-0">{feedback.text}</span>
-                <button
-                  type="button"
-                  onClick={() => setFeedback(null)}
-                  className="shrink-0 cursor-pointer text-[11px] font-extrabold underline"
-                >
-                  Dismiss
-                </button>
-              </div>
-            )}
-
             {children}
           </main>
         </div>
