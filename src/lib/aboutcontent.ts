@@ -1,99 +1,88 @@
-
-import mongoose, { Schema, models, model } from "mongoose";
+import mongoose from "mongoose";
 import { aboutData } from "../data/about";
 
-export type AboutContentData = typeof aboutData;
+const COLLECTION = "abouts";
+const FILTER = { key: "about-page" };
 
-interface AboutPageDocument {
-  key: string;
-  hero: Record<string, unknown>;
-  features: unknown[];
-  overview: Record<string, unknown>;
-  goals: unknown[];
-  values: unknown[];
-  milestones: Record<string, unknown>;
-  culture: Record<string, unknown>;
-  cta: Record<string, unknown>;
-  createdAt?: Date;
-  updatedAt?: Date;
+type AboutRecord = Record<string, unknown>;
+type SectionRecord = Record<string, unknown>;
+
+declare global {
+  // eslint-disable-next-line no-var
+  var __aboutContentConn: Promise<typeof mongoose> | null | undefined;
 }
 
-async function connectDb() {
-  if (mongoose.connection.readyState >= 1) return;
+function asRecord(value: unknown): SectionRecord {
+  return value && typeof value === "object" && !Array.isArray(value)
+    ? (value as SectionRecord)
+    : {};
+}
+
+function toPlainJson<T>(value: T): T {
+  return JSON.parse(JSON.stringify(value)) as T;
+}
+
+async function connectMongo(): Promise<typeof mongoose | null> {
+  if (mongoose.connection.readyState === 1) {
+    return mongoose;
+  }
 
   const uri = process.env.MONGODB_URI;
-
-  if (!uri) throw new Error("MONGODB_URI is not configured");
-
-  await mongoose.connect(uri);
-}
-
-const AboutPageSchema = new Schema<AboutPageDocument>(
-  {
-    key: {
-      type: String,
-      required: true,
-      unique: true,
-      default: "default",
-    },
-    hero: { type: Schema.Types.Mixed, default: {} },
-    features: { type: Schema.Types.Mixed, default: [] },
-    overview: { type: Schema.Types.Mixed, default: {} },
-    goals: { type: Schema.Types.Mixed, default: [] },
-    values: { type: Schema.Types.Mixed, default: [] },
-    milestones: { type: Schema.Types.Mixed, default: {} },
-    culture: { type: Schema.Types.Mixed, default: {} },
-    cta: { type: Schema.Types.Mixed, default: {} },
-  },
-  { timestamps: true }
-);
-
-export const AboutPageModel =
-  (models.AboutPageContent as mongoose.Model<AboutPageDocument>) ||
-  model<AboutPageDocument>("AboutPageContent", AboutPageSchema);
-
-function isPlainObject(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
-}
-
-function mergeValue<T>(fallback: T, override: unknown): T {
-  if (override === undefined || override === null) {
-    return fallback;
+  if (!uri) {
+    return null;
   }
 
-  if (Array.isArray(fallback)) {
-    return (Array.isArray(override) ? override : fallback) as T;
+  try {
+    if (!global.__aboutContentConn) {
+      global.__aboutContentConn = mongoose.connect(uri, {
+        dbName: process.env.MONGODB_DB || undefined,
+      });
+    }
+    return await global.__aboutContentConn;
+  } catch (err) {
+    global.__aboutContentConn = null;
+    console.error("[getAboutContent] MongoDB connect failed:", err);
+    return null;
+  }
+}
+
+export async function getAboutContent(): Promise<AboutRecord> {
+  const base = asRecord(aboutData);
+  const conn = await connectMongo();
+  if (!conn) {
+    return toPlainJson(base);
   }
 
-  if (isPlainObject(fallback) && isPlainObject(override)) {
-    const result: Record<string, unknown> = { ...fallback };
-
-    for (const key of Object.keys(override)) {
-      result[key] =
-        key in fallback
-          ? mergeValue(
-              (fallback as Record<string, unknown>)[key],
-              override[key]
-            )
-          : override[key];
+  try {
+    const db = mongoose.connection.db;
+    if (!db) {
+      return toPlainJson(base);
     }
 
-    return result as T;
-  }
+    const doc = await db
+      .collection(COLLECTION)
+      .findOne(FILTER, { projection: { _id: 0, updatedAt: 0 } });
 
-  return override as T;
-}
+    if (!doc) {
+      return toPlainJson(base);
+    }
 
-export async function getAboutContent(): Promise<AboutContentData> {
-  try {
-    await connectDb();
+    const remote = asRecord(doc);
 
-    const doc = await AboutPageModel.findOne({ key: "default" }).lean();
+    const merged: AboutRecord = {
+      ...base,
+      ...remote,
+      hero: { ...asRecord(base.hero), ...asRecord(remote.hero) },
+      overview: { ...asRecord(base.overview), ...asRecord(remote.overview) },
+      values: { ...asRecord(base.values), ...asRecord(remote.values) },
+      milestones: { ...asRecord(base.milestones), ...asRecord(remote.milestones) },
+      culture: { ...asRecord(base.culture), ...asRecord(remote.culture) },
+      cta: { ...asRecord(base.cta), ...asRecord(remote.cta) },
+    };
 
-    if (!doc) return aboutData;
-
-    return mergeValue(aboutData, doc);
-  } catch {
-    return aboutData;
+    return toPlainJson(merged);
+  } catch (err) {
+    console.error("[getAboutContent] MongoDB query failed:", err);
+    return toPlainJson(base);
   }
 }

@@ -1,11 +1,126 @@
 "use client";
 
 import React, { useCallback, useEffect, useMemo, useState } from "react";
-import { Download, RefreshCw, Sparkles } from "lucide-react";
+import {
+  AlertCircle,
+  AlertTriangle,
+  Check,
+  Download,
+  ExternalLink,
+  Eye,
+  EyeOff,
+  Info,
+  Layers,
+  RefreshCw,
+  RotateCcw,
+  Save,
+  Sparkles,
+  Users,
+  X,
+} from "lucide-react";
 import { useAdmin } from "../../../../components/admin/context";
-import type { EnrollItem, EnrollStatus } from "../../../../lib/enrollmentsvalidators";
+import type {
+  EnrollItem,
+  EnrollStatus,
+} from "../../../../lib/enrollmentsvalidators";
 import { EnrollmentsTable } from "../../../../components/admin/enrollments/enrollmentstable";
 import { EnrollmentsDrawer } from "../../../../components/admin/enrollments/enrollmentsdrawer";
+import {
+  DEFAULT_ENROLLMENTS_CONTENT,
+  hydrateStudioContent,
+  toPersistableEnrollmentsContent,
+  type EnrollmentsPageContent,
+  type LearningStudioItem,
+  type TeamTestimonialItem,
+  type TrainingProgramItem,
+} from "../../../../lib/enrollmentsContent.shared";
+import type { StudioTab } from "./studio.types";
+import { StudioTabs } from "./studio-tabs";
+import { StudioSidePreview } from "./studio-preview";
+import { HeroSection } from "./section/HeroSection";
+import { LearningStudioSection } from "./section/LearningStudioSection";
+import { ProgramsSection } from "./section/ProgramsSection";
+import { TeamQuotesSection } from "./section/TeamQuotesSection";
+
+type ToastType = "success" | "error" | "warning" | "info";
+type ToastItem = {
+  id: string;
+  type: ToastType;
+  title: string;
+  message: string;
+};
+
+function ToastCard({
+  toast,
+  onDismiss,
+}: {
+  toast: ToastItem;
+  onDismiss: (id: string) => void;
+}) {
+  useEffect(() => {
+    if (toast.type !== "success") return;
+    const timer = window.setTimeout(() => onDismiss(toast.id), 10_000);
+    return () => window.clearTimeout(timer);
+  }, [toast.id, toast.type, onDismiss]);
+
+  const style =
+    toast.type === "success"
+      ? {
+          wrap: "border border-[#7fd19b] bg-[#e6f4ea] text-[#10243d]",
+          iconWrap: "bg-[#16a34a] text-white",
+          Icon: Check,
+        }
+      : toast.type === "error"
+        ? {
+            wrap: "border border-[#f1a4a4] bg-[#fae8e8] text-[#10243d]",
+            iconWrap: "bg-[#dc2626] text-white",
+            Icon: AlertCircle,
+          }
+        : toast.type === "warning"
+          ? {
+              wrap: "border border-[#ebd06c] bg-[#fbf6dc] text-[#10243d]",
+              iconWrap: "bg-[#eab308] text-white",
+              Icon: AlertTriangle,
+            }
+          : {
+              wrap: "border border-[#a3c2f7] bg-[#e6eefc] text-[#10243d]",
+              iconWrap: "bg-[#2563eb] text-white",
+              Icon: Info,
+            };
+
+  const Icon = style.Icon;
+
+  return (
+    <div
+      role="status"
+      className={`pointer-events-auto flex items-start gap-3 rounded-2xl px-4 py-3.5 shadow-[0_12px_30px_rgba(16,36,61,0.14)] ${style.wrap}`}
+    >
+      <span
+        className={`mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full ${style.iconWrap}`}
+      >
+        {toast.type === "success" ? (
+          <Check className="h-3.5 w-3.5 stroke-[3]" />
+        ) : (
+          <Icon className="h-4 w-4" />
+        )}
+      </span>
+      <div className="min-w-0 flex-1">
+        <p className="text-sm font-bold leading-snug">{toast.title}</p>
+        <p className="mt-0.5 text-xs leading-snug text-[#334155]">
+          {toast.message}
+        </p>
+      </div>
+      <button
+        type="button"
+        onClick={() => onDismiss(toast.id)}
+        aria-label="Dismiss notification"
+        className="cursor-pointer rounded-md p-0.5 text-[#10243d]/70 hover:bg-black/5 hover:text-[#10243d]"
+      >
+        <X className="h-4 w-4" />
+      </button>
+    </div>
+  );
+}
 
 function formatAdminDate(iso?: string): string {
   if (!iso) return "Recent";
@@ -32,14 +147,379 @@ function extractEnrollments(payload: unknown): Array<Record<string, unknown>> {
     : [];
 }
 
+function cloneDefaultContent(): EnrollmentsPageContent {
+  return hydrateStudioContent(
+    JSON.parse(JSON.stringify(DEFAULT_ENROLLMENTS_CONTENT)),
+    DEFAULT_ENROLLMENTS_CONTENT
+  );
+}
+
+function mergeWithDefaults(raw: unknown): EnrollmentsPageContent {
+  const base = cloneDefaultContent();
+  if (!raw || typeof raw !== "object") return base;
+  return hydrateStudioContent(raw as Partial<EnrollmentsPageContent>, base);
+}
+
 const PRIMARY_PILL_BTN =
   "inline-flex items-center gap-1.5 rounded-full bg-gradient-to-r from-[#082644] via-[#0f3d6b] to-[#276096] px-4 py-2 text-sm font-semibold text-white shadow-[0_8px_20px_rgba(15,61,107,0.28)] transition hover:brightness-110 disabled:opacity-60";
 
 const SECONDARY_PILL_BTN =
   "inline-flex items-center gap-1.5 rounded-full border border-[#b9d0ea] bg-white px-4 py-2 text-sm font-semibold text-[#0f2238] shadow-[0_2px_8px_rgba(15,56,99,0.06)] transition hover:border-[#7ea6d4] hover:bg-[#eef4fc] disabled:opacity-60";
 
+function EnrollmentsPageStudioPanel() {
+  const [content, setContent] = useState<EnrollmentsPageContent>(
+    cloneDefaultContent
+  );
+  const [activeTab, setActiveTab] = useState<StudioTab>("hero");
+  const [loading, setLoading] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [showPreview, setShowPreview] = useState(true);
+  const [toasts, setToasts] = useState<ToastItem[]>([]);
+
+  const dismissToast = useCallback((id: string) => {
+    setToasts((prev) => prev.filter((item) => item.id !== id));
+  }, []);
+
+  const pushToast = useCallback(
+    (type: ToastType, title: string, message: string) => {
+      const id = `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+      setToasts((prev) => [...prev, { id, type, title, message }]);
+    },
+    []
+  );
+
+  const loadContent = useCallback(
+    async (options?: { notify?: boolean }) => {
+      setLoading(true);
+      try {
+        const res = await fetch("/api/enrollments-page", {
+          method: "GET",
+          credentials: "include",
+          cache: "no-store",
+        });
+        const json = await res.json().catch(() => ({}));
+        if (!res.ok || json?.success === false || json?.error) {
+          throw new Error(
+            json?.message || json?.error || `Failed (${res.status}).`
+          );
+        }
+        setContent(mergeWithDefaults(json?.content ?? json));
+        if (options?.notify) {
+          pushToast(
+            "info",
+            "Loaded",
+            "Fetched latest studio content from MongoDB."
+          );
+        }
+      } catch (err) {
+        pushToast(
+          "error",
+          "Load Failed",
+          err instanceof Error ? err.message : "Could not load CMS content."
+        );
+      } finally {
+        setLoading(false);
+      }
+    },
+    [pushToast]
+  );
+
+  function handleReset() {
+    setContent(cloneDefaultContent());
+    pushToast(
+      "success",
+      "Reset Complete",
+      "All Enrollments changes were reset to defaults."
+    );
+  }
+
+  async function handlePublishAll() {
+    setSaving(true);
+    try {
+      const payload = toPersistableEnrollmentsContent(content);
+      const res = await fetch("/api/enrollments-page", {
+        method: "PUT",
+        credentials: "include",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ content: payload }),
+      });
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok || json?.success === false || json?.error) {
+        throw new Error(
+          json?.message || json?.error || `Failed (${res.status}).`
+        );
+      }
+      setContent(mergeWithDefaults(json?.content ?? payload));
+      pushToast(
+        "success",
+        "Success",
+        "Enrollments changes published to MongoDB."
+      );
+    } catch (err) {
+      pushToast(
+        "error",
+        "Publish Failed",
+        err instanceof Error ? err.message : "Failed to publish."
+      );
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  function updateStudioItem(index: number, patch: Partial<LearningStudioItem>) {
+    setContent((prev) => ({
+      ...prev,
+      learningStudio: {
+        ...prev.learningStudio,
+        items: prev.learningStudio.items.map((item, idx) =>
+          idx === index ? { ...item, ...patch } : item
+        ),
+      },
+    }));
+  }
+
+  function addProgram() {
+    const nextIdx = content.programsSection.programs.length + 1;
+    const newProgram: TrainingProgramItem = {
+      id: `program-${Date.now()}`,
+      title: `New Program ${nextIdx}`,
+      subtitle: "Hands-on training track",
+      description: "Practical curriculum with mentor reviews and projects.",
+      level: "beginner",
+      duration: "4 weeks",
+      studentsLabel: "0+ students",
+      ratingLabel: "5.0 rating",
+      imageUrl: "/images/training/fullstack.jpg",
+      ctaLabel: "Enroll Now",
+    };
+    setContent((prev) => ({
+      ...prev,
+      programsSection: {
+        ...prev.programsSection,
+        programs: [...prev.programsSection.programs, newProgram],
+      },
+    }));
+  }
+
+  function updateProgram(index: number, patch: Partial<TrainingProgramItem>) {
+    setContent((prev) => ({
+      ...prev,
+      programsSection: {
+        ...prev.programsSection,
+        programs: prev.programsSection.programs.map((item, idx) =>
+          idx === index ? { ...item, ...patch } : item
+        ),
+      },
+    }));
+  }
+
+  function removeProgram(index: number) {
+    setContent((prev) => ({
+      ...prev,
+      programsSection: {
+        ...prev.programsSection,
+        programs: prev.programsSection.programs.filter((_, idx) => idx !== index),
+      },
+    }));
+  }
+
+  function addTestimonial() {
+    const newQuote: TeamTestimonialItem = {
+      id: `quote-${Date.now()}`,
+      quote: "Add a short quote from a student, intern, or mentor.",
+      author: "Team Member",
+      role: "Software Engineer",
+      track: "Engineering Track",
+      imageUrl: "/images/training/clb.jpg",
+    };
+    setContent((prev) => ({
+      ...prev,
+      testimonialsSection: {
+        ...prev.testimonialsSection,
+        items: [...prev.testimonialsSection.items, newQuote],
+      },
+    }));
+  }
+
+  function updateTestimonial(
+    index: number,
+    patch: Partial<TeamTestimonialItem>
+  ) {
+    setContent((prev) => ({
+      ...prev,
+      testimonialsSection: {
+        ...prev.testimonialsSection,
+        items: prev.testimonialsSection.items.map((item, idx) =>
+          idx === index ? { ...item, ...patch } : item
+        ),
+      },
+    }));
+  }
+
+  function removeTestimonial(index: number) {
+    setContent((prev) => ({
+      ...prev,
+      testimonialsSection: {
+        ...prev.testimonialsSection,
+        items: prev.testimonialsSection.items.filter((_, idx) => idx !== index),
+      },
+    }));
+  }
+
+  return (
+    <div className="space-y-4">
+      <div className="flex flex-col gap-3 rounded-2xl border border-[#dce6f2] bg-[#f9fbfe] p-4 sm:flex-row sm:items-start sm:justify-between">
+        <div>
+          <span className="font-mono text-[11px] font-semibold tracking-wider text-[#3569a6] uppercase">
+            Enrollments Page
+          </span>
+          <h2 className="text-lg font-bold text-[#10243d] sm:text-xl">
+            Enrollments Page Studio
+          </h2>
+          <p className="text-xs text-[#64758a]">
+            Edit Hero, Learning Studio, Programs, and Team Quotes live in
+            MongoDB.
+          </p>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={() => setShowPreview((v) => !v)}
+            className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-[#c6d8ec] bg-white px-3.5 py-2 text-xs font-semibold text-[#10243d] hover:bg-[#eef4fc]"
+          >
+            {showPreview ? (
+              <>
+                <EyeOff className="h-3.5 w-3.5" />
+                <span>Hide Preview</span>
+              </>
+            ) : (
+              <>
+                <Eye className="h-3.5 w-3.5" />
+                <span>Show Preview</span>
+              </>
+            )}
+          </button>
+          <a
+            href="/training"
+            target="_blank"
+            rel="noreferrer"
+            className="inline-flex items-center gap-1.5 rounded-full border border-[#c6d8ec] bg-white px-3.5 py-2 text-xs font-semibold text-[#10243d] hover:bg-[#eef4fc]"
+          >
+            <span>Preview</span>
+            <ExternalLink className="h-3.5 w-3.5 text-[#3569a6]" />
+          </a>
+          <button
+            type="button"
+            onClick={handleReset}
+            disabled={loading || saving}
+            className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-[#c6d8ec] bg-white px-3.5 py-2 text-xs font-semibold text-[#10243d] hover:bg-[#eef4fc] disabled:opacity-50"
+          >
+            <RotateCcw className="h-3.5 w-3.5" />
+            <span>Reset</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => void loadContent({ notify: true })}
+            disabled={loading || saving}
+            aria-label="Reload CMS content"
+            className="inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-full border border-[#c6d8ec] bg-white text-[#10243d] hover:bg-[#eef4fc] disabled:opacity-50"
+          >
+            <RefreshCw
+              className={`h-3.5 w-3.5 ${loading ? "animate-spin" : ""}`}
+            />
+          </button>
+          <button
+            type="button"
+            onClick={() => void handlePublishAll()}
+            disabled={loading || saving}
+            className="inline-flex cursor-pointer items-center gap-1.5 rounded-full bg-[#10243d] px-4 py-2 text-xs font-semibold text-white disabled:opacity-50"
+          >
+            <Save className="h-3.5 w-3.5" />
+            <span>{saving ? "Publishing..." : "Publish All"}</span>
+          </button>
+        </div>
+      </div>
+
+      <StudioTabs activeTab={activeTab} onChange={setActiveTab} />
+
+      {loading ? (
+        <div className="rounded-2xl border border-[#dce6f2] bg-white p-10 text-center text-sm text-[#64758a]">
+          Loading Enrollments Page Studio...
+        </div>
+      ) : (
+        <div
+          className={`grid grid-cols-1 gap-5 ${
+            showPreview ? "xl:grid-cols-12" : ""
+          }`}
+        >
+          <div
+            className={`rounded-2xl border border-[#dce6f2] bg-white p-4 sm:p-5 ${
+              showPreview ? "xl:col-span-7" : ""
+            }`}
+          >
+            {activeTab === "hero" && (
+              <HeroSection
+                hero={content.hero}
+                onChange={(hero) => setContent((p) => ({ ...p, hero }))}
+                onNotify={pushToast}
+              />
+            )}
+            {activeTab === "studio" && (
+              <LearningStudioSection
+                studio={content.learningStudio}
+                onChange={(learningStudio) =>
+                  setContent((p) => ({ ...p, learningStudio }))
+                }
+                onUpdateItem={updateStudioItem}
+              />
+            )}
+            {activeTab === "programs" && (
+              <ProgramsSection
+                section={content.programsSection}
+                onChange={(programsSection) =>
+                  setContent((p) => ({ ...p, programsSection }))
+                }
+                onAdd={addProgram}
+                onUpdate={updateProgram}
+                onRemove={removeProgram}
+              />
+            )}
+            {activeTab === "testimonials" && (
+              <TeamQuotesSection
+                section={content.testimonialsSection}
+                onChange={(testimonialsSection) =>
+                  setContent((p) => ({ ...p, testimonialsSection }))
+                }
+                onAdd={addTestimonial}
+                onUpdate={updateTestimonial}
+                onRemove={removeTestimonial}
+              />
+            )}
+          </div>
+
+          {showPreview && (
+            <div className="xl:col-span-5">
+              <StudioSidePreview content={content} activeTab={activeTab} />
+            </div>
+          )}
+        </div>
+      )}
+
+      {toasts.length > 0 && (
+        <div className="pointer-events-none fixed top-4 right-4 z-50 flex w-full max-w-sm flex-col gap-2.5">
+          {toasts.map((toast) => (
+            <ToastCard key={toast.id} toast={toast} onDismiss={dismissToast} />
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
 export default function EnrollmentsRoutePage() {
   const { submissions, searchQuery } = useAdmin();
+  const [activeView, setActiveView] = useState<"table" | "studio">("table");
   const [internOnly, setInternOnly] = useState(false);
   const [statusFilter, setStatusFilter] = useState<"all" | EnrollStatus>("all");
   const [localSearch, setLocalSearch] = useState("");
@@ -86,10 +566,12 @@ export default function EnrollmentsRoutePage() {
   }, []);
 
   useEffect(() => {
-    loadEnrollments();
+    void loadEnrollments();
   }, [loadEnrollments]);
 
-  const effectiveSearch = (localSearch || searchQuery || "").trim().toLowerCase();
+  const effectiveSearch = (localSearch || searchQuery || "")
+    .trim()
+    .toLowerCase();
 
   const sourceList = useMemo<Array<Record<string, unknown>>>(() => {
     const contextList = Array.isArray(submissions?.enrollments)
@@ -163,19 +645,44 @@ export default function EnrollmentsRoutePage() {
     id: string,
     payload: { status?: EnrollStatus; adminNotes?: string }
   ) {
+    const previous = overrides[id];
     setSaving(true);
-    try {
-      setOverrides((prev) => ({
-        ...prev,
-        [id]: { ...prev[id], ...payload },
-      }));
+    setFetchError(null);
+    setOverrides((prev) => ({
+      ...prev,
+      [id]: { ...prev[id], ...payload },
+    }));
 
-      await fetch(`/api/admin/enrollments/${id}`, {
+    try {
+      const res = await fetch(`/api/admin/enrollments/${id}`, {
         method: "PATCH",
         credentials: "include",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(payload),
-      }).catch(() => null);
+      });
+      const data = await res.json().catch(() => ({}));
+
+      if (!res.ok || data?.success === false) {
+        throw new Error(
+          (data as { message?: string })?.message ||
+            `Failed to update enrollment (${res.status}).`
+        );
+      }
+    } catch (err) {
+      setOverrides((prev) => {
+        const next = { ...prev };
+        if (previous) {
+          next[id] = previous;
+        } else {
+          delete next[id];
+        }
+        return next;
+      });
+      setFetchError(
+        err instanceof Error
+          ? err.message
+          : "Failed to save enrollment update."
+      );
     } finally {
       setSaving(false);
     }
@@ -194,17 +701,37 @@ export default function EnrollmentsRoutePage() {
   }
 
   async function handleDelete(id: string) {
+    const confirmed = window.confirm(
+      "Are you sure you want to delete this enrollment?"
+    );
+    if (!confirmed) return;
+
     setSaving(true);
     try {
+      const res = await fetch(`/api/enroll?id=${encodeURIComponent(id)}`, {
+        method: "DELETE",
+        credentials: "include",
+      });
+      const data = await res.json().catch(() => ({}));
+
+      if (!res.ok || !data.success) {
+        throw new Error(data.message || "Failed to delete enrollment.");
+      }
+
       setOverrides((prev) => ({
         ...prev,
         [id]: { ...prev[id], deleted: true },
       }));
-      await fetch(`/api/admin/enrollments/${id}`, {
-        method: "DELETE",
-        credentials: "include",
-      }).catch(() => null);
-      setSelected(null);
+      setFetchedEnrollments((prev) =>
+        prev ? prev.filter((row) => String(row._id) !== id) : prev
+      );
+      if (selected?._id === id) {
+        setSelected(null);
+      }
+    } catch (err) {
+      alert(
+        err instanceof Error ? err.message : "Failed to delete enrollment."
+      );
     } finally {
       setSaving(false);
     }
@@ -264,39 +791,76 @@ export default function EnrollmentsRoutePage() {
               </span>
             </h1>
             <p className="mt-0.5 text-sm text-[#64758a]">
-              Showing {items.length} of {totalCount} enrollments
+              {activeView === "table"
+                ? `Showing ${items.length} of ${totalCount} enrollments`
+                : "Edit Hero, Learning Studio, Programs, and Team Quotes for the public page."}
             </p>
           </div>
 
           <div className="flex flex-wrap items-center gap-2.5">
-            <button
-              type="button"
-              onClick={loadEnrollments}
-              disabled={loading}
-              className={SECONDARY_PILL_BTN}
-            >
-              <RefreshCw className={`h-4 w-4 ${loading ? "animate-spin" : ""}`} />
-              Refresh
-            </button>
+            {activeView === "table" && (
+              <>
+                <button
+                  type="button"
+                  onClick={() => void loadEnrollments()}
+                  disabled={loading}
+                  className={SECONDARY_PILL_BTN}
+                >
+                  <RefreshCw
+                    className={`h-4 w-4 ${loading ? "animate-spin" : ""}`}
+                  />
+                  Refresh
+                </button>
 
-            <button
-              type="button"
-              onClick={() => setInternOnly((v) => !v)}
-              className={internOnly ? PRIMARY_PILL_BTN : SECONDARY_PILL_BTN}
-            >
-              {internOnly ? "Show All" : "Intern Only"}
-            </button>
+                <button
+                  type="button"
+                  onClick={() => setInternOnly((v) => !v)}
+                  className={internOnly ? PRIMARY_PILL_BTN : SECONDARY_PILL_BTN}
+                >
+                  {internOnly ? "Show All" : "Intern Only"}
+                </button>
 
-            <button
-              type="button"
-              onClick={exportCsv}
-              className={PRIMARY_PILL_BTN}
-            >
-              <Download className="h-4 w-4" />
-              Export CSV
-            </button>
+                <button
+                  type="button"
+                  onClick={exportCsv}
+                  className={PRIMARY_PILL_BTN}
+                >
+                  <Download className="h-4 w-4" />
+                  Export CSV
+                </button>
+              </>
+            )}
           </div>
         </section>
+
+        {/* View Switcher */}
+        <div className="flex flex-wrap items-center gap-2 rounded-2xl border border-[#83a9d7]/50 bg-white p-2 shadow-[0_6px_20px_rgba(16,36,61,0.04)]">
+          <button
+            type="button"
+            onClick={() => setActiveView("table")}
+            className={`inline-flex cursor-pointer items-center gap-2 rounded-xl px-4 py-2 text-sm font-semibold transition ${
+              activeView === "table"
+                ? "bg-[#10243d] text-white"
+                : "text-[#10243d] hover:bg-[#eef4fc]"
+            }`}
+          >
+            <Users className="h-4 w-4" />
+            Enrollments ({totalCount})
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setActiveView("studio")}
+            className={`inline-flex cursor-pointer items-center gap-2 rounded-xl px-4 py-2 text-sm font-semibold transition ${
+              activeView === "studio"
+                ? "bg-[#10243d] text-white"
+                : "text-[#10243d] hover:bg-[#eef4fc]"
+            }`}
+          >
+            <Layers className="h-4 w-4" />
+            Enrollments Page Studio
+          </button>
+        </div>
 
         {fetchError && (
           <div className="rounded-2xl border border-amber-300/80 bg-amber-50 px-4 py-3 text-sm text-amber-900 shadow-[0_4px_14px_rgba(16,36,61,0.03)]">
@@ -305,16 +869,22 @@ export default function EnrollmentsRoutePage() {
         )}
 
         <section className="overflow-hidden rounded-3xl border border-[#83a9d7]/50 bg-white p-4 shadow-[0_12px_32px_rgba(16,36,61,0.05)] sm:p-5">
-          <EnrollmentsTable
-            items={items}
-            loading={loading}
-            search={localSearch}
-            statusFilter={statusFilter}
-            onSearchChange={setLocalSearch}
-            onStatusFilterChange={setStatusFilter}
-            onQuickStatusChange={handleQuickStatus}
-            onSelectItem={setSelected}
-          />
+          {activeView === "table" ? (
+            <EnrollmentsTable
+              items={items}
+              loading={loading}
+              saving={saving}
+              search={localSearch}
+              statusFilter={statusFilter}
+              onSearchChange={setLocalSearch}
+              onStatusFilterChange={setStatusFilter}
+              onQuickStatusChange={handleQuickStatus}
+              onSelectItem={setSelected}
+              onDeleteItem={handleDelete}
+            />
+          ) : (
+            <EnrollmentsPageStudioPanel />
+          )}
         </section>
 
         <EnrollmentsDrawer

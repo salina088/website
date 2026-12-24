@@ -1,27 +1,149 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Quote, Sparkles } from "lucide-react";
 import { trainingData } from "../../data/training";
+import type { TestimonialsSectionContent } from "../../lib/enrollmentsContent.shared";
 
-export function TeamTestimonials() {
+interface QuoteEntry {
+  id: string;
+  quote: string;
+  name: string;
+  role: string;
+  track: string;
+  imageUrl: string;
+}
+
+type TestimonialsSectionInput = Partial<TestimonialsSectionContent> & {
+  title?: string;
+  subtitle?: string;
+  quotes?: Array<{
+    id?: string;
+    quote?: string;
+    name?: string;
+    author?: string;
+    role?: string;
+    track?: string;
+    imageUrl?: string;
+  }>;
+};
+
+const DEFAULT_TESTIMONIAL_IMAGE = "/images/training/clb.jpg";
+
+function pickText(value: string | undefined, fallback: string): string {
+  const trimmed = value?.trim();
+  return trimmed ? trimmed : fallback;
+}
+
+function resolveTestimonialImageUrl(rawUrl?: string): string {
+  const trimmed = rawUrl?.trim();
+  if (!trimmed) return DEFAULT_TESTIMONIAL_IMAGE;
+
+  const normalized = trimmed.replace(/\\/g, "/");
+
+  if (normalized.includes("/images/training/")) {
+    return normalized.slice(normalized.indexOf("/images/training/"));
+  }
+
+  if (
+    normalized.startsWith("/") ||
+    normalized.startsWith("https://") ||
+    normalized.startsWith("http://")
+  ) {
+    return normalized;
+  }
+
+  return `/${normalized.replace(/^\/+/, "")}`;
+}
+
+export function TeamTestimonials({
+  content,
+}: {
+  content?: TestimonialsSectionInput;
+}) {
   const { testimonials } = trainingData;
-  const [selectedId, setSelectedId] = useState<string>(
-    testimonials.quotes[0].id
+
+  const badge = pickText(content?.badge, testimonials.badge);
+  const heading = pickText(
+    content?.heading ?? content?.title,
+    testimonials.title
   );
+  const subtitle = pickText(content?.subtitle, testimonials.subtitle);
+
+  const quoteEntries = useMemo<QuoteEntry[]>(() => {
+    const rawItems =
+      Array.isArray(content?.items) && content.items.length > 0
+        ? content.items
+        : Array.isArray(content?.quotes) && content.quotes.length > 0
+          ? content.quotes
+          : null;
+
+    if (rawItems) {
+      return rawItems.map((item, idx) => {
+        const fallback = testimonials.quotes[idx % testimonials.quotes.length];
+        const record = item as {
+          id?: string;
+          quote?: string;
+          name?: string;
+          author?: string;
+          role?: string;
+          track?: string;
+          imageUrl?: string;
+        };
+
+        return {
+          id: pickText(record.id, fallback?.id || `quote-${idx}`),
+          quote: pickText(record.quote, fallback?.quote || ""),
+          name: pickText(
+            record.author ?? record.name,
+            fallback?.name || "Team Member"
+          ),
+          role: pickText(record.role, fallback?.role || "Engineering Team"),
+          track: pickText(record.track, fallback?.track || "Training Track"),
+          imageUrl: resolveTestimonialImageUrl(record.imageUrl),
+        };
+      });
+    }
+
+    return testimonials.quotes.map((q) => ({
+      id: q.id,
+      quote: q.quote,
+      name: q.name,
+      role: q.role,
+      track: q.track,
+      imageUrl: DEFAULT_TESTIMONIAL_IMAGE,
+    }));
+  }, [content, testimonials.quotes]);
+
+  const [selectedId, setSelectedId] = useState<string>(
+    quoteEntries[0]?.id ?? "default"
+  );
+  const [brokenIds, setBrokenIds] = useState<Record<string, boolean>>({});
+
+  useEffect(() => {
+    if (!quoteEntries.some((item) => item.id === selectedId)) {
+      setSelectedId(quoteEntries[0]?.id ?? "default");
+    }
+  }, [quoteEntries, selectedId]);
 
   const activeQuote =
-    testimonials.quotes.find((item) => item.id === selectedId) ??
-    testimonials.quotes[0];
+    quoteEntries.find((item) => item.id === selectedId) ?? quoteEntries[0];
 
-  const activeIndex = testimonials.quotes.findIndex(
-    (item) => item.id === activeQuote.id
+  const activeIndex = Math.max(
+    0,
+    quoteEntries.findIndex((item) => item.id === activeQuote?.id)
   );
+
+  if (!activeQuote) return null;
+
+  const activeImageSrc = brokenIds[activeQuote.id]
+    ? DEFAULT_TESTIMONIAL_IMAGE
+    : activeQuote.imageUrl;
 
   return (
     <section
       id="what-our-team-says"
-      className="relative overflow-hidden py-16 sm:py-24"
+      className="relative overflow-hidden border-b border-[#c9dcf0] bg-gradient-to-b from-[#ffffff] via-[#f5f9fe] to-[#eef5fc] py-16 sm:py-24"
     >
       <style>{`
         @keyframes quoteReveal {
@@ -50,17 +172,20 @@ export function TeamTestimonials() {
         }
       `}</style>
 
-      <div className="mx-auto max-w-6xl px-6">
+      <div className="pointer-events-none absolute -top-24 right-1/4 h-80 w-80 rounded-full bg-[#83a9d7]/20 blur-3xl" />
+
+      <div className="relative z-10 mx-auto max-w-6xl px-6">
         {/* Section Header */}
         <div className="max-w-2xl">
-          <span className="inline-block rounded-full border border-[#5b6ee1]/30 bg-[#5b6ee1]/10 px-4 py-1 text-xs font-semibold tracking-wider text-[#4759c7] uppercase">
-            {testimonials.badge}
+          <span className="inline-flex items-center gap-1.5 rounded-full border border-[#b9d2ec] bg-white px-4 py-1.5 text-xs font-semibold tracking-wider text-[#265685] uppercase shadow-[0_4px_14px_rgba(22,70,118,0.06)]">
+            <span className="text-[#164676]">✦</span>
+            <span>{badge}</span>
           </span>
-          <h2 className="mt-3 text-3xl font-bold tracking-tight text-[#182033] sm:text-4xl">
-            {testimonials.title}
+          <h2 className="mt-3.5 font-[family-name:var(--font-heading)] text-3xl font-extrabold tracking-tight text-[#10243d] sm:text-4xl">
+            {heading}
           </h2>
-          <p className="mt-2 text-sm text-[#52607a] sm:text-base">
-            {testimonials.subtitle}
+          <p className="mt-2 text-sm text-[#5f748d] sm:text-base">
+            {subtitle}
           </p>
         </div>
 
@@ -70,57 +195,58 @@ export function TeamTestimonials() {
           <div className="space-y-5 lg:col-span-6">
             <div
               key={activeQuote.id}
-              className="animate-quote-reveal rounded-3xl border border-[#5b6ee1]/25 bg-white p-7 shadow-[0_14px_36px_rgba(91,110,225,0.1)] sm:p-8"
+              className="animate-quote-reveal rounded-3xl border border-[#c7dcf2] bg-white p-7 shadow-[0_14px_34px_rgba(22,70,118,0.08)] sm:p-8"
             >
               <div className="flex items-center justify-between gap-3">
-                <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-amber-100 text-[#d97706]">
+                <span className="flex h-10 w-10 items-center justify-center rounded-xl border border-[#c7dcf2] bg-[#eef5fc] text-[#164676]">
                   <Quote className="h-5 w-5" />
                 </span>
-                <span className="rounded-full bg-[#eef1fc] px-3.5 py-1 text-xs font-semibold text-[#4759c7]">
+                <span className="rounded-full border border-[#c7dcf2] bg-[#f4f9fe] px-3.5 py-1 text-xs font-semibold text-[#265685]">
                   {activeQuote.track}
                 </span>
               </div>
 
-              <blockquote className="mt-6 text-base leading-relaxed font-medium text-[#182033] sm:text-lg">
+              <blockquote className="mt-6 text-base leading-relaxed font-medium text-[#10243d] sm:text-lg">
                 &ldquo;{activeQuote.quote}&rdquo;
               </blockquote>
 
-              <div className="mt-6 flex items-center justify-between border-t border-[#5b6ee1]/15 pt-4">
+              <div className="mt-6 flex items-center justify-between border-t border-[#e3eef9] pt-4">
                 <div>
-                  <div className="text-sm font-bold text-[#182033] sm:text-base">
+                  <div className="text-sm font-bold text-[#10243d] sm:text-base">
                     {activeQuote.name}
                   </div>
-                  <div className="text-xs font-medium text-[#52607a]">
+                  <div className="text-xs font-medium text-[#5f748d]">
                     {activeQuote.role}
                   </div>
                 </div>
-                <span className="font-mono text-xs font-bold text-[#d97706]">
-                  0{activeIndex + 1} / 0{testimonials.quotes.length}
+                <span className="font-mono text-xs font-bold text-[#164676]">
+                  {String(activeIndex + 1).padStart(2, "0")} /{" "}
+                  {String(quoteEntries.length).padStart(2, "0")}
                 </span>
               </div>
             </div>
 
             {/* Team Member Switcher Pills */}
             <div className="grid gap-2.5 sm:grid-cols-3">
-              {testimonials.quotes.map((item) => {
+              {quoteEntries.map((item) => {
                 const isSelected = item.id === activeQuote.id;
                 return (
                   <button
                     key={item.id}
                     type="button"
                     onClick={() => setSelectedId(item.id)}
-                    className={`rounded-2xl border px-4 py-3 text-left transition-all duration-200 ${
+                    className={`cursor-pointer rounded-2xl border px-4 py-3 text-left transition-all duration-200 ${
                       isSelected
-                        ? "-translate-y-0.5 border-[#5b6ee1] bg-white shadow-[0_10px_24px_rgba(91,110,225,0.16)] ring-2 ring-[#5b6ee1]/20"
-                        : "border-[#5b6ee1]/20 bg-white/80 hover:border-[#5b6ee1]/50 hover:bg-white"
+                        ? "-translate-y-0.5 border-[#164676] bg-white shadow-[0_10px_24px_rgba(22,70,118,0.14)] ring-2 ring-[#83a9d7]/40"
+                        : "border-[#c7dcf2] bg-white/85 hover:border-[#7da7d3] hover:bg-white"
                     }`}
                   >
-                    <div className="truncate text-xs font-bold text-[#182033] sm:text-sm">
+                    <div className="truncate text-xs font-bold text-[#10243d] sm:text-sm">
                       {item.name}
                     </div>
                     <div
                       className={`mt-0.5 truncate text-[11px] font-semibold ${
-                        isSelected ? "text-[#d97706]" : "text-[#5b6ee1]"
+                        isSelected ? "text-[#164676]" : "text-[#4c6b8c]"
                       }`}
                     >
                       {item.track}
@@ -133,27 +259,33 @@ export function TeamTestimonials() {
 
           {/* Right Column: Animated Picture Frame */}
           <div className="relative lg:col-span-6">
-            {/* Soft Ambient Periwinkle & Amber Glow */}
-            <div className="pointer-events-none absolute -inset-3 rounded-[2rem] bg-gradient-to-tr from-[#5b6ee1]/20 via-[#9aa7ea]/20 to-amber-300/25 blur-2xl animate-pulse" />
+            <div className="pointer-events-none absolute -inset-3 rounded-[2rem] bg-gradient-to-tr from-[#83a9d7]/25 via-[#cfe1f5]/30 to-[#3569a6]/15 blur-2xl" />
 
-            <div className="animate-slow-float relative overflow-hidden rounded-3xl border border-[#5b6ee1]/25 bg-white p-2.5 shadow-[0_18px_42px_rgba(91,110,225,0.14)]">
-              <div className="relative overflow-hidden rounded-2xl">
+            <div className="animate-slow-float relative overflow-hidden rounded-3xl border border-[#c7dcf2] bg-white p-2.5 shadow-[0_18px_42px_rgba(22,70,118,0.12)]">
+              <div className="relative overflow-hidden rounded-2xl border border-[#dce8f5]">
                 <img
                   key={activeQuote.id}
-                  src="/images/training/clb.jpg"
-                  alt="SynthBit engineering team and mentors collaborating"
+                  src={activeImageSrc}
+                  alt={`${activeQuote.name} — SynthBit engineering team and mentors`}
+                  onError={() => {
+                    if (!brokenIds[activeQuote.id]) {
+                      setBrokenIds((prev) => ({
+                        ...prev,
+                        [activeQuote.id]: true,
+                      }));
+                    }
+                  }}
                   className="animate-quote-reveal h-72 w-full object-cover transition-transform duration-700 hover:scale-105 sm:h-[26rem]"
                 />
 
-                {/* Subtle Bottom Caption Badge */}
-                <div className="absolute right-3 bottom-3 left-3 flex items-center justify-between gap-3 rounded-xl border border-white/60 bg-white/90 px-4 py-2.5 backdrop-blur-md">
-                  <div className="flex items-center gap-2 text-xs font-semibold text-[#182033]">
-                    <Sparkles className="h-4 w-4 shrink-0 text-[#f59e0b]" />
+                <div className="absolute right-3 bottom-3 left-3 flex items-center justify-between gap-3 rounded-xl border border-[#c7dcf2]/80 bg-white/92 px-4 py-2.5 backdrop-blur-md">
+                  <div className="flex items-center gap-2 text-xs font-semibold text-[#10243d]">
+                    <Sparkles className="h-4 w-4 shrink-0 text-[#164676]" />
                     <span className="truncate">
                       {activeQuote.name} — {activeQuote.role}
                     </span>
                   </div>
-                  <span className="shrink-0 rounded-md bg-[#eef1fc] px-2.5 py-0.5 font-mono text-[11px] font-bold text-[#4759c7]">
+                  <span className="shrink-0 rounded-md border border-[#c7dcf2] bg-[#eef5fc] px-2.5 py-0.5 font-mono text-[11px] font-bold text-[#164676]">
                     {activeQuote.track}
                   </span>
                 </div>
