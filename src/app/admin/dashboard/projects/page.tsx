@@ -1,781 +1,287 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
-import Link from "next/link";
-import {
-  ArrowLeft,
-  CheckCircle2,
-  ExternalLink,
-  FileText,
-  FolderKanban,
-  Inbox,
-  Layers,
-  Mail,
-  Plus,
-  RefreshCw,
-  RotateCcw,
-  Save,
-  Search,
-  Sparkles,
-  Trash2,
-  X,
-} from "lucide-react";
-import {
-  DEFAULT_START_PROJECT_CMS,
-  mergeStartProjectCms,
-  type StartProjectCmsPayload,
-} from "@/lib/startProjectCms";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { Mail, Trash2, Save, RefreshCw, Copy, Reply, ExternalLink, FolderKanban, Settings2, Pencil, X, Phone, Layers } from "lucide-react";
+import { TablePagination } from "../contact/TablePagination";
 
-interface ProjectSubmission {
-  _id?: string;
-  id?: string;
-  fullName?: string;
-  email?: string;
-  service?: string;
-  budget?: string;
-  details?: string;
-  status?: string;
-  createdAt?: string;
-}
+type Inquiry = { _id: string; clientName: string; email: string; phone?: string; service: string; budget: string; brief: string; createdAt?: string };
+type CMS = { heroBadge: string; heroTitle: string; heroSubtitle: string; submitLabel: string; successMessage: string; minDetailsChars: number; servicesCsv: string; budgetsCsv: string };
+type Draft = Omit<Inquiry, "createdAt"> & { phone: string };
+type Errs = Record<string, string>;
 
-type ActiveTab = "inquiries" | "cms";
+const DEF_SERVICES = ["Web Development", "Mobile App Development", "UI/UX Design", "Digital Marketing", "Others"];
+const DEF_BUDGETS = ["NPR 5,000 - 10,000", "NPR 10,000 - 25,000", "NPR 25,000 - 50,000", "NPR 50,000+", "Not Sure Yet"];
+const INIT_CMS: CMS = {
+  heroBadge: "START A PROJECT", heroTitle: "Let's Build Something Scalable Together",
+  heroSubtitle: "Share your project requirements, timeline, and goals—our engineering team will get back to you.",
+  submitLabel: "Submit Project Inquiry", successMessage: "Thanks! We received your project inquiry.", minDetailsChars: 20,
+  servicesCsv: DEF_SERVICES.join(" | "), budgetsCsv: DEF_BUDGETS.join(" | "),
+};
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const inp = "w-full rounded-xl border border-[#639CC5]/35 bg-white px-3.5 py-2.5 text-sm font-semibold text-[#03203D] outline-none focus:border-[#639CC5]";
+
+const parseList = (v: unknown, fb: string[]) => {
+  const arr = (Array.isArray(v) ? v.map(String) : typeof v === "string" ? [v] : [])
+    .flatMap((s) => s.split(/\s*(?:\||;|\n)\s*|,(?=\s*[A-Za-z])/).map((x) => x.trim()))
+    .filter(Boolean);
+  return arr.length ? Array.from(new Set(arr)) : fb;
+};
+const withNotSure = (b: string[]) => (b.some((x) => x.toLowerCase() === "not sure yet") ? b : [...b, "Not Sure Yet"]);
+const reqInquiry = (id: string, init: RequestInit) =>
+  fetch(`/api/admin/project-inquiries/${id}`, init).then((r) => (r.status === 404 || r.status === 405 ? fetch(`/api/admin/submissions/projects/${id}`, init) : r));
+const gmail = (to: string, svc: string) => `https://mail.google.com/mail/?${new URLSearchParams({ view: "cm", fs: "1", to, su: `Re: ${svc} Inquiry` })}`;
+const initials = (n: string) => n.trim().split(/\s+/).slice(0, 2).map((p) => p[0]?.toUpperCase() ?? "").join("") || "?";
 
 export default function AdminProjectsPage() {
-  const [activeTab, setActiveTab] = useState<ActiveTab>("inquiries");
+  const [tab, setTab] = useState<"inquiries" | "cms">("inquiries");
+  const [cms, setCms] = useState<CMS>(INIT_CMS);
+  const [cmsErr, setCmsErr] = useState<Errs>({});
+  const [items, setItems] = useState<Inquiry[]>([]);
+  const [svcFilter, setSvcFilter] = useState("all");
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(10);
+  const [busy, setBusy] = useState(false);
+  const [draft, setDraft] = useState<Draft | null>(null);
+  const [draftErr, setDraftErr] = useState<Errs>({});
+  const [toast, setToast] = useState<{ ok: boolean; text: string } | null>(null);
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  const [submissions, setSubmissions] = useState<ProjectSubmission[]>([]);
-  const [loadingSubmissions, setLoadingSubmissions] = useState(true);
-  const [deletingId, setDeletingId] = useState<string | null>(null);
-  const [searchQuery, setSearchQuery] = useState("");
-  const [serviceFilter, setServiceFilter] = useState("ALL");
-  const [selectedInquiry, setSelectedInquiry] =
-    useState<ProjectSubmission | null>(null);
+  const notify = (ok: boolean, text: string) => {
+    if (timer.current) clearTimeout(timer.current);
+    setToast({ ok, text });
+    timer.current = setTimeout(() => setToast(null), 3000);
+  };
 
-  const [cmsForm, setCmsForm] = useState<StartProjectCmsPayload>(
-    DEFAULT_START_PROJECT_CMS
-  );
-  const [loadingCms, setLoadingCms] = useState(true);
-  const [savingCms, setSavingCms] = useState(false);
-  const [lastUpdated, setLastUpdated] = useState<string | null>(null);
-
-  const [banner, setBanner] = useState<{
-    type: "success" | "error";
-    text: string;
-  } | null>(null);
-
-  async function loadSubmissions() {
-    setLoadingSubmissions(true);
+  const load = async () => {
+    setBusy(true);
     try {
-      const res = await fetch("/api/admin/submissions", {
-        credentials: "include",
-        cache: "no-store",
-      });
-      const json = await res.json().catch(() => null);
-
-      const rawList = Array.isArray(json?.data?.inquiries)
-        ? json.data.inquiries
-        : Array.isArray(json?.inquiries)
-          ? json.inquiries
-          : Array.isArray(json?.data?.projectInquiries)
-            ? json.data.projectInquiries
-            : Array.isArray(json?.data)
-              ? json.data
-              : [];
-
-      setSubmissions(rawList);
-    } catch {
-      setBanner({
-        type: "error",
-        text: "Could not load project inquiries from /api/admin/submissions.",
-      });
-    } finally {
-      setLoadingSubmissions(false);
-    }
-  }
-
-  async function handleDeleteInquiry(item: ProjectSubmission) {
-    const id = item._id || item.id;
-    if (!id) {
-      setBanner({
-        type: "error",
-        text: "Missing inquiry ID; cannot delete.",
-      });
-      return;
-    }
-
-    const ok = window.confirm(
-      `Delete project inquiry from ${item.fullName || "this client"}?`
-    );
-    if (!ok) return;
-
-    const previous = submissions;
-    setDeletingId(id);
-    setBanner(null);
-    setSubmissions((prev) =>
-      prev.filter((row) => (row._id || row.id) !== id)
-    );
-
-    try {
-      const res = await fetch(`/api/admin/submissions/projects/${id}`, {
-        method: "DELETE",
-        credentials: "include",
-        cache: "no-store",
-      });
-      const json = await res.json().catch(() => null);
-
-      if (!res.ok) {
-        setSubmissions(previous);
-        setBanner({
-          type: "error",
-          text: json?.message || "Failed to delete project inquiry.",
-        });
-        return;
-      }
-
-      if (
-        selectedInquiry &&
-        (selectedInquiry._id || selectedInquiry.id) === id
-      ) {
-        setSelectedInquiry(null);
-      }
-
-      setBanner({
-        type: "success",
-        text: "Project inquiry deleted.",
-      });
-    } catch {
-      setSubmissions(previous);
-      setBanner({
-        type: "error",
-        text: "Network error while deleting project inquiry.",
-      });
-    } finally {
-      setDeletingId(null);
-    }
-  }
-
-  async function loadCms() {
-    setLoadingCms(true);
-    try {
-      const res = await fetch("/api/admin/content?key=start-project-page", {
-        credentials: "include",
-        cache: "no-store",
-      });
-      const json = await res.json().catch(() => null);
-      if (res.ok && json?.data?.payload) {
-        setCmsForm(mergeStartProjectCms(json.data.payload));
-        if (typeof json.data.updatedAt === "string") {
-          setLastUpdated(json.data.updatedAt);
+      const [cRes, sRes] = await Promise.all([
+        fetch("/api/admin/content?key=start-project-page", { credentials: "include", cache: "no-store" }),
+        fetch("/api/admin/submissions", { credentials: "include", cache: "no-store" }),
+      ]);
+      if (cRes.ok) {
+        const p = (await cRes.json())?.data?.payload;
+        if (p) {
+          setCms({
+            heroBadge: String(p.heroBadge ?? p.badge ?? INIT_CMS.heroBadge),
+            heroTitle: String(p.heroTitle ?? p.title ?? INIT_CMS.heroTitle),
+            heroSubtitle: String(p.heroSubtitle ?? p.subtitle ?? INIT_CMS.heroSubtitle),
+            submitLabel: String(p.submitLabel ?? INIT_CMS.submitLabel),
+            successMessage: String(p.successMessage ?? INIT_CMS.successMessage),
+            minDetailsChars: Math.max(1, Number(p.minDetailsChars) || 20),
+            servicesCsv: parseList(p.services ?? p.servicesCsv, DEF_SERVICES).join(" | "),
+            budgetsCsv: withNotSure(parseList(p.budgets ?? p.budgetsCsv, DEF_BUDGETS)).join(" | "),
+          });
         }
       }
-    } catch {
-      setBanner({
-        type: "error",
-        text: "Could not load Start Project CMS settings. Showing defaults.",
-      });
-    } finally {
-      setLoadingCms(false);
-    }
-  }
+      if (sRes.ok) {
+        const j = await sRes.json();
+        const raw = j?.data?.projectInquiries ?? j?.data?.projects ?? j?.data?.inquiries ?? [];
+        setItems(Array.isArray(raw) ? raw.map((r: Record<string, unknown>) => ({
+          _id: String(r._id ?? r.id ?? ""),
+          clientName: String(r.clientName ?? r.fullName ?? r.name ?? "Unnamed"),
+          email: String(r.email ?? ""),
+          phone: r.phone ? String(r.phone) : undefined,
+          service: String(r.service ?? DEF_SERVICES[0]),
+          budget: String(r.budget ?? "Not Sure Yet"),
+          brief: String(r.brief ?? r.details ?? r.message ?? ""),
+          createdAt: r.createdAt ? String(r.createdAt) : undefined,
+        })) : []);
+      }
+    } finally { setBusy(false); }
+  };
 
   useEffect(() => {
-    loadSubmissions();
-    loadCms();
+    load();
+    return () => { if (timer.current) clearTimeout(timer.current); };
   }, []);
 
-  const serviceOptions = useMemo(() => {
-    const set = new Set<string>(cmsForm.services);
-    submissions.forEach((s) => {
-      if (s.service) set.add(s.service);
+  const services = useMemo(() => parseList(cms.servicesCsv, DEF_SERVICES), [cms.servicesCsv]);
+  const budgets = useMemo(() => withNotSure(parseList(cms.budgetsCsv, DEF_BUDGETS)), [cms.budgetsCsv]);
+  const filterServices = useMemo(() => Array.from(new Set([...services, ...items.map((i) => i.service).filter(Boolean)])), [services, items]);
+  const visible = useMemo(() => items.filter((i) => svcFilter === "all" || i.service === svcFilter), [items, svcFilter]);
+  const paginated = useMemo(() => visible.slice((page - 1) * pageSize, page * pageSize), [visible, page, pageSize]);
+
+  const saveCms = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const errs: Errs = {};
+    if (!cms.heroBadge.trim()) errs.heroBadge = "Required";
+    if (!cms.heroTitle.trim()) errs.heroTitle = "Required";
+    if (!cms.heroSubtitle.trim()) errs.heroSubtitle = "Required";
+    if (!cms.submitLabel.trim()) errs.submitLabel = "Required";
+    if (!cms.successMessage.trim()) errs.successMessage = "Required";
+    if (cms.minDetailsChars < 1) errs.minDetailsChars = "Min 1";
+    if (!services.length) errs.servicesCsv = "Add 1+ service";
+    if (!budgets.length) errs.budgetsCsv = "Add 1+ budget";
+    setCmsErr(errs);
+    if (Object.keys(errs).length) return notify(false, "Fix CMS fields.");
+
+    setBusy(true);
+    const payload = { ...cms, badge: cms.heroBadge.trim(), title: cms.heroTitle.trim(), subtitle: cms.heroSubtitle.trim(), services, budgets };
+    const r = await fetch("/api/admin/content", {
+      method: "PUT", credentials: "include", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ key: "start-project-page", payload }),
     });
-    return Array.from(set);
-  }, [cmsForm.services, submissions]);
+    setBusy(false);
+    notify(r.ok, r.ok ? "CMS saved & synced!" : "Failed to save CMS.");
+  };
 
-  const filteredSubmissions = useMemo(() => {
-    const q = searchQuery.trim().toLowerCase();
-    return submissions.filter((item) => {
-      const matchesService =
-        serviceFilter === "ALL" || item.service === serviceFilter;
-      if (!matchesService) return false;
-      if (!q) return true;
-      return (
-        (item.fullName || "").toLowerCase().includes(q) ||
-        (item.email || "").toLowerCase().includes(q) ||
-        (item.service || "").toLowerCase().includes(q) ||
-        (item.budget || "").toLowerCase().includes(q) ||
-        (item.details || "").toLowerCase().includes(q)
-      );
-    });
-  }, [submissions, searchQuery, serviceFilter]);
+  const saveEdit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!draft) return;
+    const errs: Errs = {};
+    if (draft.clientName.trim().length < 2) errs.clientName = "Min 2 chars";
+    if (!EMAIL_RE.test(draft.email.trim())) errs.email = "Invalid email";
+    if (draft.phone.trim() && draft.phone.trim().length < 7) errs.phone = "Min 7 digits";
+    if (!draft.service.trim()) errs.service = "Required";
+    if (!draft.budget.trim()) errs.budget = "Required";
+    if (draft.brief.trim().length < Math.min(cms.minDetailsChars, 20)) errs.brief = "Brief too short";
+    setDraftErr(errs);
+    if (Object.keys(errs).length) return;
 
-  function updateArrayItem(
-    field: "services" | "budgets",
-    index: number,
-    value: string
-  ) {
-    setCmsForm((prev) => ({
-      ...prev,
-      [field]: prev[field].map((item, i) => (i === index ? value : item)),
-    }));
-  }
+    setBusy(true);
+    const body = { ...draft, clientName: draft.clientName.trim(), fullName: draft.clientName.trim(), email: draft.email.trim(), brief: draft.brief.trim(), details: draft.brief.trim(), phone: draft.phone.trim() || undefined };
+    const r = await reqInquiry(draft._id, { method: "PATCH", credentials: "include", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+    setBusy(false);
+    if (!r.ok) return notify(false, "Update failed.");
+    setItems((prev) => prev.map((x) => (x._id === draft._id ? { ...x, ...body } : x)));
+    setDraft(null);
+    notify(true, "Inquiry updated.");
+  };
 
-  function addArrayItem(field: "services" | "budgets") {
-    setCmsForm((prev) => ({
-      ...prev,
-      [field]: [...prev[field], ""],
-    }));
-  }
+  const copyEmail = async (email: string) => {
+    try { await navigator.clipboard?.writeText(email); notify(true, `Copied ${email}`); }
+    catch { notify(false, "Copy failed."); }
+  };
 
-  function removeArrayItem(field: "services" | "budgets", index: number) {
-    setCmsForm((prev) => {
-      if (prev[field].length <= 1) return prev;
-      return {
-        ...prev,
-        [field]: prev[field].filter((_, i) => i !== index),
-      };
-    });
-  }
+  const remove = async (id: string) => {
+    if (!confirm("Delete permanently?")) return;
+    setBusy(true);
+    const r = await reqInquiry(id, { method: "DELETE", credentials: "include" });
+    setBusy(false);
+    if (r.ok) { setItems((prev) => prev.filter((x) => x._id !== id)); notify(true, "Deleted."); }
+    else notify(false, "Delete failed.");
+  };
 
-  async function handleSaveCms(e?: React.FormEvent) {
-    if (e) e.preventDefault();
-    setSavingCms(true);
-    setBanner(null);
-
-    const payload: StartProjectCmsPayload = {
-      ...cmsForm,
-      badge: cmsForm.badge.trim() || DEFAULT_START_PROJECT_CMS.badge,
-      title: cmsForm.title.trim() || DEFAULT_START_PROJECT_CMS.title,
-      subtitle: cmsForm.subtitle.trim() || DEFAULT_START_PROJECT_CMS.subtitle,
-      fullNameLabel:
-        cmsForm.fullNameLabel.trim() || DEFAULT_START_PROJECT_CMS.fullNameLabel,
-      fullNamePlaceholder: cmsForm.fullNamePlaceholder.trim(),
-      emailLabel:
-        cmsForm.emailLabel.trim() || DEFAULT_START_PROJECT_CMS.emailLabel,
-      emailPlaceholder: cmsForm.emailPlaceholder.trim(),
-      serviceLabel:
-        cmsForm.serviceLabel.trim() || DEFAULT_START_PROJECT_CMS.serviceLabel,
-      services: cmsForm.services.map((s) => s.trim()).filter(Boolean),
-      budgetLabel:
-        cmsForm.budgetLabel.trim() || DEFAULT_START_PROJECT_CMS.budgetLabel,
-      budgets: cmsForm.budgets.map((b) => b.trim()).filter(Boolean),
-      detailsLabel:
-        cmsForm.detailsLabel.trim() || DEFAULT_START_PROJECT_CMS.detailsLabel,
-      detailsPlaceholder: cmsForm.detailsPlaceholder.trim(),
-      minDetailsChars: Math.max(
-        1,
-        Number(cmsForm.minDetailsChars) ||
-          DEFAULT_START_PROJECT_CMS.minDetailsChars
-      ),
-      submitLabel:
-        cmsForm.submitLabel.trim() || DEFAULT_START_PROJECT_CMS.submitLabel,
-      submittingLabel:
-        cmsForm.submittingLabel.trim() ||
-        DEFAULT_START_PROJECT_CMS.submittingLabel,
-      successMessage:
-        cmsForm.successMessage.trim() ||
-        DEFAULT_START_PROJECT_CMS.successMessage,
-    };
-
-    if (payload.services.length === 0) {
-      payload.services = DEFAULT_START_PROJECT_CMS.services;
-    }
-    if (payload.budgets.length === 0) {
-      payload.budgets = DEFAULT_START_PROJECT_CMS.budgets;
-    }
-
-    try {
-      const res = await fetch("/api/admin/content", {
-        method: "PUT",
-        credentials: "include",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          key: "start-project-page",
-          payload,
-        }),
-      });
-
-      const data = await res.json().catch(() => null);
-      if (!res.ok || !data?.ok) {
-        setBanner({
-          type: "error",
-          text: data?.message || "Failed to save Start Project CMS.",
-        });
-        return;
-      }
-
-      setCmsForm(mergeStartProjectCms(data?.data?.payload ?? payload));
-      setLastUpdated(data?.data?.updatedAt || new Date().toISOString());
-      setBanner({
-        type: "success",
-        text: "Start Project CMS saved and /start-project revalidated.",
-      });
-    } catch {
-      setBanner({
-        type: "error",
-        text: "Network error while saving Start Project CMS.",
-      });
-    } finally {
-      setSavingCms(false);
-    }
-  }
+  const errTxt = (k: string, map: Errs) => map[k] && <p className="mt-1 text-xs font-bold text-red-600">{map[k]}</p>;
 
   return (
-    <div className="w-full space-y-5 text-[#03203D]">
-      {/* Compact Aesthetic Header Close to Sidebar */}
-      <header className="rounded-3xl border border-[#639CC5]/25 bg-gradient-to-br from-white via-[#F9FCFF] to-[#EEF5FC] p-5 shadow-[0_14px_34px_-22px_rgba(3,32,61,0.22)] sm:p-6">
-        <div className="flex flex-col gap-4 xl:flex-row xl:items-center xl:justify-between">
-          <div className="min-w-0 space-y-1.5">
-            <div className="flex flex-wrap items-center gap-2">
-              <Link
-                href="/admin/dashboard"
-                className="inline-flex h-10 items-center gap-1.5 rounded-xl border border-[#639CC5]/30 bg-white px-3.5 text-xs font-bold text-[#03203D] transition hover:bg-[#E6EFF6]"
-              >
-                <ArrowLeft className="h-3.5 w-3.5" />
-                Dashboard
-              </Link>
-              <span className="inline-flex items-center gap-1.5 rounded-full border border-[#639CC5]/35 bg-[#E6EFF6]/80 px-3 py-1 text-[11px] font-extrabold tracking-wider text-[#03203D] uppercase">
-                <FolderKanban className="h-3.5 w-3.5 text-[#2B638E]" />
-                Projects Hub
-              </span>
-              {lastUpdated && (
-                <span className="text-[11px] font-semibold text-[#2B638E]">
-                  CMS synced: {new Date(lastUpdated).toLocaleDateString()}
-                </span>
-              )}
-            </div>
-
-            <h1 className="text-2xl font-extrabold tracking-tight text-[#03203D] sm:text-[28px]">
-              Project Inquiries &amp; Start Project CMS
-            </h1>
-            <p className="text-xs font-medium text-[#4c617a] sm:text-sm">
-              Review incoming client briefs and manage{" "}
-              <code className="rounded-md bg-[#E6EFF6] px-1.5 py-0.5 text-xs font-bold text-[#03203D]">
-                /start-project
-              </code>{" "}
-              content. Shared Footer stays in Home CMS.
-            </p>
-          </div>
-
-          <div className="flex flex-wrap items-center gap-2.5">
-            <Link
-              href="/admin/dashboard/home"
-              className="inline-flex h-11 items-center gap-2 rounded-2xl border border-[#639CC5]/35 bg-white px-4 text-xs font-extrabold text-[#03203D] transition hover:bg-[#E6EFF6]"
-            >
-              <Layers className="h-4 w-4 text-[#2B638E]" />
-              Home / Footer
-            </Link>
-            <Link
-              href="/start-project"
-              target="_blank"
-              className="inline-flex h-11 items-center gap-2 rounded-2xl border border-[#639CC5]/35 bg-white px-4 text-xs font-extrabold text-[#03203D] transition hover:bg-[#E6EFF6]"
-            >
-              Preview
-              <ExternalLink className="h-3.5 w-3.5 text-[#2B638E]" />
-            </Link>
-            {activeTab === "inquiries" ? (
-              <button
-                type="button"
-                onClick={loadSubmissions}
-                disabled={loadingSubmissions}
-                className="inline-flex h-11 cursor-pointer items-center gap-2 rounded-2xl bg-gradient-to-r from-[#03203D] to-[#2B638E] px-5 text-xs font-extrabold text-white shadow-[0_10px_22px_-10px_rgba(3,32,61,0.65)] transition hover:brightness-110 disabled:opacity-60"
-              >
-                <RefreshCw
-                  className={`h-4 w-4 ${loadingSubmissions ? "animate-spin" : ""}`}
-                />
-                Refresh
-              </button>
-            ) : (
-              <button
-                type="button"
-                onClick={() => handleSaveCms()}
-                disabled={savingCms || loadingCms}
-                className="inline-flex h-11 cursor-pointer items-center gap-2 rounded-2xl bg-gradient-to-r from-[#03203D] to-[#2B638E] px-5 text-xs font-extrabold text-white shadow-[0_10px_22px_-10px_rgba(3,32,61,0.65)] transition hover:brightness-110 disabled:opacity-60"
-              >
-                <Save className="h-4 w-4" />
-                {savingCms ? "Saving..." : "Save CMS"}
-              </button>
-            )}
-          </div>
+    <div className="min-h-screen space-y-5 bg-gradient-to-br from-[#e7f1fa] via-[#f4f9fe] to-white p-5 sm:p-7">
+      <header className="flex flex-wrap items-center justify-between gap-4 rounded-3xl border border-[#639CC5]/25 bg-white p-6">
+        <div>
+          <h1 className="text-2xl font-black text-[#03203D]">Project Inquiries &amp; Start Project CMS</h1>
+          <p className="text-sm text-slate-600">Synced with <code className="font-bold text-[#03203D]">/start-project</code>.</p>
         </div>
-
-        {/* Mode Switcher */}
-        <div className="mt-5 grid grid-cols-1 gap-2.5 sm:grid-cols-2">
-          <button
-            type="button"
-            onClick={() => setActiveTab("inquiries")}
-            className={`flex h-12 cursor-pointer items-center justify-center gap-2.5 rounded-2xl border px-5 text-sm font-extrabold transition ${
-              activeTab === "inquiries"
-                ? "border-[#03203D] bg-gradient-to-r from-[#03203D] via-[#174673] to-[#2B638E] text-white shadow-[0_12px_24px_-12px_rgba(3,32,61,0.6)]"
-                : "border-[#639CC5]/30 bg-white text-[#03203D] hover:bg-[#E6EFF6]"
-            }`}
-          >
-            <Inbox className="h-4 w-4" />
-            Project Inquiries ({submissions.length})
+        <div className="flex gap-2">
+          <button type="button" disabled={busy} onClick={load} className="inline-flex items-center gap-2 rounded-xl border border-[#639CC5]/35 bg-white px-4 py-2.5 text-sm font-bold text-[#03203D] disabled:opacity-60">
+            <RefreshCw className={`h-4 w-4 ${busy ? "animate-spin" : ""}`} /> Refresh
           </button>
-          <button
-            type="button"
-            onClick={() => setActiveTab("cms")}
-            className={`flex h-12 cursor-pointer items-center justify-center gap-2.5 rounded-2xl border px-5 text-sm font-extrabold transition ${
-              activeTab === "cms"
-                ? "border-[#03203D] bg-gradient-to-r from-[#03203D] via-[#174673] to-[#2B638E] text-white shadow-[0_12px_24px_-12px_rgba(3,32,61,0.6)]"
-                : "border-[#639CC5]/30 bg-white text-[#03203D] hover:bg-[#E6EFF6]"
-            }`}
-          >
-            <Sparkles className="h-4 w-4" />
-            Start Project CMS Editor
-          </button>
+          <a href="/start-project" target="_blank" rel="noreferrer" className="inline-flex items-center gap-2 rounded-xl bg-[#03203D] px-4 py-2.5 text-sm font-bold text-white">
+            <ExternalLink className="h-4 w-4" /> Preview
+          </a>
         </div>
       </header>
 
-      {/* Banner */}
-      {banner && (
-        <div
-          className={`flex items-center justify-between gap-3 rounded-2xl border px-4 py-3 text-xs font-bold ${
-            banner.type === "success"
-              ? "border-emerald-200 bg-emerald-50 text-emerald-900"
-              : "border-red-200 bg-red-50 text-red-800"
-          }`}
-        >
-          <div className="flex items-center gap-2">
-            <CheckCircle2 className="h-4 w-4 shrink-0" />
-            <span>{banner.text}</span>
-          </div>
-          <button
-            type="button"
-            onClick={() => setBanner(null)}
-            aria-label="Dismiss"
-            className="cursor-pointer rounded-lg p-1 hover:bg-black/5"
-          >
-            <X className="h-4 w-4" />
-          </button>
-        </div>
-      )}
+      {toast && <div className={`rounded-2xl border px-4 py-3 text-sm font-bold ${toast.ok ? "border-emerald-200 bg-emerald-50 text-emerald-900" : "border-red-200 bg-red-50 text-red-800"}`}>{toast.text}</div>}
 
-      {activeTab === "inquiries" ? (
-        <section className="space-y-4">
-          {/* Filter Bar */}
-          <div className="grid grid-cols-1 gap-3 rounded-2xl border border-[#639CC5]/25 bg-white p-3.5 shadow-[0_8px_24px_-18px_rgba(3,32,61,0.2)] sm:grid-cols-3">
-            <div className="relative sm:col-span-2">
-              <Search className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-[#2B638E]" />
-              <input
-                type="text"
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="Search by client name, email, budget, or brief..."
-                className="h-11 w-full rounded-xl border border-[#639CC5]/25 bg-[#F4F8FB] pr-4 pl-10 text-sm font-medium text-[#03203D] outline-none transition focus:border-[#2B638E] focus:bg-white focus:ring-4 focus:ring-[#639CC5]/15"
-              />
-            </div>
-            <select
-              value={serviceFilter}
-              onChange={(e) => setServiceFilter(e.target.value)}
-              className="h-11 rounded-xl border border-[#639CC5]/25 bg-[#F4F8FB] px-3.5 text-sm font-bold text-[#03203D] outline-none transition focus:border-[#2B638E] focus:bg-white"
-            >
-              <option value="ALL">All Services</option>
-              {serviceOptions.map((srv) => (
-                <option key={srv} value={srv}>
-                  {srv}
-                </option>
-              ))}
+      <div className="inline-flex gap-2 rounded-2xl border border-[#639CC5]/25 bg-white p-1.5">
+        <button type="button" onClick={() => setTab("inquiries")} className={`inline-flex items-center gap-2 rounded-xl px-4 py-2.5 text-sm font-extrabold ${tab === "inquiries" ? "bg-[#03203D] text-white" : "text-[#03203D]"}`}><FolderKanban className="h-4 w-4" /> Inquiries ({items.length})</button>
+        <button type="button" onClick={() => setTab("cms")} className={`inline-flex items-center gap-2 rounded-xl px-4 py-2.5 text-sm font-extrabold ${tab === "cms" ? "bg-[#03203D] text-white" : "text-[#03203D]"}`}><Settings2 className="h-4 w-4" /> CMS Editor</button>
+      </div>
+
+      {tab === "inquiries" ? (
+        <section className="space-y-4 rounded-3xl border border-[#639CC5]/25 bg-white p-6">
+          <div className="flex items-center justify-between">
+            <h2 className="text-xl font-black text-[#03203D]">Client Briefs</h2>
+            <select value={svcFilter} onChange={(e) => { setSvcFilter(e.target.value); setPage(1); }} className="rounded-xl border border-[#639CC5]/35 bg-[#f4f9fe] px-3.5 py-2 text-sm font-bold text-[#03203D]">
+              <option value="all">All Services</option>
+              {filterServices.map((s) => <option key={s} value={s}>{s}</option>)}
             </select>
           </div>
-
-          {/* Inquiry Cards */}
-          {loadingSubmissions ? (
-            <div className="rounded-3xl border border-[#639CC5]/25 bg-white p-12 text-center text-sm font-semibold text-[#4c617a]">
-              Loading project inquiries...
-            </div>
-          ) : filteredSubmissions.length === 0 ? (
-            <div className="rounded-3xl border border-[#639CC5]/25 bg-white p-12 text-center">
-              <FileText className="mx-auto h-9 w-9 text-[#639CC5]" />
-              <h2 className="mt-3 text-base font-extrabold text-[#03203D]">
-                No project inquiries found
-              </h2>
-              <p className="mt-1 text-sm text-[#52607a]">
-                Submissions from /start-project appear here automatically.
-              </p>
-            </div>
-          ) : (
-            <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-              {filteredSubmissions.map((item, idx) => {
-                const id = item._id || item.id;
-                const key = id || String(idx);
-                return (
-                  <article
-                    key={key}
-                    onClick={() => setSelectedInquiry(item)}
-                    className="group cursor-pointer rounded-2xl border border-[#639CC5]/25 border-l-4 border-l-[#2B638E] bg-white p-5 shadow-[0_12px_28px_-20px_rgba(3,32,61,0.28)] transition hover:-translate-y-0.5 hover:border-[#639CC5]/55 hover:shadow-[0_18px_34px_-18px_rgba(3,32,61,0.34)]"
-                  >
-                    <div className="flex items-start justify-between gap-3">
-                      <div className="min-w-0">
-                        <h3 className="truncate text-base font-extrabold text-[#03203D] group-hover:text-[#174673]">
-                          {item.fullName || "Unnamed Client"}
-                        </h3>
-                        <p className="mt-0.5 flex items-center gap-1.5 truncate text-xs font-medium text-[#52607a]">
-                          <Mail className="h-3.5 w-3.5 shrink-0 text-[#639CC5]" />
-                          {item.email || "No email"}
-                        </p>
+          <div className="overflow-x-auto rounded-2xl border border-[#639CC5]/30">
+            <table className="w-full min-w-[960px] text-left text-sm">
+              <thead className="bg-[#eef5fc] text-xs font-black text-[#03203D] uppercase">
+                <tr><th className="px-4 py-3">Client</th><th className="px-4 py-3">Service &amp; Brief</th><th className="px-4 py-3">Budget</th><th className="px-4 py-3">Date</th><th className="px-4 py-3 text-right">Actions</th></tr>
+              </thead>
+              <tbody className="divide-y divide-slate-200">
+                {paginated.map((row) => (
+                  <tr key={row._id} className="align-top hover:bg-[#f4f9fe]">
+                    <td className="px-4 py-4">
+                      <div className="flex items-start gap-2.5">
+                        <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#e6f0f8] text-xs font-black text-[#03203D]">{initials(row.clientName)}</span>
+                        <div>
+                          <div className="font-black text-[#03203D]">{row.clientName}</div>
+                          <a href={`mailto:${row.email}`} className="flex items-center gap-1 text-xs text-slate-600 hover:text-[#03203D]"><Mail className="h-3 w-3 text-[#639CC5]" />{row.email}</a>
+                          {row.phone && <div className="flex items-center gap-1 text-xs text-slate-500"><Phone className="h-3 w-3 text-[#639CC5]" />{row.phone}</div>}
+                        </div>
                       </div>
-                      <div className="flex shrink-0 items-center gap-1.5">
-                        <span className="rounded-full border border-[#639CC5]/30 bg-[#E6EFF6] px-3 py-1 text-[11px] font-extrabold text-[#03203D]">
-                          {item.service || "General"}
-                        </span>
-                        <button
-                          type="button"
-                          disabled={deletingId === id}
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            handleDeleteInquiry(item);
-                          }}
-                          aria-label={`Delete inquiry from ${item.fullName || "client"}`}
-                          className="inline-flex h-7 w-7 cursor-pointer items-center justify-center rounded-lg border border-red-200 bg-red-50 text-red-600 transition hover:bg-red-600 hover:text-white disabled:opacity-50"
-                        >
-                          <Trash2 className="h-3.5 w-3.5" />
-                        </button>
+                    </td>
+                    <td className="max-w-md px-4 py-4">
+                      <span className="inline-flex items-center gap-1 rounded-full bg-[#edf5fc] px-2.5 py-0.5 text-xs font-extrabold text-[#03203D]"><Layers className="h-3 w-3" />{row.service}</span>
+                      <p className="mt-1.5 whitespace-pre-line text-slate-700">{row.brief}</p>
+                    </td>
+                    <td className="whitespace-nowrap px-4 py-4 font-bold text-[#03203D]">{row.budget}</td>
+                    <td className="whitespace-nowrap px-4 py-4 text-xs font-bold text-slate-500">{row.createdAt ? new Date(row.createdAt).toLocaleDateString() : "—"}</td>
+                    <td className="whitespace-nowrap px-4 py-4 text-right">
+                      <div className="inline-flex gap-1.5">
+                        <button type="button" disabled={busy} onClick={() => { setDraftErr({}); setDraft({ ...row, phone: row.phone ?? "" }); }} className="inline-flex items-center gap-1 rounded-lg bg-[#e6f0f8] px-2.5 py-1.5 text-xs font-extrabold text-[#03203D] hover:bg-[#03203D] hover:text-white disabled:opacity-60"><Pencil className="h-3.5 w-3.5" />Edit</button>
+                        <a href={gmail(row.email, row.service)} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 rounded-lg border border-slate-200 px-2.5 py-1.5 text-xs font-bold text-[#03203D]"><Reply className="h-3.5 w-3.5" />Gmail</a>
+                        <button type="button" onClick={() => copyEmail(row.email)} className="inline-flex items-center gap-1 rounded-lg border border-slate-200 px-2.5 py-1.5 text-xs font-bold text-[#03203D]"><Copy className="h-3.5 w-3.5" />Copy</button>
+                        <button type="button" disabled={busy} onClick={() => remove(row._id)} className="inline-flex items-center gap-1 rounded-lg bg-red-50 px-2.5 py-1.5 text-xs font-bold text-red-700 hover:bg-red-600 hover:text-white disabled:opacity-60"><Trash2 className="h-3.5 w-3.5" />Delete</button>
                       </div>
-                    </div>
-
-                    <p className="mt-3 line-clamp-2 rounded-xl bg-[#F4F8FB] px-3.5 py-2.5 text-sm leading-relaxed text-[#2c425a]">
-                      {item.details}
-                    </p>
-
-                    <div className="mt-3.5 flex items-center justify-between gap-2 text-xs font-bold">
-                      <span className="rounded-lg bg-[#03203D]/6 px-2.5 py-1 text-[#03203D]">
-                        {item.budget || "Not specified"}
-                      </span>
-                      <span className="text-[#52607a]">
-                        {item.createdAt
-                          ? new Date(item.createdAt).toLocaleDateString()
-                          : "Recent"}
-                      </span>
-                    </div>
-                  </article>
-                );
-              })}
-            </div>
-          )}
-        </section>
-      ) : loadingCms ? (
-        <div className="rounded-3xl border border-[#639CC5]/25 bg-white p-12 text-center text-sm font-semibold text-[#4c617a]">
-          Loading Start Project CMS...
-        </div>
-      ) : (
-        <form onSubmit={handleSaveCms} className="space-y-5">
-          <section className="rounded-3xl border border-[#639CC5]/25 bg-white p-6 shadow-[0_12px_28px_-22px_rgba(3,32,61,0.25)]">
-            <h2 className="text-lg font-extrabold text-[#03203D]">
-              Hero &amp; Form Copy
-            </h2>
-            <div className="mt-4 grid grid-cols-1 gap-4 md:grid-cols-2">
-              <div>
-                <label className="mb-1.5 block text-xs font-bold text-[#03203D] uppercase">
-                  Badge
-                </label>
-                <input
-                  type="text"
-                  value={cmsForm.badge}
-                  onChange={(e) =>
-                    setCmsForm((p) => ({ ...p, badge: e.target.value }))
-                  }
-                  className="h-11 w-full rounded-xl border border-[#639CC5]/30 bg-[#F4F8FB] px-4 text-sm text-[#03203D] outline-none focus:border-[#2B638E] focus:bg-white"
-                />
-              </div>
-              <div>
-                <label className="mb-1.5 block text-xs font-bold text-[#03203D] uppercase">
-                  Min Details Characters
-                </label>
-                <input
-                  type="number"
-                  min={1}
-                  value={cmsForm.minDetailsChars}
-                  onChange={(e) =>
-                    setCmsForm((p) => ({
-                      ...p,
-                      minDetailsChars: Number(e.target.value) || 20,
-                    }))
-                  }
-                  className="h-11 w-full rounded-xl border border-[#639CC5]/30 bg-[#F4F8FB] px-4 text-sm text-[#03203D] outline-none focus:border-[#2B638E] focus:bg-white"
-                />
-              </div>
-              <div className="md:col-span-2">
-                <label className="mb-1.5 block text-xs font-bold text-[#03203D] uppercase">
-                  Heading
-                </label>
-                <input
-                  type="text"
-                  value={cmsForm.title}
-                  onChange={(e) =>
-                    setCmsForm((p) => ({ ...p, title: e.target.value }))
-                  }
-                  className="h-11 w-full rounded-xl border border-[#639CC5]/30 bg-[#F4F8FB] px-4 text-sm text-[#03203D] outline-none focus:border-[#2B638E] focus:bg-white"
-                />
-              </div>
-              <div className="md:col-span-2">
-                <label className="mb-1.5 block text-xs font-bold text-[#03203D] uppercase">
-                  Subtitle
-                </label>
-                <textarea
-                  rows={3}
-                  value={cmsForm.subtitle}
-                  onChange={(e) =>
-                    setCmsForm((p) => ({ ...p, subtitle: e.target.value }))
-                  }
-                  className="w-full rounded-xl border border-[#639CC5]/30 bg-[#F4F8FB] p-4 text-sm text-[#03203D] outline-none focus:border-[#2B638E] focus:bg-white"
-                />
-              </div>
-            </div>
-          </section>
-
-          <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
-            <section className="rounded-3xl border border-[#639CC5]/25 bg-white p-6 shadow-[0_12px_28px_-22px_rgba(3,32,61,0.25)]">
-              <div className="flex items-center justify-between gap-3">
-                <h2 className="text-lg font-extrabold text-[#03203D]">
-                  Service Options
-                </h2>
-                <button
-                  type="button"
-                  onClick={() => addArrayItem("services")}
-                  className="inline-flex h-10 cursor-pointer items-center gap-1.5 rounded-xl bg-[#E6EFF6] px-3.5 text-xs font-extrabold text-[#03203D] hover:bg-[#d6e6f3]"
-                >
-                  <Plus className="h-4 w-4" />
-                  Add
-                </button>
-              </div>
-              <div className="mt-4 space-y-2.5">
-                {cmsForm.services.map((item, idx) => (
-                  <div key={idx} className="flex items-center gap-2">
-                    <input
-                      type="text"
-                      value={item}
-                      onChange={(e) =>
-                        updateArrayItem("services", idx, e.target.value)
-                      }
-                      className="h-11 flex-1 rounded-xl border border-[#639CC5]/30 bg-[#F4F8FB] px-4 text-sm text-[#03203D] outline-none focus:border-[#2B638E] focus:bg-white"
-                    />
-                    <button
-                      type="button"
-                      onClick={() => removeArrayItem("services", idx)}
-                      disabled={cmsForm.services.length <= 1}
-                      className="inline-flex h-11 w-11 cursor-pointer items-center justify-center rounded-xl border border-red-200 bg-red-50 text-red-600 disabled:opacity-40"
-                    >
-                      <Trash2 className="h-4 w-4" />
-                    </button>
-                  </div>
+                    </td>
+                  </tr>
                 ))}
-              </div>
-            </section>
-
-            <section className="rounded-3xl border border-[#639CC5]/25 bg-white p-6 shadow-[0_12px_28px_-22px_rgba(3,32,61,0.25)]">
-              <div className="flex items-center justify-between gap-3">
-                <h2 className="text-lg font-extrabold text-[#03203D]">
-                  Budget Tiers
-                </h2>
-                <button
-                  type="button"
-                  onClick={() => addArrayItem("budgets")}
-                  className="inline-flex h-10 cursor-pointer items-center gap-1.5 rounded-xl bg-[#E6EFF6] px-3.5 text-xs font-extrabold text-[#03203D] hover:bg-[#d6e6f3]"
-                >
-                  <Plus className="h-4 w-4" />
-                  Add
-                </button>
-              </div>
-              <div className="mt-4 space-y-2.5">
-                {cmsForm.budgets.map((item, idx) => (
-                  <div key={idx} className="flex items-center gap-2">
-                    <input
-                      type="text"
-                      value={item}
-                      onChange={(e) =>
-                        updateArrayItem("budgets", idx, e.target.value)
-                      }
-                      className="h-11 flex-1 rounded-xl border border-[#639CC5]/30 bg-[#F4F8FB] px-4 text-sm text-[#03203D] outline-none focus:border-[#2B638E] focus:bg-white"
-                    />
-                    <button
-                      type="button"
-                      onClick={() => removeArrayItem("budgets", idx)}
-                      disabled={cmsForm.budgets.length <= 1}
-                      className="inline-flex h-11 w-11 cursor-pointer items-center justify-center rounded-xl border border-red-200 bg-red-50 text-red-600 disabled:opacity-40"
-                    >
-                      <Trash2 className="h-4 w-4" />
-                    </button>
-                  </div>
-                ))}
-              </div>
-            </section>
+              </tbody>
+            </table>
           </div>
-
-          <div className="flex flex-col gap-3 rounded-2xl border border-[#639CC5]/30 bg-white p-4 sm:flex-row sm:items-center sm:justify-between">
-            <button
-              type="button"
-              onClick={() => setCmsForm(DEFAULT_START_PROJECT_CMS)}
-              className="inline-flex h-11 cursor-pointer items-center justify-center gap-2 rounded-xl border border-slate-300 bg-white px-5 text-xs font-extrabold text-slate-700 hover:bg-slate-50"
-            >
-              <RotateCcw className="h-4 w-4" />
-              Reset Defaults
-            </button>
-            <button
-              type="submit"
-              disabled={savingCms}
-              className="inline-flex h-11 cursor-pointer items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-[#03203D] to-[#2B638E] px-6 text-xs font-extrabold text-white shadow-[0_10px_22px_-10px_rgba(3,32,61,0.65)] hover:brightness-110 disabled:opacity-60"
-            >
-              <Save className="h-4 w-4" />
-              {savingCms ? "Saving..." : "Save Changes"}
-            </button>
+          <TablePagination page={page} pageSize={pageSize} totalItems={visible.length} onPageChange={setPage} onPageSizeChange={setPageSize} />
+        </section>
+      ) : (
+        <form onSubmit={saveCms} noValidate className="grid gap-4 rounded-3xl border border-[#639CC5]/25 bg-white p-6 sm:grid-cols-2">
+          {(["heroBadge", "heroTitle", "submitLabel", "successMessage", "servicesCsv", "budgetsCsv"] as const).map((k) => (
+            <div key={k}>
+              <label className="mb-1 block text-xs font-extrabold text-[#03203D] uppercase">{k}</label>
+              <input value={cms[k]} onChange={(e) => setCms({ ...cms, [k]: e.target.value })} className={inp} />
+              {errTxt(k, cmsErr)}
+            </div>
+          ))}
+          <div>
+            <label className="mb-1 block text-xs font-extrabold text-[#03203D] uppercase">Min Details Chars</label>
+            <input type="number" min={1} value={cms.minDetailsChars} onChange={(e) => setCms({ ...cms, minDetailsChars: Number(e.target.value) || 1 })} className={inp} />
+            {errTxt("minDetailsChars", cmsErr)}
+          </div>
+          <div className="sm:col-span-2">
+            <label className="mb-1 block text-xs font-extrabold text-[#03203D] uppercase">Hero Subtitle</label>
+            <textarea rows={3} value={cms.heroSubtitle} onChange={(e) => setCms({ ...cms, heroSubtitle: e.target.value })} className={inp} />
+            {errTxt("heroSubtitle", cmsErr)}
+          </div>
+          <div className="flex justify-end sm:col-span-2">
+            <button type="submit" disabled={busy} className="inline-flex items-center gap-2 rounded-xl bg-[#03203D] px-5 py-3 text-sm font-extrabold text-white disabled:opacity-60"><Save className="h-4 w-4" />Save CMS</button>
           </div>
         </form>
       )}
 
-      {/* Inquiry Detail Modal */}
-      {selectedInquiry && (
-        <div
-          onClick={() => setSelectedInquiry(null)}
-          className="fixed inset-0 z-50 flex items-center justify-center bg-[#03203D]/45 p-4 backdrop-blur-[2px]"
-        >
-          <div
-            onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-xl rounded-3xl border border-[#639CC5]/30 bg-white p-6 shadow-2xl"
-          >
-            <div className="flex items-start justify-between gap-4">
-              <div>
-                <h2 className="text-xl font-extrabold text-[#03203D]">
-                  {selectedInquiry.fullName || "Project Inquiry"}
-                </h2>
-                <p className="text-sm text-[#52607a]">{selectedInquiry.email}</p>
-              </div>
-              <div className="flex items-center gap-2">
-                <button
-                  type="button"
-                  disabled={
-                    deletingId ===
-                    (selectedInquiry._id || selectedInquiry.id)
-                  }
-                  onClick={() => handleDeleteInquiry(selectedInquiry)}
-                  className="inline-flex h-10 cursor-pointer items-center gap-1.5 rounded-xl border border-red-200 bg-red-50 px-3 text-xs font-bold text-red-700 transition hover:bg-red-600 hover:text-white disabled:opacity-50"
-                >
-                  <Trash2 className="h-4 w-4" />
-                  Delete
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setSelectedInquiry(null)}
-                  className="inline-flex h-10 w-10 cursor-pointer items-center justify-center rounded-xl border border-slate-200 text-slate-600 hover:bg-slate-50"
-                >
-                  <X className="h-4 w-4" />
-                </button>
-              </div>
+      {draft && (
+        <div onClick={() => setDraft(null)} className="fixed inset-0 z-50 flex items-center justify-center bg-[#03203D]/20 p-4 backdrop-blur-[2px]">
+          <form onSubmit={saveEdit} noValidate onClick={(e) => e.stopPropagation()} className="w-full max-w-lg space-y-3.5 rounded-3xl border border-[#639CC5]/30 bg-white p-6 shadow-xl">
+            <div className="flex items-center justify-between border-b pb-2.5">
+              <h3 className="text-lg font-black text-[#03203D]">Edit {draft.clientName}</h3>
+              <button type="button" onClick={() => setDraft(null)}><X className="h-5 w-5 text-slate-500" /></button>
             </div>
-
-            <div className="mt-4 flex flex-wrap gap-2 text-xs font-bold">
-              <span className="rounded-full bg-[#E6EFF6] px-3 py-1 text-[#03203D]">
-                {selectedInquiry.service || "General"}
-              </span>
-              <span className="rounded-full bg-slate-100 px-3 py-1 text-slate-700">
-                {selectedInquiry.budget || "Not specified"}
-              </span>
+            <div className="grid gap-3 sm:grid-cols-2">
+              <div><label className="text-xs font-bold uppercase">Client</label><input value={draft.clientName} onChange={(e) => setDraft({ ...draft, clientName: e.target.value })} className={inp} />{errTxt("clientName", draftErr)}</div>
+              <div><label className="text-xs font-bold uppercase">Email</label><input value={draft.email} onChange={(e) => setDraft({ ...draft, email: e.target.value })} className={inp} />{errTxt("email", draftErr)}</div>
+              <div><label className="text-xs font-bold uppercase">Phone</label><input value={draft.phone} onChange={(e) => setDraft({ ...draft, phone: e.target.value })} className={inp} />{errTxt("phone", draftErr)}</div>
+              <div><label className="text-xs font-bold uppercase">Service</label><select value={draft.service} onChange={(e) => setDraft({ ...draft, service: e.target.value })} className={inp}>{Array.from(new Set([...services, draft.service])).map((s) => <option key={s}>{s}</option>)}</select>{errTxt("service", draftErr)}</div>
+              <div className="sm:col-span-2"><label className="text-xs font-bold uppercase">Budget</label><select value={draft.budget} onChange={(e) => setDraft({ ...draft, budget: e.target.value })} className={inp}>{Array.from(new Set([...budgets, draft.budget])).map((b) => <option key={b}>{b}</option>)}</select>{errTxt("budget", draftErr)}</div>
+              <div className="sm:col-span-2"><label className="text-xs font-bold uppercase">Brief</label><textarea rows={4} value={draft.brief} onChange={(e) => setDraft({ ...draft, brief: e.target.value })} className={inp} />{errTxt("brief", draftErr)}</div>
             </div>
-
-            <div className="mt-5 rounded-2xl border border-[#dce8f3] bg-[#F4F8FB] p-4 text-sm leading-relaxed whitespace-pre-wrap text-[#182033]">
-              {selectedInquiry.details}
+            <div className="flex justify-end gap-2 pt-1">
+              <button type="button" onClick={() => setDraft(null)} className="rounded-xl border px-4 py-2 text-sm font-bold text-[#03203D]">Cancel</button>
+              <button type="submit" disabled={busy} className="inline-flex items-center gap-1.5 rounded-xl bg-[#03203D] px-4 py-2 text-sm font-bold text-white disabled:opacity-60"><Save className="h-4 w-4" />Save</button>
             </div>
-          </div>
+          </form>
         </div>
       )}
     </div>

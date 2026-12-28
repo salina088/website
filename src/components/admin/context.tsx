@@ -24,7 +24,6 @@ export interface SocialSettings {
   facebook: string;
   instagram: string;
   tiktok: string;
-  linkedin: string;
 }
 
 export interface SubmissionRecord {
@@ -74,7 +73,6 @@ export const DEFAULT_SETTINGS: SocialSettings = {
   facebook: "",
   instagram: "",
   tiktok: "",
-  linkedin: "",
 };
 
 export const EMPTY_SUBMISSIONS: SubmissionsPayload = {

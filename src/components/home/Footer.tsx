@@ -23,6 +23,19 @@ export interface FooterCmsData {
   services: FooterLinkItem[];
 }
 
+const DEFAULT_SOCIAL_LINKS = {
+  instagram:
+    'https://www.instagram.com/synthbit?utm_source=ig_web_button_share_sheet&cnvx=ZDNlZDc0MzIxNw%3D%3D',
+  facebook: 'https://www.facebook.com/synthbittechnologies/',
+  tiktok: 'https://www.tiktok.com/@synthbit.group',
+};
+
+const SOCIAL_LOGO_IMAGES = {
+  instagram: '/images/insta.jpg',
+  facebook: '/images/fb.jpg',
+  tiktok: '/images/tiktok.jpg',
+} as const;
+
 export const DEFAULT_FOOTER_DATA: FooterCmsData = {
   logoUrl: '/images/synthbit-logo.jpg',
   logoAlt: 'SynthBit Group Pvt. Ltd. logo',
@@ -55,6 +68,67 @@ interface FooterProps {
 function sanitizeTelHref(phone: string): string {
   const cleaned = phone.replace(/[^\d+]/g, '');
   return cleaned ? `tel:${cleaned}` : 'tel:+9779857086391';
+}
+
+function sanitizeExternalUrl(raw: unknown): string {
+  if (typeof raw !== 'string') return '';
+  const trimmed = raw.trim();
+  if (!trimmed) return '';
+  const withProtocol = /^https?:\/\//i.test(trimmed)
+    ? trimmed
+    : `https://${trimmed}`;
+  try {
+    const parsed = new URL(withProtocol);
+    return parsed.protocol === 'https:' || parsed.protocol === 'http:'
+      ? parsed.toString()
+      : '';
+  } catch {
+    return '';
+  }
+}
+
+function sanitizeFooterItems(items: unknown): FooterLinkItem[] {
+  if (!Array.isArray(items)) return [];
+  return items
+    .map((item) => {
+      if (!item || typeof item !== 'object') return null;
+      const obj = item as Record<string, unknown>;
+      const label = typeof obj.label === 'string' ? obj.label.trim() : '';
+      const href = typeof obj.href === 'string' ? obj.href.trim() : '';
+      if (!label || !href) return null;
+      if (/^new\s*page$/i.test(label)) return null;
+      return { label, href };
+    })
+    .filter((item): item is FooterLinkItem => Boolean(item));
+}
+
+function SocialBadgeImage({
+  name,
+  src,
+  fallbackText,
+}: {
+  name: string;
+  src: string;
+  fallbackText: string;
+}) {
+  const [imgFailed, setImgFailed] = useState(false);
+
+  if (imgFailed) {
+    return (
+      <span className="text-xs font-black tracking-tight text-[#03203D]">
+        {fallbackText}
+      </span>
+    );
+  }
+
+  return (
+    <img
+      src={src}
+      alt={`${name} logo`}
+      onError={() => setImgFailed(true)}
+      className="h-full w-full object-cover"
+    />
+  );
 }
 
 export default function Footer({ data }: FooterProps) {
@@ -117,6 +191,9 @@ export default function Footer({ data }: FooterProps) {
     ...(data ?? {}),
   };
 
+  const cleanPages = sanitizeFooterItems(mergedFooterSource.pages);
+  const cleanServices = sanitizeFooterItems(mergedFooterSource.services);
+
   const footerData: FooterCmsData = {
     ...DEFAULT_FOOTER_DATA,
     ...mergedFooterSource,
@@ -144,15 +221,41 @@ export default function Footer({ data }: FooterProps) {
       DEFAULT_FOOTER_DATA.copyrightOwner,
     copyrightText:
       mergedFooterSource.copyrightText?.trim() || settingsCopyright,
-    pages:
-      mergedFooterSource.pages && mergedFooterSource.pages.length > 0
-        ? mergedFooterSource.pages
-        : DEFAULT_FOOTER_DATA.pages,
+    pages: cleanPages.length > 0 ? cleanPages : DEFAULT_FOOTER_DATA.pages,
     services:
-      mergedFooterSource.services && mergedFooterSource.services.length > 0
-        ? mergedFooterSource.services
-        : DEFAULT_FOOTER_DATA.services,
+      cleanServices.length > 0 ? cleanServices : DEFAULT_FOOTER_DATA.services,
   };
+
+  const rawSocials =
+    cmsSettings?.socials ??
+    (cmsSettings as { payload?: { socials?: WebsiteSettings['socials'] } } | null)
+      ?.payload?.socials;
+
+  const socialLinks = [
+    {
+      name: 'Instagram',
+      href:
+        sanitizeExternalUrl(rawSocials?.instagram) ||
+        DEFAULT_SOCIAL_LINKS.instagram,
+      src: SOCIAL_LOGO_IMAGES.instagram,
+      fallbackText: 'IG',
+    },
+    {
+      name: 'Facebook',
+      href:
+        sanitizeExternalUrl(rawSocials?.facebook) ||
+        DEFAULT_SOCIAL_LINKS.facebook,
+      src: SOCIAL_LOGO_IMAGES.facebook,
+      fallbackText: 'FB',
+    },
+    {
+      name: 'TikTok',
+      href:
+        sanitizeExternalUrl(rawSocials?.tiktok) || DEFAULT_SOCIAL_LINKS.tiktok,
+      src: SOCIAL_LOGO_IMAGES.tiktok,
+      fallbackText: 'TT',
+    },
+  ];
 
   const phoneHref = sanitizeTelHref(footerData.phone);
   const emailHref = `mailto:${footerData.email || DEFAULT_FOOTER_DATA.email}`;
@@ -181,11 +284,31 @@ export default function Footer({ data }: FooterProps) {
             <p className="mt-4 max-w-sm text-sm leading-relaxed text-[#03203D]/75">
               {footerData.tagline}
             </p>
+
+            <div className="mt-5 flex flex-wrap items-center gap-3">
+              {socialLinks.map((item) => (
+                <a
+                  key={item.name}
+                  href={item.href}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  aria-label={item.name}
+                  title={item.name}
+                  className="group inline-flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-2xl border border-[#639CC5]/40 bg-white shadow-xs transition hover:-translate-y-0.5 hover:border-[#03203D]"
+                >
+                  <SocialBadgeImage
+                    name={item.name}
+                    src={item.src}
+                    fallbackText={item.fallbackText}
+                  />
+                </a>
+              ))}
+            </div>
           </div>
 
           {/* Column 1: Pages */}
           <div className="md:col-span-3">
-            <h3 className="font-[family-name:var(--font-heading)] text-xs font-extrabold tracking-[0.22em] text-[#03203D] uppercase">
+            <h3 className="inline-block border-b-2 border-[#639CC5] pb-1.5 font-[family-name:var(--font-heading)] text-base font-black tracking-[0.14em] text-[#03203D] uppercase">
               Pages
             </h3>
             <ul className="mt-4 space-y-2.5">
@@ -193,7 +316,7 @@ export default function Footer({ data }: FooterProps) {
                 <li key={`${page.label}-${page.href}`}>
                   <Link
                     href={page.href}
-                    className="text-sm font-medium text-[#03203D]/75 transition-colors hover:text-[#03203D]"
+                    className="inline-flex items-center text-[15px] font-semibold text-[#03203D]/90 transition-all hover:translate-x-0.5 hover:text-[#639CC5]"
                   >
                     {page.label}
                   </Link>
@@ -204,7 +327,7 @@ export default function Footer({ data }: FooterProps) {
 
           {/* Column 2: Services */}
           <div className="md:col-span-4">
-            <h3 className="font-[family-name:var(--font-heading)] text-xs font-extrabold tracking-[0.22em] text-[#03203D] uppercase">
+            <h3 className="inline-block border-b-2 border-[#639CC5] pb-1.5 font-[family-name:var(--font-heading)] text-base font-black tracking-[0.14em] text-[#03203D] uppercase">
               Services
             </h3>
             <ul className="mt-4 space-y-2.5">
@@ -212,7 +335,7 @@ export default function Footer({ data }: FooterProps) {
                 <li key={`${item.label}-${item.href}`}>
                   <Link
                     href={item.href}
-                    className="text-sm font-medium text-[#03203D]/75 transition-colors hover:text-[#03203D]"
+                    className="inline-flex items-center text-[15px] font-semibold text-[#03203D]/90 transition-all hover:translate-x-0.5 hover:text-[#639CC5]"
                   >
                     {item.label}
                   </Link>

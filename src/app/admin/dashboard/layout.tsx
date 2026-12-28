@@ -1,6 +1,7 @@
 import { redirect } from "next/navigation";
-import AdminDashboardShell from "./AdminDashboardShell";
+import { CmsToastProvider } from "@/components/admin/CmsToastProvider";
 import { isAdminRequestAuthorized } from "@/lib/adminAuth";
+import AdminDashboardShell from "./AdminDashboardShell";
 
 export default async function AdminDashboardLayout({
   children,
@@ -11,5 +12,9 @@ export default async function AdminDashboardLayout({
     redirect("/admin?next=/admin/dashboard");
   }
 
-  return <AdminDashboardShell>{children}</AdminDashboardShell>;
+  return (
+    <CmsToastProvider>
+      <AdminDashboardShell>{children}</AdminDashboardShell>
+    </CmsToastProvider>
+  );
 }

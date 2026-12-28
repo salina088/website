@@ -64,7 +64,6 @@ function sanitizeSettingsPayload(raw: unknown): Partial<WebsiteSettings> {
       facebook: sanitizeUrl(socials.facebook),
       instagram: sanitizeUrl(socials.instagram),
       tiktok: sanitizeUrl(socials.tiktok),
-      linkedin: sanitizeUrl(socials.linkedin),
     },
     seo: {
       defaultMetaTitle: sanitizeText(seo.defaultMetaTitle, 200),

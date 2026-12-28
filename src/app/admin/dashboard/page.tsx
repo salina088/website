@@ -24,7 +24,43 @@ interface AdminContextExtras {
   lastSyncedAt?: string | number | Date | null;
 }
 
+interface SubmissionRecord {
+  _id?: string | number;
+  fullName?: string;
+  name?: string;
+  email?: string;
+  projectType?: string;
+  course?: string;
+  roleTitle?: string;
+  createdAt?: string | number | Date;
+}
+
 type ActivityFilter = "all" | "Project" | "Enroll" | "Contact" | "Career";
+
+function toIsoDateString(value?: string | number | Date): string | undefined {
+  if (!value) return undefined;
+  if (typeof value === "string") return value;
+  const parsed = value instanceof Date ? value : new Date(value);
+  return Number.isNaN(parsed.getTime()) ? undefined : parsed.toISOString();
+}
+
+function extractList(data: unknown, keys: string[]): SubmissionRecord[] {
+  if (Array.isArray(data)) return data as SubmissionRecord[];
+  if (!data || typeof data !== "object") return [];
+  const obj = data as Record<string, unknown>;
+  for (const key of [
+    ...keys,
+    "data",
+    "items",
+    "results",
+    "submissions",
+    "records",
+  ]) {
+    const val = obj[key];
+    if (Array.isArray(val)) return val as SubmissionRecord[];
+  }
+  return [];
+}
 
 function AnimatedCounter({
   value,
@@ -82,11 +118,50 @@ export default function AdminDashboardPage() {
   const [lastSyncedLabel, setLastSyncedLabel] = useState<string>("Synced");
   const [activityFilter, setActivityFilter] = useState<ActivityFilter>("all");
   const [ringsReady, setRingsReady] = useState(false);
+  const [liveEnrollments, setLiveEnrollments] = useState<SubmissionRecord[]>(
+    []
+  );
+  const [liveApplications, setLiveApplications] = useState<SubmissionRecord[]>(
+    []
+  );
 
   useEffect(() => {
     const frame = requestAnimationFrame(() => setRingsReady(true));
     return () => cancelAnimationFrame(frame);
   }, []);
+
+  const fetchFriendModules = useCallback(async () => {
+    const [enrRes, carRes] = await Promise.all([
+      fetch("/api/admin/enrollments", { cache: "no-store" }).catch(
+        () => null
+      ),
+      fetch("/api/admin/careers", { cache: "no-store" }).catch(() => null),
+    ]);
+
+    if (enrRes?.ok) {
+      const data = await enrRes.json().catch(() => null);
+      setLiveEnrollments(extractList(data, ["enrollments"]));
+    }
+
+    if (carRes?.ok) {
+      const data = await carRes.json().catch(() => null);
+      setLiveApplications(extractList(data, ["applications", "careers"]));
+    }
+  }, []);
+
+  useEffect(() => {
+    void fetchFriendModules();
+  }, [fetchFriendModules]);
+
+  const enrollmentItems =
+    submissions.enrollments.length > 0
+      ? (submissions.enrollments as SubmissionRecord[])
+      : liveEnrollments;
+
+  const applicationItems =
+    submissions.applications.length > 0
+      ? (submissions.applications as SubmissionRecord[])
+      : liveApplications;
 
   const todayInfo = useMemo(() => {
     const now = new Date();
@@ -103,11 +178,16 @@ export default function AdminDashboardPage() {
   const counts = useMemo(
     () => ({
       inquiries: submissions.inquiries.length,
-      enrollments: submissions.enrollments.length,
+      enrollments: enrollmentItems.length,
       messages: submissions.messages.length,
-      applications: submissions.applications.length,
+      applications: applicationItems.length,
     }),
-    [submissions]
+    [
+      submissions.inquiries.length,
+      submissions.messages.length,
+      enrollmentItems.length,
+      applicationItems.length,
+    ]
   );
 
   const totalSubmissions =
@@ -118,42 +198,42 @@ export default function AdminDashboardPage() {
 
   const recentActivity = useMemo(() => {
     const entries = [
-      ...submissions.inquiries.map((item) => ({
-        id: `inq-${item._id}`,
+      ...(submissions.inquiries as SubmissionRecord[]).map((item, idx) => ({
+        id: `inq-${item._id ?? idx}`,
         badge: "Project" as const,
         title: "New project inquiry",
         sub: `${item.fullName || item.name || "Client"} • ${
           item.projectType || item.email || ""
         }`,
-        date: item.createdAt,
+        date: toIsoDateString(item.createdAt),
         href: "/admin/dashboard/projects",
       })),
-      ...submissions.enrollments.map((item) => ({
-        id: `enr-${item._id}`,
+      ...enrollmentItems.map((item, idx) => ({
+        id: `enr-${item._id ?? idx}`,
         badge: "Enroll" as const,
         title: "New training enrollment",
         sub: `${item.fullName || item.name || "Student"} • ${
           item.course || item.email || ""
         }`,
-        date: item.createdAt,
+        date: toIsoDateString(item.createdAt),
         href: "/admin/dashboard/enrollments",
       })),
-      ...submissions.messages.map((item) => ({
-        id: `msg-${item._id}`,
+      ...(submissions.messages as SubmissionRecord[]).map((item, idx) => ({
+        id: `msg-${item._id ?? idx}`,
         badge: "Contact" as const,
         title: "New contact message",
         sub: `${item.fullName || item.name || "Visitor"} • ${item.email || ""}`,
-        date: item.createdAt,
+        date: toIsoDateString(item.createdAt),
         href: "/admin/dashboard/contact",
       })),
-      ...submissions.applications.map((item) => ({
-        id: `app-${item._id}`,
+      ...applicationItems.map((item, idx) => ({
+        id: `app-${item._id ?? idx}`,
         badge: "Career" as const,
         title: "New career application",
         sub: `${item.fullName || item.name || "Applicant"} • ${
           item.roleTitle || item.email || ""
         }`,
-        date: item.createdAt,
+        date: toIsoDateString(item.createdAt),
         href: "/admin/dashboard/careers",
       })),
     ];
@@ -164,18 +244,25 @@ export default function AdminDashboardPage() {
 
     if (activityFilter === "all") return sorted.slice(0, 7);
     return sorted.filter((item) => item.badge === activityFilter).slice(0, 7);
-  }, [submissions, activityFilter]);
+  }, [
+    submissions.inquiries,
+    submissions.messages,
+    enrollmentItems,
+    applicationItems,
+    activityFilter,
+  ]);
 
   const handleSync = useCallback(async () => {
     setIsRefreshing(true);
     try {
-      if (typeof adminContext.refreshSubmissions === "function") {
-        await adminContext.refreshSubmissions();
-      } else {
-        await fetch("/api/admin/settings", { cache: "no-store" }).catch(
-          () => null
-        );
-      }
+      await Promise.all([
+        typeof adminContext.refreshSubmissions === "function"
+          ? Promise.resolve(adminContext.refreshSubmissions())
+          : fetch("/api/admin/settings", { cache: "no-store" }).catch(
+              () => null
+            ),
+        fetchFriendModules(),
+      ]);
       setLastSyncedLabel(
         new Date().toLocaleTimeString("en-US", {
           hour: "2-digit",
@@ -185,7 +272,7 @@ export default function AdminDashboardPage() {
     } finally {
       setIsRefreshing(false);
     }
-  }, [adminContext]);
+  }, [adminContext, fetchFriendModules]);
 
   const statItems = [
     {
@@ -270,7 +357,6 @@ export default function AdminDashboardPage() {
 
   return (
     <div className="relative space-y-6 min-w-0 rounded-[30px] bg-gradient-to-br from-[#e7f1fa] via-[#f5f9fd] to-[#d7e8f7] p-4 sm:p-6 lg:p-7 border border-[#639CC5]/35 shadow-[0_24px_60px_-30px_rgba(3,32,61,0.28),inset_0_1px_0_rgba(255,255,255,0.95)] overflow-hidden">
-      {/* Ambient Ice & Navy Glows */}
       <div
         aria-hidden="true"
         className="pointer-events-none absolute -top-28 -right-24 h-80 w-80 rounded-full bg-[#639CC5]/25 blur-3xl sb-ambient-pulse"
@@ -369,7 +455,6 @@ export default function AdminDashboardPage() {
         }
       `}</style>
 
-      {/* Glass Editorial Header */}
       <header className="sb-enter relative z-10 flex flex-col gap-4 rounded-3xl border border-white/80 bg-white/75 backdrop-blur-xl px-5 py-5 sm:px-6 shadow-[0_14px_34px_-22px_rgba(3,32,61,0.25),inset_0_1px_0_rgba(255,255,255,0.95)] lg:flex-row lg:items-end lg:justify-between">
         <div className="min-w-0">
           <div className="inline-flex items-center gap-2 rounded-full border border-[#639CC5]/30 bg-[#eef5fc]/90 px-3 py-1 text-[11px] font-bold uppercase tracking-[0.18em] text-[#154573]">
@@ -414,7 +499,6 @@ export default function AdminDashboardPage() {
         </div>
       </header>
 
-      {/* Asymmetric Stat Strip: Featured Pipeline + 2x2 Animated Ring Glass Tiles */}
       <section
         style={{ animationDelay: "80ms" }}
         className="sb-enter relative z-10 grid grid-cols-1 xl:grid-cols-12 gap-4"
@@ -542,12 +626,10 @@ export default function AdminDashboardPage() {
         </div>
       </section>
 
-      {/* Main Split: Activity Stream (7 cols) + CMS & Directory Rail (5 cols) */}
       <section
         style={{ animationDelay: "160ms" }}
         className="sb-enter relative z-10 grid grid-cols-1 lg:grid-cols-12 gap-5 items-start"
       >
-        {/* Activity Stream */}
         <div className="lg:col-span-7 rounded-3xl border border-white/85 bg-white/82 backdrop-blur-xl p-5 sm:p-6 min-w-0 shadow-[0_16px_36px_-24px_rgba(3,32,61,0.28),inset_0_1px_0_rgba(255,255,255,0.95)]">
           <div className="flex flex-wrap items-center justify-between gap-2.5 pb-3.5 border-b border-[#639CC5]/20">
             <div className="flex items-center gap-2">
@@ -619,7 +701,6 @@ export default function AdminDashboardPage() {
           </div>
         </div>
 
-        {/* Right Rail: CMS Modules + Directory */}
         <div className="lg:col-span-5 space-y-4 min-w-0">
           <div className="rounded-3xl border border-white/85 bg-white/82 backdrop-blur-xl p-5 shadow-[0_16px_36px_-24px_rgba(3,32,61,0.28),inset_0_1px_0_rgba(255,255,255,0.95)]">
             <h2 className="text-sm font-extrabold text-[#03203D] mb-3.5">

@@ -16,6 +16,7 @@ import {
   Phone,
   Mail,
   Clock,
+  Sparkles,
 } from "lucide-react";
 import {
   DEFAULT_WEBSITE_SETTINGS,
@@ -25,12 +26,61 @@ import {
 
 type SettingsTab = "all" | "identity" | "reach";
 
+const SYNTHBIT_SOCIAL_URLS = {
+  facebook: "https://www.facebook.com/synthbittechnologies/",
+  instagram:
+    "https://www.instagram.com/synthbit?utm_source=ig_web_button_share_sheet&cnvx=ZDNlZDc0MzIxNw%3D%3D",
+  tiktok: "https://www.tiktok.com/@synthbit.group",
+} as const;
+
+type EditableWebsiteSettings = Omit<WebsiteSettings, "socials"> & {
+  socials: {
+    facebook: string;
+    instagram: string;
+    tiktok: string;
+  };
+};
+
+function sanitizeSocials(
+  raw?: Partial<Record<string, unknown>> | null
+): EditableWebsiteSettings["socials"] {
+  const facebook =
+    typeof raw?.facebook === "string" && raw.facebook.trim()
+      ? raw.facebook.trim()
+      : SYNTHBIT_SOCIAL_URLS.facebook;
+  const instagram =
+    typeof raw?.instagram === "string" && raw.instagram.trim()
+      ? raw.instagram.trim()
+      : SYNTHBIT_SOCIAL_URLS.instagram;
+  const tiktok =
+    typeof raw?.tiktok === "string" && raw.tiktok.trim()
+      ? raw.tiktok.trim()
+      : SYNTHBIT_SOCIAL_URLS.tiktok;
+
+  return { facebook, instagram, tiktok };
+}
+
+function toEditableSettings(
+  raw: Partial<WebsiteSettings>
+): EditableWebsiteSettings {
+  const merged = mergeWebsiteSettings(raw);
+  return {
+    brand: merged.brand,
+    contact: merged.contact,
+    seo: {
+      ...merged.seo,
+      ogImageUrl: "",
+    },
+    socials: sanitizeSocials(raw.socials ?? merged.socials),
+  };
+}
+
 export default function WebsiteSettingsPage() {
-  const [settings, setSettings] = useState<WebsiteSettings>(
-    DEFAULT_WEBSITE_SETTINGS
+  const [settings, setSettings] = useState<EditableWebsiteSettings>(() =>
+    toEditableSettings(DEFAULT_WEBSITE_SETTINGS)
   );
   const [savedSnapshot, setSavedSnapshot] = useState<string>(() =>
-    JSON.stringify(DEFAULT_WEBSITE_SETTINGS)
+    JSON.stringify(toEditableSettings(DEFAULT_WEBSITE_SETTINGS))
   );
   const [activeTab, setActiveTab] = useState<SettingsTab>("all");
   const [previewOpen, setPreviewOpen] = useState(false);
@@ -49,9 +99,9 @@ export default function WebsiteSettingsPage() {
         if (!active) return;
         const payload = data?.payload ?? data;
         if (payload && typeof payload === "object") {
-          const merged = mergeWebsiteSettings(payload);
-          setSettings(merged);
-          setSavedSnapshot(JSON.stringify(merged));
+          const next = toEditableSettings(payload);
+          setSettings(next);
+          setSavedSnapshot(JSON.stringify(next));
         }
       })
       .catch(() => {
@@ -71,8 +121,8 @@ export default function WebsiteSettingsPage() {
   );
 
   const updateField = <
-    S extends keyof WebsiteSettings,
-    F extends keyof WebsiteSettings[S]
+    S extends keyof EditableWebsiteSettings,
+    F extends keyof EditableWebsiteSettings[S]
   >(
     section: S,
     field: F,
@@ -87,16 +137,44 @@ export default function WebsiteSettingsPage() {
     }));
   };
 
+  const handleFillSynthbitSocials = () => {
+    setSettings((prev) => ({
+      ...prev,
+      socials: {
+        facebook: SYNTHBIT_SOCIAL_URLS.facebook,
+        instagram: SYNTHBIT_SOCIAL_URLS.instagram,
+        tiktok: SYNTHBIT_SOCIAL_URLS.tiktok,
+      },
+    }));
+    setMessage({
+      type: "success",
+      text: "Filled SynthBit Facebook, Instagram, and TikTok URLs. Click Publish Changes to save.",
+    });
+  };
+
   const handlePublish = async () => {
     setSaving(true);
     setMessage(null);
     try {
+      const cleanPayload: EditableWebsiteSettings = {
+        ...settings,
+        seo: {
+          ...settings.seo,
+          ogImageUrl: "",
+        },
+        socials: {
+          facebook: settings.socials.facebook.trim(),
+          instagram: settings.socials.instagram.trim(),
+          tiktok: settings.socials.tiktok.trim(),
+        },
+      };
+
       const res = await fetch("/api/admin/settings", {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           key: "website-settings",
-          payload: settings,
+          payload: cleanPayload,
         }),
       });
       if (!res.ok) throw new Error("Failed to save settings");
@@ -104,8 +182,8 @@ export default function WebsiteSettingsPage() {
       const savedPayload = data?.payload ?? data;
       const nextSettings =
         savedPayload && typeof savedPayload === "object"
-          ? mergeWebsiteSettings(savedPayload)
-          : settings;
+          ? toEditableSettings(savedPayload)
+          : cleanPayload;
       setSettings(nextSettings);
       setSavedSnapshot(JSON.stringify(nextSettings));
       setMessage({ type: "success", text: "Website settings published." });
@@ -373,24 +451,34 @@ export default function WebsiteSettingsPage() {
         {showReach && (
           <section className={glassCardClass}>
             <div className="absolute inset-x-0 top-0 h-[3px] bg-gradient-to-r from-[#03203D] via-[#639CC5] to-transparent opacity-80" />
-            <div className="flex items-center gap-3 pb-3 border-b border-[#03203D]/12">
-              <span className="flex h-10 w-10 items-center justify-center rounded-2xl bg-[#03203D] text-white shadow-sm">
-                <Share2 className="h-4 w-4" />
-              </span>
-              <div>
-                <h2 className="text-base font-extrabold text-[#021528]">
-                  Social Media Links
-                </h2>
-                <p className="text-xs font-semibold text-[#03203D]/70">
-                  Official brand profile URLs
-                </p>
+            <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-[#03203D]/12">
+              <div className="flex items-center gap-3">
+                <span className="flex h-10 w-10 items-center justify-center rounded-2xl bg-[#03203D] text-white shadow-sm">
+                  <Share2 className="h-4 w-4" />
+                </span>
+                <div>
+                  <h2 className="text-base font-extrabold text-[#021528]">
+                    Social Media Links
+                  </h2>
+                  <p className="text-xs font-semibold text-[#03203D]/70">
+                    Official Facebook, Instagram &amp; TikTok URLs
+                  </p>
+                </div>
               </div>
+              <button
+                type="button"
+                onClick={handleFillSynthbitSocials}
+                className="inline-flex items-center gap-1.5 rounded-lg border border-[#639CC5]/50 bg-white/90 px-2.5 py-1.5 text-[11px] font-bold text-[#03203D] hover:bg-[#03203D] hover:text-white transition cursor-pointer"
+              >
+                <Sparkles className="h-3 w-3" />
+                <span>Fill SynthBit URLs</span>
+              </button>
             </div>
             <div>
               <label className={labelClass}>Facebook URL</label>
               <input
                 type="url"
-                placeholder="https://facebook.com/synthbit"
+                placeholder={SYNTHBIT_SOCIAL_URLS.facebook}
                 className={inputClass}
                 value={settings.socials.facebook}
                 onChange={(e) =>
@@ -402,7 +490,7 @@ export default function WebsiteSettingsPage() {
               <label className={labelClass}>Instagram URL</label>
               <input
                 type="url"
-                placeholder="https://instagram.com/synthbit"
+                placeholder={SYNTHBIT_SOCIAL_URLS.instagram}
                 className={inputClass}
                 value={settings.socials.instagram}
                 onChange={(e) =>
@@ -414,23 +502,11 @@ export default function WebsiteSettingsPage() {
               <label className={labelClass}>TikTok URL</label>
               <input
                 type="url"
-                placeholder="https://tiktok.com/@synthbit"
+                placeholder={SYNTHBIT_SOCIAL_URLS.tiktok}
                 className={inputClass}
                 value={settings.socials.tiktok}
                 onChange={(e) =>
                   updateField("socials", "tiktok", e.target.value)
-                }
-              />
-            </div>
-            <div>
-              <label className={labelClass}>LinkedIn URL</label>
-              <input
-                type="url"
-                placeholder="https://linkedin.com/company/synthbit"
-                className={inputClass}
-                value={settings.socials.linkedin}
-                onChange={(e) =>
-                  updateField("socials", "linkedin", e.target.value)
                 }
               />
             </div>
@@ -449,7 +525,7 @@ export default function WebsiteSettingsPage() {
                   Default SEO &amp; Metadata
                 </h2>
                 <p className="text-xs font-semibold text-[#03203D]/70">
-                  Search titles, descriptions &amp; share preview
+                  Search titles &amp; descriptions
                 </p>
               </div>
             </div>
@@ -472,18 +548,6 @@ export default function WebsiteSettingsPage() {
                 value={settings.seo.defaultMetaDescription}
                 onChange={(e) =>
                   updateField("seo", "defaultMetaDescription", e.target.value)
-                }
-              />
-            </div>
-            <div>
-              <label className={labelClass}>Open Graph Image URL</label>
-              <input
-                type="url"
-                placeholder="https://synthbitgroup.com/og-image.png"
-                className={inputClass}
-                value={settings.seo.ogImageUrl}
-                onChange={(e) =>
-                  updateField("seo", "ogImageUrl", e.target.value)
                 }
               />
             </div>
@@ -551,7 +615,6 @@ export default function WebsiteSettingsPage() {
                     ["Facebook", settings.socials.facebook],
                     ["Instagram", settings.socials.instagram],
                     ["TikTok", settings.socials.tiktok],
-                    ["LinkedIn", settings.socials.linkedin],
                   ] as const
                 )
                   .filter(([, url]) => Boolean(url?.trim()))
@@ -573,10 +636,10 @@ export default function WebsiteSettingsPage() {
               </div>
             </div>
 
-            {/* Search / OG Snippet Mock */}
+            {/* Search Snippet Mock */}
             <div className="rounded-2xl border border-[#639CC5]/35 bg-white p-5 shadow-sm space-y-2">
               <div className="text-[11px] font-extrabold uppercase tracking-widest text-[#639CC5]">
-                Search &amp; Social Snippet
+                Search Snippet
               </div>
               <div className="text-sm font-bold text-[#0b4375]">
                 {settings.seo.defaultMetaTitle}
@@ -584,15 +647,6 @@ export default function WebsiteSettingsPage() {
               <p className="text-xs font-medium leading-relaxed text-[#03203D]/85">
                 {settings.seo.defaultMetaDescription}
               </p>
-              {settings.seo.ogImageUrl && (
-                <div className="pt-2">
-                  <img
-                    src={settings.seo.ogImageUrl}
-                    alt="Open Graph preview"
-                    className="h-36 w-full rounded-xl object-cover border border-slate-200"
-                  />
-                </div>
-              )}
             </div>
           </div>
         </div>

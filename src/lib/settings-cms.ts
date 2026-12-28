@@ -15,7 +15,6 @@ export interface WebsiteSettings {
     facebook: string;
     instagram: string;
     tiktok: string;
-    linkedin: string;
   };
   seo: {
     defaultMetaTitle: string;
@@ -23,6 +22,8 @@ export interface WebsiteSettings {
     ogImageUrl: string;
   };
 }
+
+export type SocialLinksCms = WebsiteSettings["socials"];
 
 export const DEFAULT_WEBSITE_SETTINGS: WebsiteSettings = {
   brand: {
@@ -40,9 +41,8 @@ export const DEFAULT_WEBSITE_SETTINGS: WebsiteSettings = {
   },
   socials: {
     facebook: "",
-    instagram: "",
+    instagram: "https://www.instagram.com/synthbit",
     tiktok: "",
-    linkedin: "",
   },
   seo: {
     defaultMetaTitle:
@@ -53,13 +53,55 @@ export const DEFAULT_WEBSITE_SETTINGS: WebsiteSettings = {
   },
 };
 
+export function sanitizeSocialUrl(raw: unknown): string {
+  if (typeof raw !== "string") return "";
+  const trimmed = raw.trim();
+  if (!trimmed) return "";
+
+  const withProtocol = /^https?:\/\//i.test(trimmed)
+    ? trimmed
+    : `https://${trimmed}`;
+
+  try {
+    const parsed = new URL(withProtocol);
+    if (parsed.protocol !== "https:" && parsed.protocol !== "http:") {
+      return "";
+    }
+    return parsed.toString();
+  } catch {
+    return "";
+  }
+}
+
+export function normalizeSocialLinks(
+  raw?: Partial<SocialLinksCms> | null,
+  fallback: SocialLinksCms = DEFAULT_WEBSITE_SETTINGS.socials
+): SocialLinksCms {
+  const obj = raw && typeof raw === "object" ? raw : {};
+
+  return {
+    facebook:
+      "facebook" in obj
+        ? sanitizeSocialUrl(obj.facebook)
+        : sanitizeSocialUrl(fallback.facebook),
+    instagram:
+      "instagram" in obj
+        ? sanitizeSocialUrl(obj.instagram)
+        : sanitizeSocialUrl(fallback.instagram),
+    tiktok:
+      "tiktok" in obj
+        ? sanitizeSocialUrl(obj.tiktok)
+        : sanitizeSocialUrl(fallback.tiktok),
+  };
+}
+
 export function mergeWebsiteSettings(
   partial?: Partial<WebsiteSettings> | null
 ): WebsiteSettings {
   return {
     brand: { ...DEFAULT_WEBSITE_SETTINGS.brand, ...(partial?.brand ?? {}) },
     contact: { ...DEFAULT_WEBSITE_SETTINGS.contact, ...(partial?.contact ?? {}) },
-    socials: { ...DEFAULT_WEBSITE_SETTINGS.socials, ...(partial?.socials ?? {}) },
+    socials: normalizeSocialLinks(partial?.socials, DEFAULT_WEBSITE_SETTINGS.socials),
     seo: { ...DEFAULT_WEBSITE_SETTINGS.seo, ...(partial?.seo ?? {}) },
   };
 }
