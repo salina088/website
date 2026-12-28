@@ -1,37 +1,45 @@
 import { NextRequest, NextResponse } from "next/server";
+import { revalidatePath } from "next/cache";
 import mongoose from "mongoose";
-import { AboutPageModel, getAboutContent } from "../../../lib/aboutcontent";
 
-async function connectDb() {
-  if (mongoose.connection.readyState >= 1) return;
-  const uri = process.env.MONGODB_URI;
-  if (!uri) throw new Error("MONGODB_URI is not configured");
-  await mongoose.connect(uri);
+export const dynamic = "force-dynamic";
+export const revalidate = 0;
+
+const COLLECTION = "abouts";
+const FILTER = { key: "about-page" };
+
+declare global {
+  // eslint-disable-next-line no-var
+  var __mongooseAboutConn: Promise<typeof mongoose> | undefined;
 }
 
-function cleanSection(input: unknown, fallback: unknown) {
-  if (input === undefined || input === null) return fallback;
-  if (Array.isArray(input)) return input;
-  if (typeof input === "object") {
-    const copy = { ...(input as Record<string, unknown>) };
-    delete copy._id;
-    delete copy.__v;
-    delete copy.key;
-    delete copy.createdAt;
-    delete copy.updatedAt;
-    return copy;
+async function connectMongo() {
+  if (mongoose.connection.readyState === 1) return mongoose;
+  const uri = process.env.MONGODB_URI;
+  if (!uri) throw new Error("MONGODB_URI is missing in environment variables.");
+  if (!global.__mongooseAboutConn) {
+    global.__mongooseAboutConn = mongoose.connect(uri);
   }
-  return fallback;
+  return global.__mongooseAboutConn;
 }
 
 export async function GET() {
   try {
-    const about = await getAboutContent();
-    return NextResponse.json({ success: true, about });
-  } catch (err) {
-    console.error("GET /api/about error:", err);
+    await connectMongo();
+    const db = mongoose.connection.db;
+    if (!db) throw new Error("Database handle unavailable.");
+
+    const about = await db.collection(COLLECTION).findOne(FILTER);
     return NextResponse.json(
-      { success: false, message: "Failed to load About content." },
+      { success: true, about: about ?? null },
+      { headers: { "Cache-Control": "no-store, no-cache, must-revalidate" } }
+    );
+  } catch (err) {
+    return NextResponse.json(
+      {
+        success: false,
+        message: err instanceof Error ? err.message : "Failed to fetch About content.",
+      },
       { status: 500 }
     );
   }
@@ -39,32 +47,48 @@ export async function GET() {
 
 export async function PUT(req: NextRequest) {
   try {
-    await connectDb();
-    const body = (await req.json()) as Record<string, unknown>;
+    const raw = (await req.json()) as Record<string, unknown>;
+    await connectMongo();
+    const db = mongoose.connection.db;
+    if (!db) throw new Error("Database handle unavailable.");
 
-    const updated = await AboutPageModel.findOneAndUpdate(
-      { key: "default" } as never,
+    const { _id: _ignored, ...cleanBody } = raw as Record<string, unknown> & {
+      _id?: unknown;
+    };
+    void _ignored;
+
+    const result = await db.collection(COLLECTION).findOneAndUpdate(
+      FILTER,
       {
         $set: {
-          key: "default",
-          hero: cleanSection(body?.hero, {}),
-          features: cleanSection(body?.features, []),
-          overview: cleanSection(body?.overview, {}),
-          goals: cleanSection(body?.goals, []),
-          values: cleanSection(body?.values, []),
-          milestones: cleanSection(body?.milestones, {}),
-          culture: cleanSection(body?.culture, {}),
-          cta: cleanSection(body?.cta, {}),
+          ...cleanBody,
+          key: "about-page",
+          updatedAt: new Date(),
         },
       },
-      { upsert: true, new: true, runValidators: true }
-    ).lean();
+      { upsert: true, returnDocument: "after" }
+    );
 
-    return NextResponse.json({ success: true, about: updated });
-  } catch (err) {
-    console.error("PUT /api/about error:", err);
+    const savedDoc =
+      (result as { value?: unknown } | null)?.value ?? result ?? null;
+
+    revalidatePath("/about", "page");
+    revalidatePath("/admin/dashboard/about", "page");
+
     return NextResponse.json(
-      { success: false, message: "Failed to save About content." },
+      {
+        success: true,
+        about: savedDoc,
+        message: "About Us changes published to MongoDB.",
+      },
+      { headers: { "Cache-Control": "no-store, no-cache, must-revalidate" } }
+    );
+  } catch (err) {
+    return NextResponse.json(
+      {
+        success: false,
+        message: err instanceof Error ? err.message : "Failed to save About content.",
+      },
       { status: 500 }
     );
   }

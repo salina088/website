@@ -1,7 +1,67 @@
-import { trainingData } from "../../data/training";
+"use client";
 
-export function TrainingShowcase() {
+import { useEffect, useState } from "react";
+import { trainingData } from "../../data/training";
+import type { LearningStudioContent } from "../../lib/enrollmentsContent.shared";
+
+const DEFAULT_STUDIO_IMAGE = "/images/training/lecture.jpg";
+
+function pickText(value: string | undefined, fallback: string): string {
+  const trimmed = value?.trim();
+  return trimmed ? trimmed : fallback;
+}
+
+function resolveStudioImageUrl(rawUrl?: string): string {
+  const trimmed = rawUrl?.trim();
+  if (!trimmed) return DEFAULT_STUDIO_IMAGE;
+
+  const normalized = trimmed.replace(/\\/g, "/");
+
+  if (normalized.includes("/images/training/")) {
+    return normalized.slice(normalized.indexOf("/images/training/"));
+  }
+
+  if (
+    normalized.startsWith("/") ||
+    normalized.startsWith("https://") ||
+    normalized.startsWith("http://")
+  ) {
+    return normalized;
+  }
+
+  return `/${normalized.replace(/^\/+/, "")}`;
+}
+
+export function TrainingShowcase({
+  content,
+}: {
+  content?: Partial<LearningStudioContent>;
+}) {
   const { showcase } = trainingData;
+
+  const rawEyebrow = pickText(content?.eyebrow, showcase.kicker);
+  const kicker = rawEyebrow.replace(/^[\[\s✳]+|[\]\s]+$/g, "").trim() || showcase.kicker;
+  const title = pickText(content?.heading, showcase.title);
+  const description = pickText(content?.description, showcase.description);
+
+  const resolvedSrc = resolveStudioImageUrl(content?.imageUrl);
+  const [imgSrc, setImgSrc] = useState(resolvedSrc);
+
+  useEffect(() => {
+    setImgSrc(resolvedSrc);
+  }, [resolvedSrc]);
+
+  const pillars =
+    Array.isArray(content?.items) && content.items.length > 0
+      ? content.items.map((item, idx) => {
+          const fallback = showcase.pillars[idx];
+          return {
+            num: pickText(item.key, fallback?.num || String(idx + 1)),
+            label: pickText(item.title, fallback?.label || ""),
+            detail: pickText(item.description, fallback?.detail || ""),
+          };
+        })
+      : showcase.pillars;
 
   return (
     <section className="relative overflow-hidden border-b border-[#a9c4e3]/40 bg-gradient-to-b from-[#ffffff] via-[#f7f8fb] to-[#eef4fc]/55 py-16 sm:py-24">
@@ -12,8 +72,13 @@ export function TrainingShowcase() {
           <div className="lg:col-span-6">
             <div className="overflow-hidden rounded-3xl border border-[#83a9d7]/55 bg-[#ffffff] p-2.5 shadow-[0_20px_50px_rgba(16,36,61,0.09)]">
               <img
-                src="/images/training/lecture.jpg"
+                src={imgSrc}
                 alt={showcase.imageAlt}
+                onError={() => {
+                  if (imgSrc !== DEFAULT_STUDIO_IMAGE) {
+                    setImgSrc(DEFAULT_STUDIO_IMAGE);
+                  }
+                }}
                 className="h-72 w-full rounded-2xl border border-[#dce5f1] bg-[#eef4fc] object-cover sm:h-96"
               />
             </div>
@@ -21,20 +86,20 @@ export function TrainingShowcase() {
 
           <div className="space-y-6 lg:col-span-6">
             <div>
-              <p className="inline-flex items-center gap-1.5 font-mono text-xs font-semibold tracking-[0.2em] text-[#537ca9] uppercase">
-                <span className="text-[#3569a6]">✳</span>
-                <span>{showcase.kicker}</span>
-              </p>
-              <h2 className="mt-2 font-[family-name:var(--font-heading)] text-3xl font-bold tracking-tight text-[#10243d] sm:text-4xl">
-                {showcase.title}
+              <span className="inline-flex items-center gap-1.5 rounded-full border border-[#b9d2ec] bg-white px-3.5 py-1 text-xs font-semibold tracking-wider text-[#265685] uppercase shadow-[0_4px_14px_rgba(22,70,118,0.06)]">
+                <span className="h-1.5 w-1.5 rounded-full bg-[#164676]" />
+                <span>{kicker}</span>
+              </span>
+              <h2 className="mt-3 font-[family-name:var(--font-heading)] text-3xl font-bold tracking-tight text-[#10243d] sm:text-4xl">
+                {title}
               </h2>
               <p className="mt-3 text-sm leading-relaxed text-[#64758a] sm:text-base">
-                {showcase.description}
+                {description}
               </p>
             </div>
 
             <div className="space-y-3.5">
-              {showcase.pillars.map((pillar) => (
+              {pillars.map((pillar) => (
                 <div
                   key={pillar.num}
                   className="group flex items-start gap-4 rounded-2xl border border-[#83a9d7]/45 bg-[#ffffff] p-4 shadow-[0_12px_32px_rgba(16,36,61,0.06)] transition-all duration-200 hover:-translate-y-0.5 hover:border-[#3569a6]/65 hover:shadow-[0_18px_40px_rgba(16,36,61,0.11)]"

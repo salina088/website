@@ -1,15 +1,17 @@
 "use client";
 
-import React, { useCallback, useEffect, useMemo, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import {
   Award,
-  CheckCircle2,
-  Compass,
+  Check,
+  Eye,
+  EyeOff,
   ExternalLink,
   Flag,
   Layers,
   Megaphone,
+  Pencil,
   Plus,
   RefreshCw,
   RotateCcw,
@@ -17,22 +19,78 @@ import {
   Sparkles,
   Trash2,
   Users,
+  X,
 } from "lucide-react";
 
 type SectionTab =
   | "hero"
   | "overview"
-  | "goals"
   | "values"
   | "milestones"
   | "culture"
   | "cta";
+
+interface PublishToastState {
+  id: number;
+  title: string;
+  description: string;
+  tone: "success" | "error";
+}
+
+function PublishButtonToast({
+  toast,
+  onDismiss,
+}: {
+  toast: PublishToastState | null;
+  onDismiss: () => void;
+}) {
+  if (!toast) return null;
+
+  const isError = toast.tone === "error";
+
+  return (
+    <div
+      role={isError ? "alert" : "status"}
+      aria-live="polite"
+      className={`absolute right-0 bottom-full z-40 mb-2.5 flex w-80 max-w-[calc(100vw-2rem)] items-start gap-3 rounded-xl border px-4 py-3 shadow-[0_10px_28px_rgba(3,32,61,0.18)] ${
+        isError
+          ? "border-rose-300 border-l-4 border-l-[#DC2626] bg-[#FBEAEA] text-[#111827]"
+          : "border-[#86EFAC] border-l-4 border-l-[#15803D] bg-[#E6F2E8] text-[#111827]"
+      }`}
+    >
+      <span
+        className={`mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-white ${
+          isError ? "bg-[#DC2626]" : "bg-[#15803D]"
+        }`}
+      >
+        {isError ? (
+          <X className="h-3 w-3 stroke-[3]" />
+        ) : (
+          <Check className="h-3 w-3 stroke-[3]" />
+        )}
+      </span>
+      <div className="min-w-0 flex-1">
+        <p className="text-xs font-bold leading-snug">{toast.title}</p>
+        <p className="mt-0.5 text-xs leading-snug text-[#1F2937]">{toast.description}</p>
+      </div>
+      <button
+        type="button"
+        onClick={onDismiss}
+        aria-label="Dismiss notification"
+        className="rounded p-0.5 text-[#111827]/75 transition hover:bg-black/5 hover:text-[#111827]"
+      >
+        <X className="h-3.5 w-3.5 stroke-[2.5]" />
+      </button>
+    </div>
+  );
+}
 
 interface GoalItem {
   id: string;
   icon: "target" | "eye";
   title: string;
   description: string;
+  image?: string;
 }
 
 interface ValueItem {
@@ -47,6 +105,7 @@ interface MilestoneItem {
   year: string;
   title: string;
   description: string;
+  image?: string;
 }
 
 interface CultureHighlight {
@@ -73,6 +132,7 @@ interface AboutPayload {
     highlightLine: string;
     lineFour: string;
     description: string;
+    image?: string;
   };
   overview: {
     badge: string;
@@ -81,6 +141,7 @@ interface AboutPayload {
     image: string;
   };
   goals: GoalItem[];
+  goalsSection: ImageSlot;
   values: {
     badge: string;
     title: string;
@@ -115,6 +176,55 @@ interface AboutPayload {
   };
 }
 
+type EditTarget =
+  | { kind: "hero" }
+  | { kind: "overview" }
+  | { kind: "goalsSection" }
+  | { kind: "goal"; index: number; isNew?: boolean }
+  | { kind: "valuesMeta" }
+  | { kind: "valueItem"; index: number; isNew?: boolean }
+  | { kind: "milestonesMeta" }
+  | { kind: "milestoneItem"; index: number; isNew?: boolean }
+  | { kind: "cultureMeta" }
+  | { kind: "cultureImage"; slot: "tall" | "topRight" | "bottomRight" }
+  | { kind: "cultureHighlight"; index: number; isNew?: boolean }
+  | { kind: "cta" }
+  | null;
+
+const DEFAULT_MILESTONES: MilestoneItem[] = [
+  {
+    id: "m-1",
+    year: "2024",
+    title: "Company Founded",
+    description: "Established to transform digital experiences.",
+  },
+  {
+    id: "m-2",
+    year: "2025",
+    title: "First Major Client",
+    description: "Delivered end-to-end platform architecture.",
+  },
+  {
+    id: "m-3",
+    year: "2025",
+    title: "Global Expansion",
+    description: "Opened offices in Europe and Asia to serve international clients.",
+  },
+  {
+    id: "m-4",
+    year: "2025",
+    title: "Industry Recognition",
+    description: "Named 'Best Software Development Company' by Tech Weekly.",
+  },
+];
+
+const DEFAULT_CULTURE_HIGHLIGHTS: CultureHighlight[] = [
+  { id: "h-1", emoji: "🏆", label: "Excellence in everything we do" },
+  { id: "h-2", emoji: "🤝", label: "Collaborative & supportive environment" },
+  { id: "h-3", emoji: "🚀", label: "Ownership & continuous learning" },
+  { id: "h-4", emoji: "🔒", label: "Security & quality by default" },
+];
+
 const DEFAULT_ABOUT: AboutPayload = {
   hero: {
     badge: "ABOUT SYNTHBIT",
@@ -124,6 +234,7 @@ const DEFAULT_ABOUT: AboutPayload = {
     lineFour: "Transformation.",
     description:
       "Syntbit Technology Pvt. Ltd. is a technology company delivering innovative IT services, custom software development, AI integration, and digital solutions.",
+    image: "/images/about/Collaborate.jpg",
   },
   overview: {
     badge: "WHO WE ARE",
@@ -132,6 +243,10 @@ const DEFAULT_ABOUT: AboutPayload = {
       "Syntbit Technology Pvt. Ltd. is a team of passionate engineers, designers, and problem-solvers committed to reliable digital solutions.",
     image: "/images/about/Collaborate.jpg",
   },
+  goalsSection: {
+    src: "/images/about/Collaborate.jpg",
+    alt: "Team collaborating in office",
+  },
   goals: [
     {
       id: "vision",
@@ -139,6 +254,7 @@ const DEFAULT_ABOUT: AboutPayload = {
       title: "Our Vision",
       description:
         "To be a leading global technology partner, recognized for innovation, excellence, and positive impact.",
+      image: "",
     },
     {
       id: "mission",
@@ -146,6 +262,7 @@ const DEFAULT_ABOUT: AboutPayload = {
       title: "Our Mission",
       description:
         "To deliver innovative, reliable, and scalable technology solutions that create real value.",
+      image: "",
     },
   ],
   values: {
@@ -163,10 +280,7 @@ const DEFAULT_ABOUT: AboutPayload = {
     badge: "OUR JOURNEY",
     title: "Key Milestones",
     subtitle: "A timeline of our growth and achievements.",
-    items: [
-      { id: "m-1", year: "2024", title: "Company Founded", description: "Established to transform digital experiences." },
-      { id: "m-2", year: "2025", title: "First Major Client", description: "Delivered end-to-end platform architecture." },
-    ],
+    items: DEFAULT_MILESTONES,
   },
   culture: {
     badge: "OUR CULTURE",
@@ -175,10 +289,7 @@ const DEFAULT_ABOUT: AboutPayload = {
     titleEnd: ", Built for What Comes Next",
     description:
       "Great software starts with trust, open collaboration, and deep engineering discipline.",
-    highlights: [
-      { id: "h-1", emoji: "🏆", label: "Excellence in everything we do" },
-      { id: "h-2", emoji: "🤝", label: "Collaborative & supportive environment" },
-    ],
+    highlights: DEFAULT_CULTURE_HIGHLIGHTS,
     images: {
       tall: { src: "/images/about/engineer.jpg", alt: "Engineers collaborating" },
       topRight: { src: "/images/about/product.jpg", alt: "Product design review" },
@@ -202,24 +313,55 @@ const TABS: Array<{
 }> = [
   { id: "hero", label: "Hero", icon: Sparkles },
   { id: "overview", label: "Overview", icon: Layers },
-  { id: "goals", label: "Goals", icon: Compass },
   { id: "values", label: "Values", icon: Award },
   { id: "milestones", label: "Milestones", icon: Flag },
   { id: "culture", label: "Culture", icon: Users },
   { id: "cta", label: "CTA", icon: Megaphone },
 ];
 
+function clonePayload(payload: AboutPayload): AboutPayload {
+  return JSON.parse(JSON.stringify(payload)) as AboutPayload;
+}
+
 function stripTrailingArrow(label: string): string {
   return label.replace(/\s*(?:->|→|⟶|➔)\s*$/u, "").trim();
+}
+
+function topUpMilestones(items?: MilestoneItem[]): MilestoneItem[] {
+  const list = Array.isArray(items) && items.length > 0 ? [...items] : [...DEFAULT_MILESTONES];
+  for (const def of DEFAULT_MILESTONES) {
+    if (list.length >= 4) break;
+    const exists = list.some(
+      (it) => it.id === def.id || it.title.trim().toLowerCase() === def.title.toLowerCase()
+    );
+    if (!exists) list.push({ ...def });
+  }
+  return list;
+}
+
+function topUpHighlights(items?: CultureHighlight[]): CultureHighlight[] {
+  const list =
+    Array.isArray(items) && items.length > 0
+      ? [...items]
+      : [...DEFAULT_CULTURE_HIGHLIGHTS];
+  for (const def of DEFAULT_CULTURE_HIGHLIGHTS) {
+    if (list.length >= 4) break;
+    const exists = list.some(
+      (it) => it.id === def.id || it.label.trim().toLowerCase() === def.label.toLowerCase()
+    );
+    if (!exists) list.push({ ...def });
+  }
+  return list;
 }
 
 function normalizePayload(raw: Record<string, unknown>): AboutPayload {
   const hero = (raw.hero as Partial<AboutPayload["hero"]>) ?? {};
   const overview = (raw.overview as Partial<AboutPayload["overview"]>) ?? {};
+  const goalsSection = (raw.goalsSection as Partial<ImageSlot>) ?? {};
   const values = (raw.values as Partial<AboutPayload["values"]>) ?? {};
   const milestones = (raw.milestones as Partial<AboutPayload["milestones"]>) ?? {};
   const culture = (raw.culture as Partial<AboutPayload["culture"]>) ?? {};
-  const cta = (raw.cta as Partial<AboutPayload["cta"]>) ?? {};
+  const cta = (raw.cta as Partial<AboutPayload["cta"] & { image?: string }>) ?? {};
 
   const goals: GoalItem[] =
     Array.isArray(raw.goals) && raw.goals.length > 0
@@ -230,13 +372,22 @@ function normalizePayload(raw: Record<string, unknown>): AboutPayload {
             icon: rec.icon === "eye" ? "eye" : "target",
             title: typeof rec.title === "string" ? rec.title : "",
             description: typeof rec.description === "string" ? rec.description : "",
+            image: typeof rec.image === "string" ? rec.image : "",
           };
         })
       : DEFAULT_ABOUT.goals;
 
   return {
-    hero: { ...DEFAULT_ABOUT.hero, ...hero },
+    hero: {
+      ...DEFAULT_ABOUT.hero,
+      ...hero,
+      image: typeof hero.image === "string" ? hero.image : DEFAULT_ABOUT.hero.image,
+    },
     overview: { ...DEFAULT_ABOUT.overview, ...overview },
+    goalsSection: {
+      src: typeof goalsSection.src === "string" ? goalsSection.src : DEFAULT_ABOUT.goalsSection.src,
+      alt: typeof goalsSection.alt === "string" ? goalsSection.alt : DEFAULT_ABOUT.goalsSection.alt,
+    },
     goals,
     values: {
       ...DEFAULT_ABOUT.values,
@@ -249,18 +400,12 @@ function normalizePayload(raw: Record<string, unknown>): AboutPayload {
     milestones: {
       ...DEFAULT_ABOUT.milestones,
       ...milestones,
-      items:
-        Array.isArray(milestones.items) && milestones.items.length > 0
-          ? (milestones.items as MilestoneItem[])
-          : DEFAULT_ABOUT.milestones.items,
+      items: topUpMilestones(milestones.items),
     },
     culture: {
       ...DEFAULT_ABOUT.culture,
       ...culture,
-      highlights:
-        Array.isArray(culture.highlights) && culture.highlights.length > 0
-          ? (culture.highlights as CultureHighlight[])
-          : DEFAULT_ABOUT.culture.highlights,
+      highlights: topUpHighlights(culture.highlights),
       images: {
         tall: { ...DEFAULT_ABOUT.culture.images.tall, ...(culture.images?.tall ?? {}) },
         topRight: { ...DEFAULT_ABOUT.culture.images.topRight, ...(culture.images?.topRight ?? {}) },
@@ -271,8 +416,10 @@ function normalizePayload(raw: Record<string, unknown>): AboutPayload {
       },
     },
     cta: {
-      ...DEFAULT_ABOUT.cta,
-      ...cta,
+      badge: typeof cta.badge === "string" ? cta.badge : DEFAULT_ABOUT.cta.badge,
+      title: typeof cta.title === "string" ? cta.title : DEFAULT_ABOUT.cta.title,
+      description:
+        typeof cta.description === "string" ? cta.description : DEFAULT_ABOUT.cta.description,
       primaryButton: {
         label: stripTrailingArrow(
           cta.primaryButton?.label || DEFAULT_ABOUT.cta.primaryButton.label
@@ -287,61 +434,209 @@ function normalizePayload(raw: Record<string, unknown>): AboutPayload {
   };
 }
 
+async function uploadViaApiRoute(file: File, folder = "synthbit/about"): Promise<string> {
+  const body = new FormData();
+  body.append("file", file);
+  body.append("folder", folder);
+
+  const res = await fetch("/api/upload", {
+    method: "POST",
+    credentials: "include",
+    body,
+  });
+  const data = (await res.json().catch(() => ({}))) as Record<string, unknown>;
+  const nested = (data?.data as Record<string, unknown> | undefined) ?? undefined;
+  const uploadedUrl =
+    data?.url || data?.secure_url || nested?.url || nested?.secure_url;
+  if (!res.ok || !uploadedUrl) {
+    throw new Error(
+      typeof data?.message === "string" ? data.message : `Upload failed (${res.status}).`
+    );
+  }
+  return String(uploadedUrl);
+}
+
 export default function AdminAboutDashboardPage() {
   const [activeTab, setActiveTab] = useState<SectionTab>("hero");
-  const [form, setForm] = useState<AboutPayload>(DEFAULT_ABOUT);
-  const [savedSnapshot, setSavedSnapshot] = useState<AboutPayload>(DEFAULT_ABOUT);
+  const [showPreview, setShowPreview] = useState(true);
+  const [form, setForm] = useState<AboutPayload>(() => clonePayload(DEFAULT_ABOUT));
+  const [draft, setDraft] = useState<AboutPayload>(() => clonePayload(DEFAULT_ABOUT));
+  const [editTarget, setEditTarget] = useState<EditTarget>(null);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [toast, setToast] = useState<string | null>(null);
+  const [uploadingKey, setUploadingKey] = useState<string | null>(null);
+  const [publishToast, setPublishToast] = useState<PublishToastState | null>(null);
+  const publishTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  const notify = (msg: string) => {
-    setToast(msg);
-    window.setTimeout(() => setToast((prev) => (prev === msg ? null : prev)), 3000);
-  };
+  const showPublishToast = useCallback(
+    (tone: "success" | "error", title: string, description: string) => {
+      if (publishTimerRef.current) {
+        clearTimeout(publishTimerRef.current);
+        publishTimerRef.current = null;
+      }
+      const id = Date.now();
+      setPublishToast({ id, tone, title, description });
+      if (tone === "success") {
+        publishTimerRef.current = setTimeout(() => {
+          setPublishToast((curr) => (curr?.id === id ? null : curr));
+        }, 10_000);
+      }
+    },
+    []
+  );
+
+  const dismissPublishToast = useCallback(() => {
+    if (publishTimerRef.current) {
+      clearTimeout(publishTimerRef.current);
+      publishTimerRef.current = null;
+    }
+    setPublishToast(null);
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      if (publishTimerRef.current) {
+        clearTimeout(publishTimerRef.current);
+      }
+    };
+  }, []);
 
   const loadAbout = useCallback(async () => {
     setLoading(true);
-    setError(null);
     try {
       const res = await fetch("/api/about", { credentials: "include", cache: "no-store" });
-      const data = await res.json().catch(() => ({}));
+      const data = (await res.json().catch(() => ({}))) as Record<string, unknown>;
       if (!res.ok || data?.success === false) {
-        setError(data?.message || `Failed to load About content (${res.status}).`);
         return;
       }
       const source = data?.about ?? data?.data;
       if (source && typeof source === "object") {
         const normalized = normalizePayload(source as Record<string, unknown>);
         setForm(normalized);
-        setSavedSnapshot(normalized);
       }
-    } catch {
-      setError("Network error while loading /api/about.");
     } finally {
       setLoading(false);
     }
   }, []);
 
   useEffect(() => {
-    loadAbout();
+    void loadAbout();
   }, [loadAbout]);
 
-  const handlePublishAll = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const openEditor = (target: NonNullable<EditTarget>) => {
+    const nextDraft = clonePayload(form);
+
+    if (target.kind === "goal" && target.isNew) {
+      nextDraft.goals.push({
+        id: `goal-${Date.now()}`,
+        icon: "target",
+        title: "",
+        description: "",
+        image: "",
+      });
+      setDraft(nextDraft);
+      setEditTarget({ kind: "goal", index: nextDraft.goals.length - 1, isNew: true });
+      return;
+    }
+
+    if (target.kind === "valueItem" && target.isNew) {
+      nextDraft.values.items.push({
+        id: `val-${Date.now()}`,
+        title: "",
+        description: "",
+        icon: "sparkles",
+      });
+      setDraft(nextDraft);
+      setEditTarget({
+        kind: "valueItem",
+        index: nextDraft.values.items.length - 1,
+        isNew: true,
+      });
+      return;
+    }
+
+    if (target.kind === "milestoneItem" && target.isNew) {
+      nextDraft.milestones.items.push({
+        id: `m-${Date.now()}`,
+        year: String(new Date().getFullYear()),
+        title: "",
+        description: "",
+      });
+      setDraft(nextDraft);
+      setEditTarget({
+        kind: "milestoneItem",
+        index: nextDraft.milestones.items.length - 1,
+        isNew: true,
+      });
+      return;
+    }
+
+    if (target.kind === "cultureHighlight" && target.isNew) {
+      nextDraft.culture.highlights.push({
+        id: `h-${Date.now()}`,
+        emoji: "✨",
+        label: "",
+      });
+      setDraft(nextDraft);
+      setEditTarget({
+        kind: "cultureHighlight",
+        index: nextDraft.culture.highlights.length - 1,
+        isNew: true,
+      });
+      return;
+    }
+
+    setDraft(nextDraft);
+    setEditTarget(target);
+  };
+
+  const applyModalChanges = () => {
+    setForm(clonePayload(draft));
+    setEditTarget(null);
+  };
+
+  const handleUpload = async (
+    key: string,
+    file: File,
+    onUrl: (url: string) => void
+  ) => {
+    setUploadingKey(key);
+    try {
+      const url = await uploadViaApiRoute(file, "synthbit/about");
+      onUrl(url);
+    } finally {
+      setUploadingKey(null);
+    }
+  };
+
+  const persistPayload = async (
+    payload: AboutPayload,
+    options?: {
+      showSuccessToast?: boolean;
+      toastTitle?: string;
+      toastMessage?: string;
+    }
+  ) => {
+    const showSuccessToast = options?.showSuccessToast ?? false;
     setSaving(true);
-    setError(null);
     const payloadToSave: AboutPayload = {
-      ...form,
+      ...payload,
+      goals: payload.goals.map((g) => ({
+        ...g,
+        image: "",
+      })),
       cta: {
-        ...form.cta,
+        badge: payload.cta.badge,
+        title: payload.cta.title,
+        description: payload.cta.description,
         primaryButton: {
-          label: stripTrailingArrow(form.cta.primaryButton.label) || "Start a Project",
+          label: stripTrailingArrow(payload.cta.primaryButton.label) || "Start a Project",
           href: "/start-project",
         },
+        secondaryButton: payload.cta.secondaryButton,
       },
     };
+
     try {
       const res = await fetch("/api/about", {
         method: "PUT",
@@ -349,24 +644,89 @@ export default function AdminAboutDashboardPage() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(payloadToSave),
       });
-      const data = await res.json().catch(() => ({}));
+      const data = (await res.json().catch(() => ({}))) as Record<string, unknown>;
       if (!res.ok || data?.success === false) {
-        setError(data?.message || `Failed to publish About content (${res.status}).`);
+        const msg =
+          typeof data?.message === "string"
+            ? data.message
+            : `Failed to save About content (${res.status}).`;
+        if (showSuccessToast) {
+          showPublishToast("error", "Save Failed", msg);
+        }
         return;
       }
+
       const updated = data?.about ?? data?.data;
       const finalDoc =
         updated && typeof updated === "object"
           ? normalizePayload(updated as Record<string, unknown>)
           : payloadToSave;
+
       setForm(finalDoc);
-      setSavedSnapshot(finalDoc);
-      notify("About Us sections published to MongoDB.");
+
+      if (showSuccessToast) {
+        const title = options?.toastTitle ?? "Success";
+        const description =
+          options?.toastMessage ??
+          (typeof data?.message === "string"
+            ? data.message
+            : "About Us changes published to MongoDB.");
+        showPublishToast("success", title, description);
+      }
     } catch {
-      setError("Network error while saving /api/about.");
+      if (showSuccessToast) {
+        showPublishToast("error", "Save Failed", "Network error while saving /api/about.");
+      }
     } finally {
       setSaving(false);
     }
+  };
+
+  const handlePublishAll = async (e: React.FormEvent) => {
+    e.preventDefault();
+    await persistPayload(form, {
+      showSuccessToast: true,
+      toastTitle: "Success",
+      toastMessage: "About Us changes published to MongoDB.",
+    });
+  };
+
+  const handleReset = async () => {
+    const defaults = clonePayload(DEFAULT_ABOUT);
+    setEditTarget(null);
+    setForm(defaults);
+    await persistPayload(defaults, {
+      showSuccessToast: true,
+      toastTitle: "Reset Complete",
+      toastMessage: "All About Us changes were reset to defaults.",
+    });
+  };
+
+  const deleteRepeaterRow = async (
+    type: "goal" | "value" | "milestone" | "highlight",
+    index: number
+  ) => {
+    const next = clonePayload(form);
+    if (type === "goal") next.goals = next.goals.filter((_, i) => i !== index);
+    if (type === "value") next.values.items = next.values.items.filter((_, i) => i !== index);
+    if (type === "milestone")
+      next.milestones.items = next.milestones.items.filter((_, i) => i !== index);
+    if (type === "highlight")
+      next.culture.highlights = next.culture.highlights.filter((_, i) => i !== index);
+
+    setForm(next);
+    await persistPayload(next, { showSuccessToast: false });
+  };
+
+  const restoreDefaultFour = async (section: "milestones" | "culture") => {
+    const next = clonePayload(form);
+    if (section === "milestones") {
+      next.milestones.items = clonePayload(DEFAULT_ABOUT).milestones.items;
+    } else {
+      next.culture.highlights = clonePayload(DEFAULT_ABOUT).culture.highlights;
+    }
+    setForm(next);
+    await persistPayload(next, { showSuccessToast: false });
   };
 
   const activeTabMeta = useMemo(
@@ -375,77 +735,82 @@ export default function AdminAboutDashboardPage() {
   );
 
   return (
-    <div className="w-full overflow-x-clip text-[#10243d]">
-      <form
-        onSubmit={handlePublishAll}
-        className="w-full space-y-4"
-      >
-       {/* Studio Header */}
-        <header className="flex flex-col gap-4 rounded-3xl border border-[#83a9d7]/50 bg-white p-5 shadow-[0_12px_32px_rgba(16,36,61,0.06)] lg:flex-row lg:items-center lg:justify-between lg:p-6">
+    <div className="w-full overflow-x-clip text-[#03203D]">
+      <form onSubmit={handlePublishAll} className="w-full space-y-4">
+        <header className="flex flex-col gap-4 rounded-3xl border border-[#639CC5]/35 bg-white p-5 shadow-[0_12px_32px_rgba(3,32,61,0.06)] lg:flex-row lg:items-center lg:justify-between lg:p-6">
           <div className="min-w-0">
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="inline-flex items-center gap-2 rounded-full border border-[#a9c4e3] bg-[#eef4fc] px-4 py-1.5 font-mono text-[11px] font-semibold tracking-[0.22em] text-[#3569a6] uppercase">
-                <Sparkles className="h-3.5 w-3.5 shrink-0 text-[#3569a6]" aria-hidden="true" />
-                <span>CMS KEY: ABOUT-PAGE</span>
-              </span>
-            </div>
-            <h1 className="mt-2.5 font-[family-name:var(--font-heading)] text-3xl font-extrabold tracking-tight text-[#0d2038] sm:text-4xl">
+            <span className="inline-flex items-center gap-2 rounded-full border border-[#639CC5]/35 bg-[#EEF5FC] px-4 py-1.5 font-mono text-[11px] font-semibold tracking-[0.22em] text-[#2B638E] uppercase">
+              <Sparkles className="h-3.5 w-3.5 shrink-0 text-[#2B638E]" aria-hidden="true" />
+              <span>CMS KEY: ABOUT-PAGE</span>
+            </span>
+            <h1 className="mt-2.5 text-3xl font-extrabold tracking-tight text-[#03203D] sm:text-4xl">
               About Page{" "}
-              <span className="font-serif italic font-medium tracking-normal text-[#3569a6]">
-                Studio
-              </span>
+              <span className="font-serif italic font-medium text-[#2B638E]">Studio</span>
             </h1>
-            <p className="mt-1 text-sm text-[#64758a] sm:text-base">
-              Live multi-section editor for Hero, Overview, Goals, Values, Milestones, Culture &amp; CTA.
+            <p className="mt-1 text-sm text-[#4C617A] sm:text-base">
+              Section editor with Cloudinary uploads via{" "}
+              <code className="font-mono text-xs">/api/upload</code> and MongoDB publishing.
             </p>
           </div>
 
           <div className="flex shrink-0 flex-wrap items-center gap-2.5">
+            <button
+              type="button"
+              onClick={() => setShowPreview((v) => !v)}
+              className="inline-flex items-center gap-1.5 rounded-xl border border-[#639CC5]/35 bg-white px-3.5 py-2 text-xs font-semibold text-[#03203D] hover:bg-[#EEF5FC] sm:text-sm"
+            >
+              {showPreview ? (
+                <EyeOff className="h-4 w-4 text-[#2B638E]" />
+              ) : (
+                <Eye className="h-4 w-4 text-[#2B638E]" />
+              )}
+              <span>{showPreview ? "Hide Preview" : "Show Preview"}</span>
+            </button>
             <Link
               href="/about"
               target="_blank"
               rel="noopener noreferrer"
-              className="inline-flex items-center gap-1.5 rounded-xl border border-[#c6d8ec] bg-white px-3.5 py-2 text-xs font-semibold text-[#10243d] hover:bg-[#eef4fc] sm:text-sm"
+              className="inline-flex items-center gap-1.5 rounded-xl border border-[#639CC5]/35 bg-white px-3.5 py-2 text-xs font-semibold text-[#03203D] hover:bg-[#EEF5FC] sm:text-sm"
             >
               <span>Preview</span>
-              <ExternalLink className="h-4 w-4 text-[#3569a6]" />
+              <ExternalLink className="h-4 w-4 text-[#2B638E]" />
             </Link>
             <button
               type="button"
-              onClick={() => {
-                setForm(savedSnapshot);
-                notify("Reverted unsaved edits.");
-              }}
+              onClick={() => void handleReset()}
               disabled={loading || saving}
-              className="inline-flex items-center gap-1.5 rounded-xl border border-[#c6d8ec] bg-white px-3.5 py-2 text-xs font-semibold text-[#10243d] hover:bg-[#eef4fc] disabled:opacity-50 sm:text-sm"
+              className="inline-flex items-center gap-1.5 rounded-xl border border-[#639CC5]/35 bg-white px-3.5 py-2 text-xs font-semibold text-[#03203D] hover:bg-[#EEF5FC] disabled:opacity-50 sm:text-sm"
             >
-              <RotateCcw className="h-4 w-4 text-[#3569a6]" />
+              <RotateCcw className="h-4 w-4 text-[#2B638E]" />
               <span>Reset</span>
             </button>
             <button
               type="button"
-              onClick={loadAbout}
+              onClick={() => void loadAbout()}
               disabled={loading || saving}
-              className="inline-flex items-center gap-1.5 rounded-xl border border-[#c6d8ec] bg-white px-3 py-2 text-xs font-semibold text-[#10243d] hover:bg-[#eef4fc] disabled:opacity-50 sm:text-sm"
+              className="inline-flex items-center gap-1.5 rounded-xl border border-[#639CC5]/35 bg-white px-3.5 py-2 text-xs font-semibold text-[#03203D] hover:bg-[#EEF5FC] disabled:opacity-50 sm:text-sm"
               title="Reload from MongoDB"
             >
-              <RefreshCw className={`h-4 w-4 text-[#3569a6] ${loading ? "animate-spin" : ""}`} />
+              <RefreshCw className={`h-4 w-4 text-[#2B638E] ${loading ? "animate-spin" : ""}`} />
             </button>
-            <button
-              type="submit"
-              disabled={saving || loading}
-              className="inline-flex items-center gap-1.5 rounded-xl bg-[#10243d] px-4 py-2 text-xs font-semibold text-white shadow-[0_10px_20px_rgba(16,36,61,0.16)] hover:bg-[#0d2038] disabled:opacity-50 sm:text-sm"
-            >
-              <Save className="h-4 w-4" />
-              <span>{saving ? "Publishing..." : "Publish All"}</span>
-            </button>
+
+            <div className="relative">
+              <PublishButtonToast toast={publishToast} onDismiss={dismissPublishToast} />
+              <button
+                type="submit"
+                disabled={saving || loading}
+                className="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-[#03203D] via-[#174673] to-[#2B638E] px-4 py-2 text-xs font-semibold text-white shadow-[0_12px_24px_-10px_rgba(3,32,61,0.72)] hover:opacity-95 disabled:opacity-50 sm:text-sm"
+              >
+                <Save className="h-4 w-4" />
+                <span>{saving ? "Publishing..." : "Publish All"}</span>
+              </button>
+            </div>
           </div>
         </header>
 
-        {/* Pill Section Switcher */}
         <nav
           aria-label="About Us sections"
-          className="flex flex-wrap items-center gap-2 rounded-2xl border border-[#dce6f2] bg-white p-2 shadow-[0_6px_20px_rgba(16,36,61,0.04)]"
+          className="flex flex-wrap items-center gap-2 rounded-2xl border border-[#639CC5]/30 bg-white p-2 shadow-[0_6px_20px_rgba(3,32,61,0.04)]"
         >
           {TABS.map((tab) => {
             const Icon = tab.icon;
@@ -455,10 +820,10 @@ export default function AdminAboutDashboardPage() {
                 key={tab.id}
                 type="button"
                 onClick={() => setActiveTab(tab.id)}
-                className={`inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-semibold transition sm:text-sm ${
+                className={`inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-bold transition sm:text-sm ${
                   isActive
-                    ? "bg-[#10243d] text-white shadow-sm"
-                    : "text-[#4c617a] hover:bg-[#eef4fc] hover:text-[#10243d]"
+                    ? "bg-gradient-to-r from-[#03203D] via-[#174673] to-[#2B638E] text-white shadow-[0_8px_18px_-8px_rgba(3,32,61,0.7)]"
+                    : "text-[#03203D]/80 hover:bg-[#EEF5FC] hover:text-[#03203D]"
                 }`}
               >
                 <Icon className="h-3.5 w-3.5" />
@@ -468,93 +833,181 @@ export default function AdminAboutDashboardPage() {
           })}
         </nav>
 
-        {toast && (
-          <div className="flex items-center gap-2 rounded-2xl border border-[#83a9d7] bg-[#eef4fc] px-4 py-3 text-sm font-medium text-[#10243d]">
-            <CheckCircle2 className="h-4 w-4 text-[#3569a6]" />
-            <span>{toast}</span>
-          </div>
-        )}
-        {error && (
-          <div className="rounded-2xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm font-medium text-rose-700">
-            {error}
-          </div>
-        )}
+        <div className={`grid grid-cols-1 gap-5 ${showPreview ? "xl:grid-cols-12" : ""}`}>
+          <section
+            className={`space-y-4 rounded-3xl border border-[#639CC5]/35 bg-white p-5 shadow-[0_12px_32px_rgba(3,32,61,0.05)] sm:p-6 ${
+              showPreview ? "xl:col-span-8" : ""
+            }`}
+          >
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <h2 className="text-lg font-extrabold text-[#03203D]">
+                  {activeTabMeta.label} Section
+                </h2>
+                <p className="text-xs text-[#4C617A]">
+                  Edit fields directly or use <strong>Edit</strong> / <strong>Add</strong> /{" "}
+                  <strong>Delete</strong>, then click <strong>Publish All</strong>.
+                </p>
+              </div>
 
-        {/* Split Editor + Live Preview Card */}
-        <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
-          {/* Left: Active Section Fields */}
-          <section className="rounded-3xl border border-[#83a9d7]/50 bg-white p-5 shadow-[0_12px_32px_rgba(16,36,61,0.05)] sm:p-6 lg:col-span-7">
-            <h2 className="text-lg font-bold">{activeTabMeta.label} Content</h2>
+              <div className="flex flex-wrap items-center gap-2">
+                {activeTab === "values" && (
+                  <button
+                    type="button"
+                    onClick={() => openEditor({ kind: "valueItem", index: -1, isNew: true })}
+                    className="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-[#03203D] to-[#2B638E] px-3.5 py-2 text-xs font-bold text-white hover:opacity-95"
+                  >
+                    <Plus className="h-3.5 w-3.5" />
+                    <span>Add Value</span>
+                  </button>
+                )}
+                {activeTab === "milestones" && (
+                  <>
+                    <button
+                      type="button"
+                      disabled={saving}
+                      onClick={() => void restoreDefaultFour("milestones")}
+                      className="inline-flex items-center gap-1.5 rounded-xl border border-[#639CC5]/45 bg-[#EEF5FC] px-3 py-2 text-xs font-bold text-[#03203D] hover:bg-[#E1EFFB] disabled:opacity-50"
+                    >
+                      <RotateCcw className="h-3.5 w-3.5 text-[#2B638E]" />
+                      <span>Restore 4 Defaults</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        openEditor({ kind: "milestoneItem", index: -1, isNew: true })
+                      }
+                      className="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-[#03203D] to-[#2B638E] px-3.5 py-2 text-xs font-bold text-white hover:opacity-95"
+                    >
+                      <Plus className="h-3.5 w-3.5" />
+                      <span>Add Milestone</span>
+                    </button>
+                  </>
+                )}
+                {activeTab === "culture" && (
+                  <>
+                    <button
+                      type="button"
+                      disabled={saving}
+                      onClick={() => void restoreDefaultFour("culture")}
+                      className="inline-flex items-center gap-1.5 rounded-xl border border-[#639CC5]/45 bg-[#EEF5FC] px-3 py-2 text-xs font-bold text-[#03203D] hover:bg-[#E1EFFB] disabled:opacity-50"
+                    >
+                      <RotateCcw className="h-3.5 w-3.5 text-[#2B638E]" />
+                      <span>Restore 4 Defaults</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        openEditor({ kind: "cultureHighlight", index: -1, isNew: true })
+                      }
+                      className="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-[#03203D] to-[#2B638E] px-3.5 py-2 text-xs font-bold text-white hover:opacity-95"
+                    >
+                      <Plus className="h-3.5 w-3.5" />
+                      <span>Add Highlight</span>
+                    </button>
+                  </>
+                )}
+              </div>
+            </div>
 
             {activeTab === "hero" && (
-              <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2">
-                <Field
-                  label="Badge"
-                  value={form.hero.badge}
-                  onChange={(v) => setForm((p) => ({ ...p, hero: { ...p.hero, badge: v } }))}
-                />
-                <Field
-                  label="Line One"
-                  value={form.hero.lineOne}
-                  onChange={(v) => setForm((p) => ({ ...p, hero: { ...p.hero, lineOne: v } }))}
-                />
-                <Field
-                  label="Line Two"
-                  value={form.hero.lineTwo}
-                  onChange={(v) => setForm((p) => ({ ...p, hero: { ...p.hero, lineTwo: v } }))}
-                />
-                <Field
-                  label="Highlight Line"
-                  value={form.hero.highlightLine}
-                  onChange={(v) =>
-                    setForm((p) => ({ ...p, hero: { ...p.hero, highlightLine: v } }))
-                  }
-                />
-                <div className="sm:col-span-2">
-                  <Field
-                    label="Line Four"
-                    value={form.hero.lineFour}
-                    onChange={(v) => setForm((p) => ({ ...p, hero: { ...p.hero, lineFour: v } }))}
-                  />
+              <div className="space-y-4 rounded-2xl border border-[#639CC5]/30 bg-[#F9FCFF] p-5">
+                <div className="flex items-center justify-between gap-3">
+                  <span className="font-mono text-[11px] font-bold tracking-wider text-[#2B638E] uppercase">
+                    Hero Content
+                  </span>
+                  <EditButton onClick={() => openEditor({ kind: "hero" })} />
                 </div>
-                <div className="sm:col-span-2">
-                  <TextAreaField
-                    label="Description"
-                    value={form.hero.description}
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                  <Field
+                    label="Badge"
+                    value={form.hero.badge}
+                    onChange={(v) => setForm((p) => ({ ...p, hero: { ...p.hero, badge: v } }))}
+                  />
+                  <Field
+                    label="Line One"
+                    value={form.hero.lineOne}
+                    onChange={(v) => setForm((p) => ({ ...p, hero: { ...p.hero, lineOne: v } }))}
+                  />
+                  <Field
+                    label="Line Two"
+                    value={form.hero.lineTwo}
+                    onChange={(v) => setForm((p) => ({ ...p, hero: { ...p.hero, lineTwo: v } }))}
+                  />
+                  <Field
+                    label="Highlight Line"
+                    value={form.hero.highlightLine}
                     onChange={(v) =>
-                      setForm((p) => ({ ...p, hero: { ...p.hero, description: v } }))
+                      setForm((p) => ({ ...p, hero: { ...p.hero, highlightLine: v } }))
                     }
                   />
                 </div>
+                <Field
+                  label="Line Four"
+                  value={form.hero.lineFour}
+                  onChange={(v) => setForm((p) => ({ ...p, hero: { ...p.hero, lineFour: v } }))}
+                />
+                <InlineMediaField
+                  label="Hero Image"
+                  value={form.hero.image ?? ""}
+                  fallback="/images/about/Collaborate.jpg"
+                  uploading={uploadingKey === "hero.image"}
+                  onUpload={(file) =>
+                    void handleUpload("hero.image", file, (url) =>
+                      setForm((p) => ({ ...p, hero: { ...p.hero, image: url } }))
+                    )
+                  }
+                  onRemove={() => setForm((p) => ({ ...p, hero: { ...p.hero, image: "" } }))}
+                />
+                <TextAreaField
+                  label="Description"
+                  value={form.hero.description}
+                  onChange={(v) =>
+                    setForm((p) => ({ ...p, hero: { ...p.hero, description: v } }))
+                  }
+                />
               </div>
             )}
 
             {activeTab === "overview" && (
-              <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2">
-                <Field
-                  label="Badge"
-                  value={form.overview.badge}
-                  onChange={(v) =>
-                    setForm((p) => ({ ...p, overview: { ...p.overview, badge: v } }))
-                  }
-                />
-                <Field
-                  label="Title"
-                  value={form.overview.title}
-                  onChange={(v) =>
-                    setForm((p) => ({ ...p, overview: { ...p.overview, title: v } }))
-                  }
-                />
-                <div className="sm:col-span-2">
-                  <Field
-                    label="Image Path or URL"
+              <div className="space-y-4">
+                <div className="space-y-4 rounded-2xl border border-[#639CC5]/30 bg-[#F9FCFF] p-5">
+                  <div className="flex items-center justify-between gap-3">
+                    <span className="font-mono text-[11px] font-bold tracking-wider text-[#2B638E] uppercase">
+                      Overview Content
+                    </span>
+                    <EditButton onClick={() => openEditor({ kind: "overview" })} />
+                  </div>
+                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                    <Field
+                      label="Badge"
+                      value={form.overview.badge}
+                      onChange={(v) =>
+                        setForm((p) => ({ ...p, overview: { ...p.overview, badge: v } }))
+                      }
+                    />
+                    <Field
+                      label="Title"
+                      value={form.overview.title}
+                      onChange={(v) =>
+                        setForm((p) => ({ ...p, overview: { ...p.overview, title: v } }))
+                      }
+                    />
+                  </div>
+                  <InlineMediaField
+                    label="Overview Image"
                     value={form.overview.image}
-                    onChange={(v) =>
-                      setForm((p) => ({ ...p, overview: { ...p.overview, image: v } }))
+                    fallback="/images/about/Collaborate.jpg"
+                    uploading={uploadingKey === "overview.image"}
+                    onUpload={(file) =>
+                      void handleUpload("overview.image", file, (url) =>
+                        setForm((p) => ({ ...p, overview: { ...p.overview, image: url } }))
+                      )
+                    }
+                    onRemove={() =>
+                      setForm((p) => ({ ...p, overview: { ...p.overview, image: "" } }))
                     }
                   />
-                </div>
-                <div className="sm:col-span-2">
                   <TextAreaField
                     label="Description"
                     value={form.overview.description}
@@ -563,409 +1016,1205 @@ export default function AdminAboutDashboardPage() {
                     }
                   />
                 </div>
-              </div>
-            )}
 
-            {activeTab === "goals" && (
-              <div className="mt-4 space-y-4">
-                <div className="flex justify-end">
-                  <button
-                    type="button"
-                    onClick={() =>
-                      setForm((p) => ({
-                        ...p,
-                        goals: [
-                          ...p.goals,
-                          { id: `goal-${Date.now()}`, icon: "target", title: "", description: "" },
-                        ],
-                      }))
-                    }
-                    className="inline-flex items-center gap-1.5 rounded-xl border border-[#83a9d7]/60 bg-[#eef4fc] px-3 py-1.5 text-xs font-semibold text-[#10243d]"
-                  >
-                    <Plus className="h-3.5 w-3.5 text-[#3569a6]" />
-                    <span>Add Goal</span>
-                  </button>
-                </div>
-                {form.goals.map((goal, idx) => (
-                  <div
-                    key={goal.id}
-                    className="space-y-2.5 rounded-2xl border border-[#dce6f2] bg-[#f9fbfe] p-4"
-                  >
-                    <div className="flex items-center justify-between">
-                      <span className="font-mono text-xs font-semibold text-[#3569a6]">
-                        GOAL #{idx + 1}
-                      </span>
-                      <div className="flex items-center gap-2">
-                        <select
-                          value={goal.icon}
-                          onChange={(e) => {
-                            const nextIcon: GoalItem["icon"] =
-                              e.target.value === "eye" ? "eye" : "target";
-                            setForm((p) => ({
-                              ...p,
-                              goals: p.goals.map((g, i) =>
-                                i === idx ? { ...g, icon: nextIcon } : g
-                              ),
-                            }));
-                          }}
-                          className="rounded-lg border border-[#c6d8ec] bg-white px-2 py-1 text-xs font-semibold"
-                        >
-                          <option value="target">Target</option>
-                          <option value="eye">Eye</option>
-                        </select>
-                        <button
-                          type="button"
-                          onClick={() =>
-                            setForm((p) => ({
-                              ...p,
-                              goals: p.goals.filter((_, i) => i !== idx),
-                            }))
-                          }
-                          className="rounded-lg border border-rose-200 bg-rose-50 p-1.5 text-rose-700"
-                        >
-                          <Trash2 className="h-3.5 w-3.5" />
-                        </button>
-                      </div>
-                    </div>
-                    <Field
-                      label="Title"
-                      value={goal.title}
-                      onChange={(v) =>
-                        setForm((p) => ({
-                          ...p,
-                          goals: p.goals.map((g, i) => (i === idx ? { ...g, title: v } : g)),
-                        }))
-                      }
-                    />
-                    <TextAreaField
-                      label="Description"
-                      value={goal.description}
-                      onChange={(v) =>
-                        setForm((p) => ({
-                          ...p,
-                          goals: p.goals.map((g, i) =>
-                            i === idx ? { ...g, description: v } : g
-                          ),
-                        }))
-                      }
-                    />
+                <div className="overflow-x-auto rounded-2xl border border-[#639CC5]/30 bg-[#F9FCFF] shadow-[0_6px_20px_rgba(3,32,61,0.03)]">
+                  <div className="flex items-center justify-between gap-3 border-b border-[#DCE8F2] bg-[#EEF5FC] px-4 py-2.5">
+                    <span className="font-mono text-[11px] font-bold tracking-wider text-[#2B638E] uppercase">
+                      Overview Goals
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => openEditor({ kind: "goal", index: -1, isNew: true })}
+                      className="inline-flex items-center gap-1.5 rounded-lg bg-gradient-to-r from-[#03203D] to-[#2B638E] px-3 py-1.5 text-xs font-bold text-white hover:opacity-95"
+                    >
+                      <Plus className="h-3.5 w-3.5" />
+                      <span>Add Goal</span>
+                    </button>
                   </div>
-                ))}
+                  <table className="w-full min-w-[640px] border-collapse text-left">
+                    <thead>
+                      <TableHeadRow cols={["#", "Icon & Title", "Description", "Actions"]} />
+                    </thead>
+                    <tbody className="divide-y divide-[#E6EFF6] bg-white">
+                      {form.goals.map((g, idx) => (
+                        <tr key={g.id || idx} className="align-middle hover:bg-[#F9FCFF]">
+                          <td className="px-4 py-3.5 font-mono text-xs font-semibold text-[#1D5B8C]">
+                            #{idx + 1}
+                          </td>
+                          <td className="px-4 py-3.5 text-xs">
+                            <span className="inline-block rounded-md border border-[#639CC5]/30 bg-[#EEF5FC] px-2 py-0.5 font-mono text-[10px] font-bold text-[#2B638E] uppercase">
+                              {g.icon}
+                            </span>
+                            <div className="mt-1 font-bold text-[#0F2942]">
+                              {g.title || "Untitled"}
+                            </div>
+                          </td>
+                          <td className="max-w-xs px-4 py-3.5 text-xs text-slate-600">
+                            {g.description}
+                          </td>
+                          <td className="px-4 py-3.5">
+                            <div className="flex items-center gap-2">
+                              <EditButton
+                                onClick={() => openEditor({ kind: "goal", index: idx })}
+                              />
+                              <DeleteButton
+                                disabled={saving}
+                                onClick={() => void deleteRepeaterRow("goal", idx)}
+                              />
+                            </div>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
               </div>
             )}
 
             {activeTab === "values" && (
-              <div className="mt-4 space-y-4">
-                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                  <Field
-                    label="Badge"
-                    value={form.values.badge}
-                    onChange={(v) =>
-                      setForm((p) => ({ ...p, values: { ...p.values, badge: v } }))
-                    }
-                  />
-                  <Field
-                    label="Title"
-                    value={form.values.title}
-                    onChange={(v) =>
-                      setForm((p) => ({ ...p, values: { ...p.values, title: v } }))
-                    }
-                  />
-                  <div className="sm:col-span-2">
-                    <Field
-                      label="Subtitle"
-                      value={form.values.subtitle}
-                      onChange={(v) =>
-                        setForm((p) => ({ ...p, values: { ...p.values, subtitle: v } }))
-                      }
-                    />
-                  </div>
-                </div>
-                {form.values.items.map((item, idx) => (
-                  <div
-                    key={item.id}
-                    className="space-y-2 rounded-2xl border border-[#dce6f2] bg-[#f9fbfe] p-3.5"
-                  >
-                    <Field
-                      label={`Value #${idx + 1} Title`}
-                      value={item.title}
-                      onChange={(v) =>
-                        setForm((p) => ({
-                          ...p,
-                          values: {
-                            ...p.values,
-                            items: p.values.items.map((it, i) =>
-                              i === idx ? { ...it, title: v } : it
-                            ),
-                          },
-                        }))
-                      }
-                    />
-                    <TextAreaField
-                      label="Description"
-                      value={item.description}
-                      onChange={(v) =>
-                        setForm((p) => ({
-                          ...p,
-                          values: {
-                            ...p.values,
-                            items: p.values.items.map((it, i) =>
-                              i === idx ? { ...it, description: v } : it
-                            ),
-                          },
-                        }))
-                      }
-                    />
-                  </div>
-                ))}
+              <div className="space-y-4">
+                <TableWrapper>
+                  <thead>
+                    <TableHeadRow cols={["Meta", "Badge & Title", "Subtitle", "Actions"]} />
+                  </thead>
+                  <tbody className="divide-y divide-[#E6EFF6] bg-white">
+                    <tr className="align-middle hover:bg-[#F9FCFF]">
+                      <td className="px-4 py-3.5 text-xs font-extrabold text-[#0F2942]">Header</td>
+                      <td className="px-4 py-3.5 text-xs">
+                        <div className="font-mono text-[10px] font-bold text-[#2B638E] uppercase">
+                          {form.values.badge}
+                        </div>
+                        <div className="mt-1 font-bold text-[#0F2942]">{form.values.title}</div>
+                      </td>
+                      <td className="px-4 py-3.5 text-xs text-slate-600">{form.values.subtitle}</td>
+                      <td className="px-4 py-3.5">
+                        <EditButton onClick={() => openEditor({ kind: "valuesMeta" })} />
+                      </td>
+                    </tr>
+                  </tbody>
+                </TableWrapper>
+
+                <TableWrapper>
+                  <thead>
+                    <TableHeadRow cols={["#", "Value Title", "Description", "Actions"]} />
+                  </thead>
+                  <tbody className="divide-y divide-[#E6EFF6] bg-white">
+                    {form.values.items.map((item, idx) => (
+                      <tr key={item.id || idx} className="align-middle hover:bg-[#F9FCFF]">
+                        <td className="px-4 py-3.5 font-mono text-xs font-semibold text-[#1D5B8C]">
+                          #{idx + 1}
+                        </td>
+                        <td className="px-4 py-3.5 text-sm font-bold text-[#0F2942]">
+                          {item.title || "Untitled"}
+                        </td>
+                        <td className="px-4 py-3.5 text-sm text-slate-600">{item.description}</td>
+                        <td className="px-4 py-3.5">
+                          <div className="flex items-center gap-2">
+                            <EditButton
+                              onClick={() => openEditor({ kind: "valueItem", index: idx })}
+                            />
+                            <DeleteButton
+                              disabled={saving}
+                              onClick={() => void deleteRepeaterRow("value", idx)}
+                            />
+                          </div>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </TableWrapper>
               </div>
             )}
 
             {activeTab === "milestones" && (
-              <div className="mt-4 space-y-4">
-                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <div className="space-y-4">
+                <TableWrapper>
+                  <thead>
+                    <TableHeadRow cols={["Meta", "Badge & Title", "Subtitle", "Actions"]} />
+                  </thead>
+                  <tbody className="divide-y divide-[#E6EFF6] bg-white">
+                    <tr className="align-middle hover:bg-[#F9FCFF]">
+                      <td className="px-4 py-3.5 text-xs font-extrabold text-[#0F2942]">Header</td>
+                      <td className="px-4 py-3.5 text-xs">
+                        <div className="font-mono text-[10px] font-bold text-[#2B638E] uppercase">
+                          {form.milestones.badge}
+                        </div>
+                        <div className="mt-1 font-bold text-[#0F2942]">{form.milestones.title}</div>
+                      </td>
+                      <td className="px-4 py-3.5 text-xs text-slate-600">{form.milestones.subtitle}</td>
+                      <td className="px-4 py-3.5">
+                        <EditButton onClick={() => openEditor({ kind: "milestonesMeta" })} />
+                      </td>
+                    </tr>
+                  </tbody>
+                </TableWrapper>
+
+                <TableWrapper>
+                  <thead>
+                    <TableHeadRow cols={["Year", "Title", "Description", "Actions"]} />
+                  </thead>
+                  <tbody className="divide-y divide-[#E6EFF6] bg-white">
+                    {form.milestones.items.map((m, idx) => (
+                      <tr key={m.id || idx} className="align-middle hover:bg-[#F9FCFF]">
+                        <td className="px-4 py-3.5 font-mono text-xs font-semibold text-[#1D5B8C]">
+                          {m.year}
+                        </td>
+                        <td className="px-4 py-3.5 text-sm font-bold text-[#0F2942]">
+                          {m.title || "Untitled"}
+                        </td>
+                        <td className="max-w-xs px-4 py-3.5 text-xs text-slate-600">{m.description}</td>
+                        <td className="px-4 py-3.5">
+                          <div className="flex items-center gap-2">
+                            <EditButton
+                              onClick={() => openEditor({ kind: "milestoneItem", index: idx })}
+                            />
+                            <DeleteButton
+                              disabled={saving}
+                              onClick={() => void deleteRepeaterRow("milestone", idx)}
+                            />
+                          </div>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </TableWrapper>
+              </div>
+            )}
+
+            {activeTab === "culture" && (
+              <div className="space-y-4">
+                <TableWrapper>
+                  <thead>
+                    <TableHeadRow cols={["Meta", "Badge & Title", "Description", "Actions"]} />
+                  </thead>
+                  <tbody className="divide-y divide-[#E6EFF6] bg-white">
+                    <tr className="align-middle hover:bg-[#F9FCFF]">
+                      <td className="px-4 py-3.5 text-xs font-extrabold text-[#0F2942]">Header</td>
+                      <td className="px-4 py-3.5 text-xs">
+                        <div className="font-mono text-[10px] font-bold text-[#2B638E] uppercase">
+                          {form.culture.badge}
+                        </div>
+                        <div className="mt-1 font-bold text-[#0F2942]">
+                          {form.culture.titleStart}{" "}
+                          <span className="italic text-[#2B638E]">
+                            {form.culture.titleHighlight}
+                          </span>
+                          {form.culture.titleEnd}
+                        </div>
+                      </td>
+                      <td className="max-w-xs px-4 py-3.5 text-xs text-slate-600">
+                        {form.culture.description}
+                      </td>
+                      <td className="px-4 py-3.5">
+                        <EditButton onClick={() => openEditor({ kind: "cultureMeta" })} />
+                      </td>
+                    </tr>
+                  </tbody>
+                </TableWrapper>
+
+                <TableWrapper>
+                  <thead>
+                    <TableHeadRow cols={["Slot", "Image", "Alt Text", "Actions"]} />
+                  </thead>
+                  <tbody className="divide-y divide-[#E6EFF6] bg-white">
+                    {(
+                      [
+                        ["tall", "Tall Image", "/images/about/engineer.jpg"],
+                        ["topRight", "Top-Right Image", "/images/about/product.jpg"],
+                        ["bottomRight", "Bottom-Right Image", "/images/about/dashboard.jpg"],
+                      ] as const
+                    ).map(([slot, label, fallback]) => (
+                      <tr key={slot} className="align-middle hover:bg-[#F9FCFF]">
+                        <td className="px-4 py-3.5 text-xs font-bold text-[#0F2942]">{label}</td>
+                        <td className="px-4 py-3.5">
+                          <Thumb
+                            src={form.culture.images[slot].src}
+                            fallback={fallback}
+                            alt={label}
+                          />
+                        </td>
+                        <td className="px-4 py-3.5 text-xs text-slate-600">
+                          {form.culture.images[slot].alt}
+                        </td>
+                        <td className="px-4 py-3.5">
+                          <EditButton
+                            onClick={() => openEditor({ kind: "cultureImage", slot })}
+                          />
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </TableWrapper>
+
+                <TableWrapper>
+                  <thead>
+                    <TableHeadRow cols={["#", "Emoji", "Highlight Label", "Actions"]} />
+                  </thead>
+                  <tbody className="divide-y divide-[#E6EFF6] bg-white">
+                    {form.culture.highlights.map((h, idx) => (
+                      <tr key={h.id || idx} className="align-middle hover:bg-[#F9FCFF]">
+                        <td className="px-4 py-3.5 font-mono text-xs font-semibold text-[#1D5B8C]">
+                          #{idx + 1}
+                        </td>
+                        <td className="px-4 py-3.5 text-base">{h.emoji}</td>
+                        <td className="px-4 py-3.5 text-sm font-semibold text-[#0F2942]">
+                          {h.label}
+                        </td>
+                        <td className="px-4 py-3.5">
+                          <div className="flex items-center gap-2">
+                            <EditButton
+                              onClick={() =>
+                                openEditor({ kind: "cultureHighlight", index: idx })
+                              }
+                            />
+                            <DeleteButton
+                              disabled={saving}
+                              onClick={() => void deleteRepeaterRow("highlight", idx)}
+                            />
+                          </div>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </TableWrapper>
+              </div>
+            )}
+
+            {activeTab === "cta" && (
+              <TableWrapper>
+                <thead>
+                  <TableHeadRow cols={["Section", "Title & Buttons", "Description", "Actions"]} />
+                </thead>
+                <tbody className="divide-y divide-[#E6EFF6] bg-white">
+                  <tr className="align-middle hover:bg-[#F9FCFF]">
+                    <td className="px-4 py-3.5 text-xs font-extrabold text-[#0F2942]">CTA</td>
+                    <td className="px-4 py-3.5 text-xs">
+                      <div className="font-mono text-[10px] font-bold text-[#2B638E] uppercase">
+                        {form.cta.badge}
+                      </div>
+                      <div className="mt-1 font-bold text-[#0F2942]">{form.cta.title}</div>
+                      <div className="mt-2 flex flex-wrap gap-1.5">
+                        <span className="rounded-full bg-[#03203D] px-2.5 py-0.5 text-[10px] font-semibold text-white">
+                          {form.cta.primaryButton.label}
+                        </span>
+                        <span className="rounded-full border border-[#639CC5]/35 bg-[#EEF5FC] px-2.5 py-0.5 text-[10px] font-semibold text-[#0F2942]">
+                          {form.cta.secondaryButton.label}
+                        </span>
+                      </div>
+                    </td>
+                    <td className="max-w-xs px-4 py-3.5 text-xs text-slate-600">{form.cta.description}</td>
+                    <td className="px-4 py-3.5">
+                      <EditButton onClick={() => openEditor({ kind: "cta" })} />
+                    </td>
+                  </tr>
+                </tbody>
+              </TableWrapper>
+            )}
+          </section>
+
+          {showPreview && (
+            <aside className="rounded-3xl border border-[#639CC5]/35 bg-white p-5 shadow-[0_12px_32px_rgba(3,32,61,0.05)] sm:p-6 xl:col-span-4">
+              <div className="mb-3 flex items-center justify-between">
+                <span className="font-mono text-[11px] font-bold tracking-wider text-[#2B638E] uppercase">
+                  Live Preview · {activeTabMeta.label}
+                </span>
+              </div>
+              <SectionLivePreview key={activeTab} activeTab={activeTab} form={form} />
+            </aside>
+          )}
+        </div>
+      </form>
+
+      {editTarget && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#03203D]/50 p-4 backdrop-blur-[1px]">
+          <div className="max-h-[90vh] w-full max-w-xl overflow-y-auto rounded-3xl border border-[#639CC5]/40 bg-white p-6 shadow-2xl">
+            <div className="flex items-center justify-between border-b border-[#E6EFF6] pb-3">
+              <h3 className="text-lg font-extrabold text-[#03203D]">Edit {activeTabMeta.label}</h3>
+              <button
+                type="button"
+                onClick={() => setEditTarget(null)}
+                className="rounded-lg p-1.5 text-[#4C617A] hover:bg-[#EEF5FC]"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            <div className="mt-4 space-y-4">
+              {editTarget.kind === "hero" && (
+                <>
+                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                    <Field
+                      label="Badge"
+                      value={draft.hero.badge}
+                      onChange={(v) => setDraft((p) => ({ ...p, hero: { ...p.hero, badge: v } }))}
+                    />
+                    <Field
+                      label="Line One"
+                      value={draft.hero.lineOne}
+                      onChange={(v) =>
+                        setDraft((p) => ({ ...p, hero: { ...p.hero, lineOne: v } }))
+                      }
+                    />
+                    <Field
+                      label="Line Two"
+                      value={draft.hero.lineTwo}
+                      onChange={(v) =>
+                        setDraft((p) => ({ ...p, hero: { ...p.hero, lineTwo: v } }))
+                      }
+                    />
+                    <Field
+                      label="Highlight Line"
+                      value={draft.hero.highlightLine}
+                      onChange={(v) =>
+                        setDraft((p) => ({ ...p, hero: { ...p.hero, highlightLine: v } }))
+                      }
+                    />
+                  </div>
                   <Field
-                    label="Badge"
-                    value={form.milestones.badge}
+                    label="Line Four"
+                    value={draft.hero.lineFour}
                     onChange={(v) =>
-                      setForm((p) => ({
+                      setDraft((p) => ({ ...p, hero: { ...p.hero, lineFour: v } }))
+                    }
+                  />
+                  <InlineMediaField
+                    label="Hero Image"
+                    value={draft.hero.image ?? ""}
+                    fallback="/images/about/Collaborate.jpg"
+                    uploading={uploadingKey === "hero.image"}
+                    onUpload={(file) =>
+                      void handleUpload("hero.image", file, (url) =>
+                        setDraft((p) => ({ ...p, hero: { ...p.hero, image: url } }))
+                      )
+                    }
+                    onRemove={() => setDraft((p) => ({ ...p, hero: { ...p.hero, image: "" } }))}
+                  />
+                  <TextAreaField
+                    label="Description"
+                    value={draft.hero.description}
+                    onChange={(v) =>
+                      setDraft((p) => ({ ...p, hero: { ...p.hero, description: v } }))
+                    }
+                  />
+                </>
+              )}
+
+              {editTarget.kind === "overview" && (
+                <>
+                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                    <Field
+                      label="Badge"
+                      value={draft.overview.badge}
+                      onChange={(v) =>
+                        setDraft((p) => ({ ...p, overview: { ...p.overview, badge: v } }))
+                      }
+                    />
+                    <Field
+                      label="Title"
+                      value={draft.overview.title}
+                      onChange={(v) =>
+                        setDraft((p) => ({ ...p, overview: { ...p.overview, title: v } }))
+                      }
+                    />
+                  </div>
+                  <InlineMediaField
+                    label="Overview Image"
+                    value={draft.overview.image}
+                    fallback="/images/about/Collaborate.jpg"
+                    uploading={uploadingKey === "overview.image"}
+                    onUpload={(file) =>
+                      void handleUpload("overview.image", file, (url) =>
+                        setDraft((p) => ({ ...p, overview: { ...p.overview, image: url } }))
+                      )
+                    }
+                    onRemove={() =>
+                      setDraft((p) => ({ ...p, overview: { ...p.overview, image: "" } }))
+                    }
+                  />
+                  <TextAreaField
+                    label="Description"
+                    value={draft.overview.description}
+                    onChange={(v) =>
+                      setDraft((p) => ({ ...p, overview: { ...p.overview, description: v } }))
+                    }
+                  />
+                </>
+              )}
+
+              {editTarget.kind === "goalsSection" && (
+                <>
+                  <Field
+                    label="Alt Text"
+                    value={draft.goalsSection.alt}
+                    onChange={(v) =>
+                      setDraft((p) => ({
                         ...p,
-                        milestones: { ...p.milestones, badge: v },
+                        goalsSection: { ...p.goalsSection, alt: v },
                       }))
                     }
                   />
+                  <InlineMediaField
+                    label="Goals Section Image"
+                    value={draft.goalsSection.src}
+                    fallback="/images/about/Collaborate.jpg"
+                    uploading={uploadingKey === "goalsSection.src"}
+                    onUpload={(file) =>
+                      void handleUpload("goalsSection.src", file, (url) =>
+                        setDraft((p) => ({
+                          ...p,
+                          goalsSection: { ...p.goalsSection, src: url },
+                        }))
+                      )
+                    }
+                    onRemove={() =>
+                      setDraft((p) => ({
+                        ...p,
+                        goalsSection: { ...p.goalsSection, src: "" },
+                      }))
+                    }
+                  />
+                </>
+              )}
+
+              {editTarget.kind === "goal" && (
+                <>
+                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                    <div className="sm:col-span-2">
+                      <Field
+                        label="Title"
+                        value={draft.goals[editTarget.index]?.title ?? ""}
+                        onChange={(v) =>
+                          setDraft((p) => ({
+                            ...p,
+                            goals: p.goals.map((g, i) =>
+                              i === editTarget.index ? { ...g, title: v } : g
+                            ),
+                          }))
+                        }
+                      />
+                    </div>
+                    <label className="block">
+                      <span className="block text-[11px] font-bold tracking-wider text-[#4C617A] uppercase">
+                        Icon
+                      </span>
+                      <select
+                        value={draft.goals[editTarget.index]?.icon ?? "target"}
+                        onChange={(e) => {
+                          const nextIcon: GoalItem["icon"] =
+                            e.target.value === "eye" ? "eye" : "target";
+                          setDraft((p) => ({
+                            ...p,
+                            goals: p.goals.map((g, i) =>
+                              i === editTarget.index ? { ...g, icon: nextIcon } : g
+                            ),
+                          }));
+                        }}
+                        className="mt-1.5 w-full rounded-xl border border-[#639CC5]/40 bg-[#F9FCFF] px-3 py-2 text-sm font-semibold text-[#03203D]"
+                      >
+                        <option value="target">Target</option>
+                        <option value="eye">Eye</option>
+                      </select>
+                    </label>
+                  </div>
+                  <TextAreaField
+                    label="Description"
+                    value={draft.goals[editTarget.index]?.description ?? ""}
+                    onChange={(v) =>
+                      setDraft((p) => ({
+                        ...p,
+                        goals: p.goals.map((g, i) =>
+                          i === editTarget.index ? { ...g, description: v } : g
+                        ),
+                      }))
+                    }
+                  />
+                </>
+              )}
+
+              {editTarget.kind === "valuesMeta" && (
+                <>
+                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                    <Field
+                      label="Badge"
+                      value={draft.values.badge}
+                      onChange={(v) =>
+                        setDraft((p) => ({ ...p, values: { ...p.values, badge: v } }))
+                      }
+                    />
+                    <Field
+                      label="Title"
+                      value={draft.values.title}
+                      onChange={(v) =>
+                        setDraft((p) => ({ ...p, values: { ...p.values, title: v } }))
+                      }
+                    />
+                  </div>
+                  <TextAreaField
+                    label="Subtitle"
+                    value={draft.values.subtitle}
+                    onChange={(v) =>
+                      setDraft((p) => ({ ...p, values: { ...p.values, subtitle: v } }))
+                    }
+                  />
+                </>
+              )}
+
+              {editTarget.kind === "valueItem" && (
+                <>
                   <Field
                     label="Title"
-                    value={form.milestones.title}
+                    value={draft.values.items[editTarget.index]?.title ?? ""}
                     onChange={(v) =>
-                      setForm((p) => ({
+                      setDraft((p) => ({
                         ...p,
-                        milestones: { ...p.milestones, title: v },
+                        values: {
+                          ...p.values,
+                          items: p.values.items.map((it, i) =>
+                            i === editTarget.index ? { ...it, title: v } : it
+                          ),
+                        },
                       }))
                     }
                   />
-                </div>
-                {form.milestones.items.map((m, idx) => (
-                  <div
-                    key={m.id}
-                    className="space-y-2 rounded-2xl border border-[#dce6f2] bg-[#f9fbfe] p-3.5"
-                  >
-                    <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
+                  <TextAreaField
+                    label="Description"
+                    value={draft.values.items[editTarget.index]?.description ?? ""}
+                    onChange={(v) =>
+                      setDraft((p) => ({
+                        ...p,
+                        values: {
+                          ...p.values,
+                          items: p.values.items.map((it, i) =>
+                            i === editTarget.index ? { ...it, description: v } : it
+                          ),
+                        },
+                      }))
+                    }
+                  />
+                </>
+              )}
+
+              {editTarget.kind === "milestonesMeta" && (
+                <>
+                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                    <Field
+                      label="Badge"
+                      value={draft.milestones.badge}
+                      onChange={(v) =>
+                        setDraft((p) => ({
+                          ...p,
+                          milestones: { ...p.milestones, badge: v },
+                        }))
+                      }
+                    />
+                    <Field
+                      label="Title"
+                      value={draft.milestones.title}
+                      onChange={(v) =>
+                        setDraft((p) => ({
+                          ...p,
+                          milestones: { ...p.milestones, title: v },
+                        }))
+                      }
+                    />
+                  </div>
+                  <TextAreaField
+                    label="Subtitle"
+                    value={draft.milestones.subtitle}
+                    onChange={(v) =>
+                      setDraft((p) => ({
+                        ...p,
+                        milestones: { ...p.milestones, subtitle: v },
+                      }))
+                    }
+                  />
+                </>
+              )}
+
+              {editTarget.kind === "milestoneItem" && (
+                <>
+                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                    <Field
+                      label="Year"
+                      value={draft.milestones.items[editTarget.index]?.year ?? ""}
+                      onChange={(v) =>
+                        setDraft((p) => ({
+                          ...p,
+                          milestones: {
+                            ...p.milestones,
+                            items: p.milestones.items.map((it, i) =>
+                              i === editTarget.index ? { ...it, year: v } : it
+                            ),
+                          },
+                        }))
+                      }
+                    />
+                    <div className="sm:col-span-2">
                       <Field
-                        label="Year"
-                        value={m.year}
+                        label="Title"
+                        value={draft.milestones.items[editTarget.index]?.title ?? ""}
                         onChange={(v) =>
-                          setForm((p) => ({
+                          setDraft((p) => ({
                             ...p,
                             milestones: {
                               ...p.milestones,
                               items: p.milestones.items.map((it, i) =>
-                                i === idx ? { ...it, year: v } : it
+                                i === editTarget.index ? { ...it, title: v } : it
                               ),
                             },
                           }))
                         }
                       />
-                      <div className="sm:col-span-2">
-                        <Field
-                          label="Title"
-                          value={m.title}
-                          onChange={(v) =>
-                            setForm((p) => ({
-                              ...p,
-                              milestones: {
-                                ...p.milestones,
-                                items: p.milestones.items.map((it, i) =>
-                                  i === idx ? { ...it, title: v } : it
-                                ),
-                              },
-                            }))
-                          }
-                        />
-                      </div>
                     </div>
-                    <TextAreaField
-                      label="Description"
-                      value={m.description}
+                  </div>
+                  <TextAreaField
+                    label="Description"
+                    value={draft.milestones.items[editTarget.index]?.description ?? ""}
+                    onChange={(v) =>
+                      setDraft((p) => ({
+                        ...p,
+                        milestones: {
+                          ...p.milestones,
+                          items: p.milestones.items.map((it, i) =>
+                            i === editTarget.index ? { ...it, description: v } : it
+                          ),
+                        },
+                      }))
+                    }
+                  />
+                </>
+              )}
+
+              {editTarget.kind === "cultureMeta" && (
+                <>
+                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                    <Field
+                      label="Badge"
+                      value={draft.culture.badge}
                       onChange={(v) =>
-                        setForm((p) => ({
+                        setDraft((p) => ({ ...p, culture: { ...p.culture, badge: v } }))
+                      }
+                    />
+                    <Field
+                      label="Title Start"
+                      value={draft.culture.titleStart}
+                      onChange={(v) =>
+                        setDraft((p) => ({ ...p, culture: { ...p.culture, titleStart: v } }))
+                      }
+                    />
+                    <Field
+                      label="Title Highlight"
+                      value={draft.culture.titleHighlight}
+                      onChange={(v) =>
+                        setDraft((p) => ({
                           ...p,
-                          milestones: {
-                            ...p.milestones,
-                            items: p.milestones.items.map((it, i) =>
-                              i === idx ? { ...it, description: v } : it
+                          culture: { ...p.culture, titleHighlight: v },
+                        }))
+                      }
+                    />
+                    <Field
+                      label="Title End"
+                      value={draft.culture.titleEnd}
+                      onChange={(v) =>
+                        setDraft((p) => ({ ...p, culture: { ...p.culture, titleEnd: v } }))
+                      }
+                    />
+                  </div>
+                  <TextAreaField
+                    label="Description"
+                    value={draft.culture.description}
+                    onChange={(v) =>
+                      setDraft((p) => ({ ...p, culture: { ...p.culture, description: v } }))
+                    }
+                  />
+                </>
+              )}
+
+              {editTarget.kind === "cultureImage" && (
+                <>
+                  <Field
+                    label="Alt Text"
+                    value={draft.culture.images[editTarget.slot].alt}
+                    onChange={(v) =>
+                      setDraft((p) => ({
+                        ...p,
+                        culture: {
+                          ...p.culture,
+                          images: {
+                            ...p.culture.images,
+                            [editTarget.slot]: { ...p.culture.images[editTarget.slot], alt: v },
+                          },
+                        },
+                      }))
+                    }
+                  />
+                  <InlineMediaField
+                    label="Culture Image"
+                    value={draft.culture.images[editTarget.slot].src}
+                    fallback="/images/about/engineer.jpg"
+                    uploading={uploadingKey === `culture.${editTarget.slot}`}
+                    onUpload={(file) =>
+                      void handleUpload(`culture.${editTarget.slot}`, file, (url) =>
+                        setDraft((p) => ({
+                          ...p,
+                          culture: {
+                            ...p.culture,
+                            images: {
+                              ...p.culture.images,
+                              [editTarget.slot]: {
+                                ...p.culture.images[editTarget.slot],
+                                src: url,
+                              },
+                            },
+                          },
+                        }))
+                      )
+                    }
+                    onRemove={() =>
+                      setDraft((p) => ({
+                        ...p,
+                        culture: {
+                          ...p.culture,
+                          images: {
+                            ...p.culture.images,
+                            [editTarget.slot]: { ...p.culture.images[editTarget.slot], src: "" },
+                          },
+                        },
+                      }))
+                    }
+                  />
+                </>
+              )}
+
+              {editTarget.kind === "cultureHighlight" && (
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-4">
+                  <Field
+                    label="Emoji"
+                    value={draft.culture.highlights[editTarget.index]?.emoji ?? ""}
+                    onChange={(v) =>
+                      setDraft((p) => ({
+                        ...p,
+                        culture: {
+                          ...p.culture,
+                          highlights: p.culture.highlights.map((it, i) =>
+                            i === editTarget.index ? { ...it, emoji: v } : it
+                          ),
+                        },
+                      }))
+                    }
+                  />
+                  <div className="sm:col-span-3">
+                    <Field
+                      label="Label"
+                      value={draft.culture.highlights[editTarget.index]?.label ?? ""}
+                      onChange={(v) =>
+                        setDraft((p) => ({
+                          ...p,
+                          culture: {
+                            ...p.culture,
+                            highlights: p.culture.highlights.map((it, i) =>
+                              i === editTarget.index ? { ...it, label: v } : it
                             ),
                           },
                         }))
                       }
                     />
                   </div>
-                ))}
-              </div>
-            )}
+                </div>
+              )}
 
-            {activeTab === "culture" && (
-              <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2">
-                <Field
-                  label="Badge"
-                  value={form.culture.badge}
-                  onChange={(v) =>
-                    setForm((p) => ({ ...p, culture: { ...p.culture, badge: v } }))
-                  }
-                />
-                <Field
-                  label="Title Start"
-                  value={form.culture.titleStart}
-                  onChange={(v) =>
-                    setForm((p) => ({ ...p, culture: { ...p.culture, titleStart: v } }))
-                  }
-                />
-                <Field
-                  label="Title Highlight"
-                  value={form.culture.titleHighlight}
-                  onChange={(v) =>
-                    setForm((p) => ({
-                      ...p,
-                      culture: { ...p.culture, titleHighlight: v },
-                    }))
-                  }
-                />
-                <Field
-                  label="Title End"
-                  value={form.culture.titleEnd}
-                  onChange={(v) =>
-                    setForm((p) => ({ ...p, culture: { ...p.culture, titleEnd: v } }))
-                  }
-                />
-                <div className="sm:col-span-2">
+              {editTarget.kind === "cta" && (
+                <>
+                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                    <Field
+                      label="Badge"
+                      value={draft.cta.badge}
+                      onChange={(v) => setDraft((p) => ({ ...p, cta: { ...p.cta, badge: v } }))}
+                    />
+                    <Field
+                      label="Title"
+                      value={draft.cta.title}
+                      onChange={(v) => setDraft((p) => ({ ...p, cta: { ...p.cta, title: v } }))}
+                    />
+                  </div>
                   <TextAreaField
                     label="Description"
-                    value={form.culture.description}
+                    value={draft.cta.description}
                     onChange={(v) =>
-                      setForm((p) => ({ ...p, culture: { ...p.culture, description: v } }))
+                      setDraft((p) => ({ ...p, cta: { ...p.cta, description: v } }))
                     }
                   />
-                </div>
-                <Field
-                  label="Tall Image"
-                  value={form.culture.images.tall.src}
-                  onChange={(v) =>
-                    setForm((p) => ({
-                      ...p,
-                      culture: {
-                        ...p.culture,
-                        images: {
-                          ...p.culture.images,
-                          tall: { ...p.culture.images.tall, src: v },
-                        },
-                      },
-                    }))
-                  }
-                />
-                <Field
-                  label="Top-Right Image"
-                  value={form.culture.images.topRight.src}
-                  onChange={(v) =>
-                    setForm((p) => ({
-                      ...p,
-                      culture: {
-                        ...p.culture,
-                        images: {
-                          ...p.culture.images,
-                          topRight: { ...p.culture.images.topRight, src: v },
-                        },
-                      },
-                    }))
-                  }
-                />
-                <div className="sm:col-span-2">
-                  <Field
-                    label="Bottom-Right Image"
-                    value={form.culture.images.bottomRight.src}
-                    onChange={(v) =>
-                      setForm((p) => ({
-                        ...p,
-                        culture: {
-                          ...p.culture,
-                          images: {
-                            ...p.culture.images,
-                            bottomRight: { ...p.culture.images.bottomRight, src: v },
+                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                    <Field
+                      label="Primary Button Label"
+                      value={draft.cta.primaryButton.label}
+                      onChange={(v) =>
+                        setDraft((p) => ({
+                          ...p,
+                          cta: {
+                            ...p.cta,
+                            primaryButton: { ...p.cta.primaryButton, label: v },
                           },
-                        },
-                      }))
-                    }
-                  />
-                </div>
-              </div>
-            )}
+                        }))
+                      }
+                    />
+                    <Field
+                      label="Secondary Button Label"
+                      value={draft.cta.secondaryButton.label}
+                      onChange={(v) =>
+                        setDraft((p) => ({
+                          ...p,
+                          cta: {
+                            ...p.cta,
+                            secondaryButton: { ...p.cta.secondaryButton, label: v },
+                          },
+                        }))
+                      }
+                    />
+                  </div>
+                </>
+              )}
+            </div>
 
-            {activeTab === "cta" && (
-              <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2">
-                <Field
-                  label="Badge"
-                  value={form.cta.badge}
-                  onChange={(v) => setForm((p) => ({ ...p, cta: { ...p.cta, badge: v } }))}
-                />
-                <Field
-                  label="Title"
-                  value={form.cta.title}
-                  onChange={(v) => setForm((p) => ({ ...p, cta: { ...p.cta, title: v } }))}
-                />
-                <div className="sm:col-span-2">
-                  <TextAreaField
-                    label="Description"
-                    value={form.cta.description}
-                    onChange={(v) =>
-                      setForm((p) => ({ ...p, cta: { ...p.cta, description: v } }))
-                    }
-                  />
-                </div>
-                <Field
-                  label="Primary Button Label"
-                  value={form.cta.primaryButton.label}
-                  onChange={(v) =>
-                    setForm((p) => ({
-                      ...p,
-                      cta: {
-                        ...p.cta,
-                        primaryButton: { ...p.cta.primaryButton, label: v },
-                      },
-                    }))
-                  }
-                />
-                <Field
-                  label="Secondary Button Label"
-                  value={form.cta.secondaryButton.label}
-                  onChange={(v) =>
-                    setForm((p) => ({
-                      ...p,
-                      cta: {
-                        ...p.cta,
-                        secondaryButton: { ...p.cta.secondaryButton, label: v },
-                      },
-                    }))
-                  }
-                />
-              </div>
-            )}
-          </section>
-
-          {/* Right: Live Preview Card */}
-          <aside className="rounded-3xl border border-[#83a9d7]/50 bg-white p-5 shadow-[0_12px_32px_rgba(16,36,61,0.05)] sm:p-6 lg:col-span-5">
-            <span className="inline-block rounded-full border border-[#c6d8ec] bg-[#f7fafe] px-3 py-1 font-mono text-[11px] font-semibold text-[#3569a6] uppercase">
-              {form.hero.badge}
-            </span>
-            <h3 className="mt-3 text-2xl font-extrabold leading-tight text-[#10243d]">
-              {form.hero.lineOne} {form.hero.lineTwo}{" "}
-              <span className="italic text-[#3569a6]">{form.hero.highlightLine}</span>{" "}
-              {form.hero.lineFour}
-            </h3>
-            <p className="mt-2.5 text-sm leading-relaxed text-[#64758a]">
-              {form.hero.description}
-            </p>
-          </aside>
+            <div className="mt-6 flex items-center justify-end gap-2.5 border-t border-[#E6EFF6] pt-4">
+              <button
+                type="button"
+                onClick={() => setEditTarget(null)}
+                className="rounded-xl border border-[#639CC5]/35 bg-white px-4 py-2 text-xs font-bold text-[#03203D] hover:bg-[#EEF5FC]"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={applyModalChanges}
+                className="rounded-xl bg-gradient-to-r from-[#03203D] to-[#2B638E] px-4 py-2 text-xs font-bold text-white hover:opacity-95"
+              >
+                Done
+              </button>
+            </div>
+          </div>
         </div>
-      </form>
+      )}
+    </div>
+  );
+}
+
+function TableWrapper({ children }: { children: React.ReactNode }) {
+  return (
+    <div className="overflow-x-auto rounded-2xl border border-[#639CC5]/30 bg-[#F9FCFF] shadow-[0_6px_20px_rgba(3,32,61,0.03)]">
+      <table className="w-full min-w-[640px] border-collapse text-left">{children}</table>
+    </div>
+  );
+}
+
+function TableHeadRow({ cols }: { cols: string[] }) {
+  return (
+    <tr className="border-b border-[#DCE8F2] bg-[#EEF5FC] text-[11px] font-bold tracking-wider text-[#2B638E] uppercase">
+      {cols.map((col) => (
+        <th key={col} className="px-4 py-3">
+          {col}
+        </th>
+      ))}
+    </tr>
+  );
+}
+
+function EditButton({ onClick }: { onClick: () => void }) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className="inline-flex items-center gap-1.5 rounded-lg border border-[#CBDCEB] bg-white px-3 py-1.5 text-xs font-semibold text-[#0F2942] transition hover:bg-[#EEF5FC]"
+    >
+      <Pencil className="h-3.5 w-3.5 text-[#0F2942]" />
+      <span>Edit</span>
+    </button>
+  );
+}
+
+function DeleteButton({ onClick, disabled }: { onClick: () => void; disabled?: boolean }) {
+  return (
+    <button
+      type="button"
+      disabled={disabled}
+      onClick={onClick}
+      className="inline-flex items-center gap-1.5 rounded-lg border border-rose-200 bg-rose-50/70 px-3 py-1.5 text-xs font-semibold text-rose-600 transition hover:bg-rose-100 disabled:opacity-50"
+    >
+      <Trash2 className="h-3.5 w-3.5" />
+      <span>Delete</span>
+    </button>
+  );
+}
+
+function Thumb({
+  src,
+  fallback,
+  alt,
+}: {
+  src?: string;
+  fallback: string;
+  alt: string;
+}) {
+  const safeSrc = src?.trim() ? src.trim() : fallback;
+  return (
+    // eslint-disable-next-line @next/next/no-img-element
+    <img
+      src={safeSrc}
+      alt={alt}
+      className="h-11 w-16 rounded-lg border border-[#639CC5]/30 bg-white object-cover"
+      onError={(e) => {
+        if (!e.currentTarget.dataset.fb) {
+          e.currentTarget.dataset.fb = "1";
+          e.currentTarget.src = fallback;
+        }
+      }}
+    />
+  );
+}
+
+function SectionLivePreview({
+  activeTab,
+  form,
+}: {
+  activeTab: SectionTab;
+  form: AboutPayload;
+}) {
+  switch (activeTab) {
+    case "overview":
+      return (
+        <div className="space-y-3">
+          <span className="inline-block rounded-full border border-[#639CC5]/35 bg-[#EEF5FC] px-3 py-1 font-mono text-[11px] font-semibold text-[#2B638E] uppercase">
+            {form.overview.badge}
+          </span>
+          <h3 className="text-xl font-extrabold text-[#03203D]">{form.overview.title}</h3>
+          <PreviewImg
+            src={form.overview.image}
+            fallback="/images/about/Collaborate.jpg"
+            alt="Overview"
+          />
+          <p className="text-sm text-[#4C617A]">{form.overview.description}</p>
+          {form.goals.length > 0 && (
+            <div className="space-y-2.5 pt-2">
+              {form.goals.map((g, i) => (
+                <div
+                  key={g.id || i}
+                  className="space-y-1 rounded-2xl border border-[#639CC5]/25 bg-[#F9FCFF] p-3.5"
+                >
+                  <span className="inline-block rounded-md border border-[#639CC5]/30 bg-[#EEF5FC] px-2 py-0.5 font-mono text-[10px] font-bold text-[#2B638E] uppercase">
+                    {g.icon}
+                  </span>
+                  <div className="text-sm font-bold text-[#03203D]">{g.title}</div>
+                  <p className="text-xs text-[#4C617A]">{g.description}</p>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      );
+    case "values":
+      return (
+        <div className="space-y-3">
+          <h3 className="text-lg font-extrabold text-[#03203D]">{form.values.title}</h3>
+          <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+            {form.values.items.map((item, i) => (
+              <div key={item.id || i} className="rounded-xl border border-[#639CC5]/25 bg-[#F9FCFF] p-3">
+                <div className="text-sm font-bold text-[#03203D]">{item.title}</div>
+                <p className="mt-0.5 text-xs text-[#4C617A]">{item.description}</p>
+              </div>
+            ))}
+          </div>
+        </div>
+      );
+    case "milestones":
+      return (
+        <div className="space-y-3">
+          <div className="space-y-1.5 rounded-2xl border border-[#639CC5]/25 bg-[#F9FCFF] p-3.5 text-center">
+            <span className="inline-flex items-center gap-1 rounded-full border border-[#639CC5]/35 bg-[#EEF5FC] px-3 py-0.5 font-mono text-[10px] font-semibold text-[#2B638E] uppercase">
+              <span>✳</span>
+              <span>{form.milestones.badge || "OUR JOURNEY"}</span>
+            </span>
+            <h3 className="text-lg font-extrabold text-[#03203D]">
+              {form.milestones.title || "Key Milestones"}
+            </h3>
+            <p className="text-xs text-[#4C617A]">
+              {form.milestones.subtitle || "A timeline of our growth and achievements."}
+            </p>
+          </div>
+          {form.milestones.items.map((m, i) => (
+            <div key={m.id || i} className="space-y-1.5 rounded-2xl border border-[#639CC5]/25 bg-[#F9FCFF] p-3.5">
+              <div className="text-xs font-bold text-[#2B638E]">{m.year}</div>
+              <div className="text-sm font-bold text-[#03203D]">{m.title}</div>
+              <p className="text-xs text-[#4C617A]">{m.description}</p>
+            </div>
+          ))}
+        </div>
+      );
+    case "culture":
+      return (
+        <div className="space-y-3">
+          <h3 className="text-lg font-extrabold text-[#03203D]">
+            {form.culture.titleStart}{" "}
+            <span className="italic text-[#2B638E]">{form.culture.titleHighlight}</span>
+            {form.culture.titleEnd}
+          </h3>
+          <div className="grid grid-cols-2 gap-2">
+            <PreviewImg
+              src={form.culture.images.tall.src}
+              fallback="/images/about/engineer.jpg"
+              alt="Tall"
+              className="row-span-2 h-full min-h-32 w-full rounded-xl object-cover"
+            />
+            <PreviewImg
+              src={form.culture.images.topRight.src}
+              fallback="/images/about/product.jpg"
+              alt="Top right"
+              className="h-20 w-full rounded-xl object-cover"
+            />
+            <PreviewImg
+              src={form.culture.images.bottomRight.src}
+              fallback="/images/about/dashboard.jpg"
+              alt="Bottom right"
+              className="h-20 w-full rounded-xl object-cover"
+            />
+          </div>
+          <p className="text-xs text-[#4C617A]">{form.culture.description}</p>
+          <ul className="space-y-1.5">
+            {form.culture.highlights.map((h, i) => (
+              <li
+                key={h.id || i}
+                className="rounded-xl border border-[#639CC5]/25 bg-[#F9FCFF] px-3 py-2 text-xs font-semibold text-[#03203D]"
+              >
+                {h.emoji} {h.label}
+              </li>
+            ))}
+          </ul>
+        </div>
+      );
+    case "cta":
+      return (
+        <div className="space-y-3 rounded-2xl border border-[#639CC5]/30 bg-[#EEF5FC] p-4">
+          <h3 className="text-lg font-extrabold text-[#03203D]">{form.cta.title}</h3>
+          <p className="text-xs text-[#4C617A]">{form.cta.description}</p>
+        </div>
+      );
+    case "hero":
+    default:
+      return (
+        <div className="space-y-3">
+          <span className="inline-block rounded-full border border-[#639CC5]/35 bg-[#EEF5FC] px-3 py-1 font-mono text-[11px] font-semibold text-[#2B638E] uppercase">
+            {form.hero.badge}
+          </span>
+          <h3 className="text-xl font-extrabold leading-tight text-[#03203D]">
+            {form.hero.lineOne} {form.hero.lineTwo}{" "}
+            <span className="italic text-[#2B638E]">{form.hero.highlightLine}</span>{" "}
+            {form.hero.lineFour}
+          </h3>
+          {form.hero.image && (
+            <PreviewImg
+              src={form.hero.image}
+              fallback="/images/about/Collaborate.jpg"
+              alt="Hero"
+              className="h-32 w-full rounded-xl object-cover"
+            />
+          )}
+          <p className="text-sm text-[#4C617A]">{form.hero.description}</p>
+        </div>
+      );
+  }
+}
+
+function PreviewImg({
+  src,
+  fallback,
+  alt,
+  className = "h-36 w-full rounded-xl border border-[#639CC5]/30 object-cover",
+}: {
+  src?: string;
+  fallback: string;
+  alt: string;
+  className?: string;
+}) {
+  const safeSrc = src?.trim() ? src.trim() : fallback;
+  return (
+    // eslint-disable-next-line @next/next/no-img-element
+    <img
+      src={safeSrc}
+      alt={alt}
+      className={className}
+      onError={(e) => {
+        if (!e.currentTarget.dataset.fb) {
+          e.currentTarget.dataset.fb = "1";
+          e.currentTarget.src = fallback;
+        }
+      }}
+    />
+  );
+}
+
+function InlineMediaField({
+  label,
+  value,
+  fallback,
+  uploading,
+  onUpload,
+  onRemove,
+}: {
+  label: string;
+  value: string;
+  fallback: string;
+  uploading: boolean;
+  onUpload: (file: File) => void;
+  onRemove: () => void;
+}) {
+  const inputRef = useRef<HTMLInputElement | null>(null);
+  const previewSrc = value?.trim() ? value.trim() : fallback;
+  const cleanLabel = label.replace(/\s*URL$/i, "");
+
+  return (
+    <div className="space-y-2">
+      <span className="block text-[11px] font-bold tracking-wider text-[#4C617A] uppercase">
+        {cleanLabel}
+      </span>
+      <div className="flex flex-wrap items-center gap-3">
+        <button
+          type="button"
+          disabled={uploading}
+          onClick={() => inputRef.current?.click()}
+          className="rounded-lg border border-[#639CC5]/45 bg-[#EEF5FC] px-3 py-1.5 text-xs font-bold text-[#03203D] hover:bg-[#E1EFFB] disabled:opacity-50"
+        >
+          {uploading ? "Uploading..." : "Choose File"}
+        </button>
+        <input
+          ref={inputRef}
+          type="file"
+          accept="image/*"
+          className="hidden"
+          onChange={(e) => {
+            const file = e.target.files?.[0];
+            e.currentTarget.value = "";
+            if (file) onUpload(file);
+          }}
+        />
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img
+          src={previewSrc}
+          alt={cleanLabel}
+          className="h-11 w-16 rounded-lg border border-[#639CC5]/30 object-cover"
+          onError={(e) => {
+            if (!e.currentTarget.dataset.fb) {
+              e.currentTarget.dataset.fb = "1";
+              e.currentTarget.src = fallback;
+            }
+          }}
+        />
+        <button
+          type="button"
+          onClick={onRemove}
+          className="text-xs font-bold text-rose-600 hover:underline"
+        >
+          Remove
+        </button>
+      </div>
     </div>
   );
 }
@@ -981,14 +2230,14 @@ function Field({
 }) {
   return (
     <label className="block">
-      <span className="block text-[11px] font-bold tracking-wider text-[#64758a] uppercase">
+      <span className="block text-[11px] font-bold tracking-wider text-[#4C617A] uppercase">
         {label}
       </span>
       <input
         type="text"
         value={value}
         onChange={(e) => onChange(e.target.value)}
-        className="mt-1.5 w-full rounded-xl border border-[#c6d8ec] bg-[#f9fbfe] px-3.5 py-2 text-sm text-[#10243d] outline-none focus:border-[#3569a6]"
+        className="mt-1.5 w-full rounded-xl border border-[#639CC5]/40 bg-[#F9FCFF] px-3.5 py-2 text-sm text-[#03203D] outline-none focus:border-[#2B638E]"
       />
     </label>
   );
@@ -1005,14 +2254,14 @@ function TextAreaField({
 }) {
   return (
     <label className="block">
-      <span className="block text-[11px] font-bold tracking-wider text-[#64758a] uppercase">
+      <span className="block text-[11px] font-bold tracking-wider text-[#4C617A] uppercase">
         {label}
       </span>
       <textarea
         rows={3}
         value={value}
         onChange={(e) => onChange(e.target.value)}
-        className="mt-1.5 w-full rounded-xl border border-[#c6d8ec] bg-[#f9fbfe] px-3.5 py-2 text-sm text-[#10243d] outline-none focus:border-[#3569a6]"
+        className="mt-1.5 w-full rounded-xl border border-[#639CC5]/40 bg-[#F9FCFF] px-3.5 py-2 text-sm text-[#03203D] outline-none focus:border-[#2B638E]"
       />
     </label>
   );

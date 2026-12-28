@@ -1,18 +1,20 @@
 "use client";
 
 import React from "react";
-import { Search } from "lucide-react";
+import { Search, Trash2 } from "lucide-react";
 import type { EnrollItem, EnrollStatus } from "../../../lib/enrollmentsvalidators";
 
 interface EnrollmentsTableProps {
   items: EnrollItem[];
   loading: boolean;
+  saving?: boolean;
   search: string;
   statusFilter: "all" | EnrollStatus;
   onSearchChange: (value: string) => void;
   onStatusFilterChange: (value: "all" | EnrollStatus) => void;
   onQuickStatusChange: (id: string, status: EnrollStatus) => void;
   onSelectItem: (item: EnrollItem) => void;
+  onDeleteItem?: (id: string) => void | Promise<void>;
 }
 
 const FILTER_TABS: Array<{ label: string; value: "all" | EnrollStatus }> = [
@@ -58,12 +60,14 @@ function formatRowDate(iso?: string): string {
 export function EnrollmentsTable({
   items,
   loading,
+  saving = false,
   search,
   statusFilter,
   onSearchChange,
   onStatusFilterChange,
   onQuickStatusChange,
   onSelectItem,
+  onDeleteItem,
 }: EnrollmentsTableProps) {
   return (
     <div className="space-y-4">
@@ -101,7 +105,7 @@ export function EnrollmentsTable({
       </div>
 
       <div className="overflow-x-auto rounded-2xl border border-[#dce6f2]">
-        <table className="w-full min-w-[760px] border-collapse text-left text-sm">
+        <table className="w-full min-w-[840px] border-collapse text-left text-sm">
           <thead>
             <tr className="border-b border-[#e5edf6] bg-[#f9fbfe] text-xs font-bold tracking-wider text-[#64758a] uppercase">
               <th className="px-5 py-3.5">Applicant</th>
@@ -109,18 +113,19 @@ export function EnrollmentsTable({
               <th className="px-5 py-3.5">Phone</th>
               <th className="px-5 py-3.5">Status</th>
               <th className="px-5 py-3.5">Date</th>
+              <th className="px-5 py-3.5 text-right">Actions</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-[#eef3f9] bg-white">
             {loading ? (
               <tr>
-                <td colSpan={5} className="px-5 py-10 text-center text-sm text-[#64758a]">
+                <td colSpan={6} className="px-5 py-10 text-center text-sm text-[#64758a]">
                   Loading enrollments...
                 </td>
               </tr>
             ) : items.length === 0 ? (
               <tr>
-                <td colSpan={5} className="px-5 py-10 text-center text-sm text-[#64758a]">
+                <td colSpan={6} className="px-5 py-10 text-center text-sm text-[#64758a]">
                   No enrollments found.
                 </td>
               </tr>
@@ -172,6 +177,25 @@ export function EnrollmentsTable({
                     </td>
                     <td className="px-5 py-4 text-sm text-[#64758a]">
                       {formatRowDate(row.createdAt)}
+                    </td>
+                    <td
+                      className="px-5 py-4 text-right whitespace-nowrap"
+                      onClick={(e) => e.stopPropagation()}
+                    >
+                      {onDeleteItem ? (
+                        <button
+                          type="button"
+                          disabled={saving}
+                          onClick={() => void onDeleteItem(row._id)}
+                          title="Delete enrollment"
+                          aria-label={`Delete ${row.fullName || "enrollment"}`}
+                          className="inline-flex h-9 w-9 cursor-pointer items-center justify-center rounded-xl border border-rose-200 bg-rose-50/70 text-rose-500 transition hover:border-rose-300 hover:bg-rose-100 hover:text-rose-600 disabled:cursor-not-allowed disabled:opacity-50"
+                        >
+                          <Trash2 className="h-4 w-4" />
+                        </button>
+                      ) : (
+                        <span className="text-xs text-[#64758a]">—</span>
+                      )}
                     </td>
                   </tr>
                 );

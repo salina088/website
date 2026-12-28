@@ -1,8 +1,7 @@
-
 import { NextRequest, NextResponse } from "next/server";
+import mongoose from "mongoose";
 import { connectDB } from "../../../lib/mongodb";
 import Enrollment from "../../../models/Enrollment";
-
 
 export const dynamic = "force-dynamic";
 
@@ -210,6 +209,47 @@ export async function GET(req: NextRequest) {
         message: "Failed to load enrollments",
         enrollments: [],
       },
+      { status: 500 }
+    );
+  }
+}
+
+export async function DELETE(req: NextRequest) {
+  try {
+    await connectDB();
+
+    const { searchParams } = new URL(req.url);
+    let id = searchParams.get("id")?.trim() || "";
+
+    if (!id) {
+      const body = await req.json().catch(() => null);
+      id = typeof body?.id === "string" ? body.id.trim() : "";
+    }
+
+    if (!id || !mongoose.Types.ObjectId.isValid(id)) {
+      return NextResponse.json(
+        { success: false, message: "Valid enrollment ID is required." },
+        { status: 400 }
+      );
+    }
+
+    const deleted = await Enrollment.findByIdAndDelete(id).lean();
+    if (!deleted) {
+      return NextResponse.json(
+        { success: false, message: "Enrollment not found." },
+        { status: 404 }
+      );
+    }
+
+    return NextResponse.json(
+      { success: true, deletedId: id },
+      { status: 200 }
+    );
+  } catch (error) {
+    console.error("DELETE /api/enroll error:", error);
+
+    return NextResponse.json(
+      { success: false, message: "Failed to delete enrollment." },
       { status: 500 }
     );
   }
