@@ -21,12 +21,16 @@ interface Props {
 }
 
 export interface MethodologyStep {
+  step?: string;
+  phase?: string;
   title: string;
   deliverable: string;
   summary: string;
 }
 
 type StepRecord = {
+  step?: string;
+  phase?: string;
   title?: string;
   name?: string;
   deliverable?: string;
@@ -37,24 +41,32 @@ type StepRecord = {
 
 export const DEFAULT_METHODOLOGY_STEPS: MethodologyStep[] = [
   {
+    step: "01",
+    phase: "Discover & Align",
     title: "Discover & Align",
     deliverable: "Scope Blueprint & Priority Roadmap",
     summary:
       "We map goals, user flows, technical constraints, and real bottlenecks upfront so every decision starts with clear purpose rather than guesswork.",
   },
   {
+    step: "02",
+    phase: "Architect & Prototype",
     title: "Architect & Prototype",
     deliverable: "System Architecture & Interactive Specs",
     summary:
       "We design scalable data models, API contracts, and UI flows so engineering starts from a validated blueprint instead of trial and error.",
   },
   {
+    step: "03",
+    phase: "Build & Refine",
     title: "Build & Refine",
     deliverable: "Production Code & Tested Releases",
     summary:
       "We engineer in focused increments with transparent progress, sharp UI craft, and continuous feedback loops so quality stays high at every release.",
   },
   {
+    step: "04",
+    phase: "Launch & Evolve",
     title: "Launch & Evolve",
     deliverable: "Live Rollout & Ongoing Care",
     summary:
@@ -62,48 +74,37 @@ export const DEFAULT_METHODOLOGY_STEPS: MethodologyStep[] = [
   },
 ];
 
+const cloneDefaults = (): MethodologyStep[] =>
+  DEFAULT_METHODOLOGY_STEPS.map((step, i) => ({
+    ...step,
+    step: String(i + 1).padStart(2, "0"),
+  }));
+
 const fieldCls =
   "w-full rounded-2xl border-2 border-[#2B638E]/35 bg-[#F8FBFE] px-4 py-3 text-sm font-bold text-[#03203D] placeholder:font-semibold placeholder:text-[#03203D]/55 transition duration-150 hover:border-[#03203D]/55 focus:border-[#03203D] focus:bg-white focus:outline-none focus:ring-4 focus:ring-[#639CC5]/25";
 
-function readRawSteps(draft: ExtendedServicesCms): {
-  key: "methodology" | "steps" | "phases";
-  items: StepRecord[];
-  hasExplicitArray: boolean;
-} {
+function readRawSteps(draft: ExtendedServicesCms): StepRecord[] {
   const d = draft as unknown as Record<string, unknown>;
 
-  if (Array.isArray(d.methodology)) {
-    return {
-      key: "methodology",
-      items: d.methodology as StepRecord[],
-      hasExplicitArray: true,
-    };
+  if (Array.isArray(d.methodologySteps) && d.methodologySteps.length > 0) {
+    return d.methodologySteps as StepRecord[];
   }
-  if (Array.isArray(d.steps)) {
-    return {
-      key: "steps",
-      items: d.steps as StepRecord[],
-      hasExplicitArray: true,
-    };
+  if (Array.isArray(d.methodology) && d.methodology.length > 0) {
+    return d.methodology as StepRecord[];
   }
-  if (Array.isArray(d.phases)) {
-    return {
-      key: "phases",
-      items: d.phases as StepRecord[],
-      hasExplicitArray: true,
-    };
+  if (Array.isArray(d.steps) && d.steps.length > 0) {
+    return d.steps as StepRecord[];
+  }
+  if (Array.isArray(d.phases) && d.phases.length > 0) {
+    return d.phases as StepRecord[];
   }
 
   const nested = d.methodologySection as Record<string, unknown> | undefined;
-  if (nested && Array.isArray(nested.steps)) {
-    return {
-      key: "methodology",
-      items: nested.steps as StepRecord[],
-      hasExplicitArray: true,
-    };
+  if (nested && Array.isArray(nested.steps) && nested.steps.length > 0) {
+    return nested.steps as StepRecord[];
   }
 
-  return { key: "methodology", items: [], hasExplicitArray: false };
+  return cloneDefaults();
 }
 
 export function MethodologySection({ draft, onChange }: Props) {
@@ -114,39 +115,83 @@ export function MethodologySection({ draft, onChange }: Props) {
     null
   );
 
-  const { key: stepsKey, items: rawSteps, hasExplicitArray } = useMemo(
-    () => readRawSteps(draft),
-    [draft]
-  );
-
   const steps = useMemo<MethodologyStep[]>(() => {
-    if (!hasExplicitArray || rawSteps.length === 0) {
-      return DEFAULT_METHODOLOGY_STEPS;
-    }
+    const rawSteps = readRawSteps(draft);
     return rawSteps.map((s, idx) => {
-      const fallback =
-        DEFAULT_METHODOLOGY_STEPS[idx] ?? DEFAULT_METHODOLOGY_STEPS[0];
+      const fb = DEFAULT_METHODOLOGY_STEPS[idx];
+      if (!s || typeof s !== "object") {
+        return {
+          step: String(idx + 1).padStart(2, "0"),
+          phase: fb?.title ?? "",
+          title: fb?.title ?? "",
+          deliverable: fb?.deliverable ?? "",
+          summary: fb?.summary ?? "",
+        };
+      }
+      const rawTitle = s.phase ?? s.title ?? s.name;
+      const title =
+        rawTitle !== undefined ? String(rawTitle) : fb?.title ?? "";
       return {
-        title: (s.title ?? s.name ?? "").trim() || fallback.title,
+        step: String(s.step || String(idx + 1).padStart(2, "0")).trim(),
+        phase: title,
+        title,
         deliverable:
-          (s.deliverable ?? s.deliverableLabel ?? "").trim() ||
-          fallback.deliverable,
-        summary: (s.summary ?? s.description ?? "").trim() || fallback.summary,
+          s.deliverable !== undefined
+            ? String(s.deliverable)
+            : s.deliverableLabel !== undefined
+              ? String(s.deliverableLabel)
+              : fb?.deliverable ?? "",
+        summary:
+          s.summary !== undefined
+            ? String(s.summary)
+            : s.description !== undefined
+              ? String(s.description)
+              : fb?.summary ?? "",
       };
     });
-  }, [hasExplicitArray, rawSteps]);
+  }, [draft]);
 
   function commitSteps(next: MethodologyStep[]) {
-    onChange({
+    const d = draft as unknown as Record<string, unknown>;
+    const normalized = next.map((item, idx) => {
+      const cleanTitle = item.title;
+      return {
+        step: String(idx + 1).padStart(2, "0"),
+        phase: cleanTitle,
+        title: cleanTitle,
+        deliverable: item.deliverable,
+        summary: item.summary,
+      };
+    });
+
+    const nextDraft: Record<string, unknown> = {
       ...draft,
-      [stepsKey]: next,
-    } as ExtendedServicesCms);
+      methodologySteps: normalized,
+    };
+
+    if (Array.isArray(d.methodology)) nextDraft.methodology = normalized;
+    if (Array.isArray(d.steps)) nextDraft.steps = normalized;
+    if (Array.isArray(d.phases)) nextDraft.phases = normalized;
+
+    onChange(nextDraft as ExtendedServicesCms);
   }
 
   function updateStep(idx: number, patch: Partial<MethodologyStep>) {
-    const next = steps.map((item, i) =>
-      i === idx ? { ...item, ...patch } : item
-    );
+    const next = steps.map((item, i) => {
+      if (i !== idx) return item;
+      const merged = { ...item, ...patch };
+      const resolvedTitle =
+        patch.title !== undefined
+          ? patch.title
+          : patch.phase !== undefined
+            ? patch.phase
+            : merged.title;
+      return {
+        ...merged,
+        phase: resolvedTitle,
+        title: resolvedTitle,
+      };
+    });
     commitSteps(next);
   }
 
@@ -168,7 +213,10 @@ export function MethodologySection({ draft, onChange }: Props) {
 
   function addStep() {
     const nextIndex = steps.length;
+    const stepCode = String(nextIndex + 1).padStart(2, "0");
     const created: MethodologyStep = {
+      step: stepCode,
+      phase: "",
       title: "",
       deliverable: "",
       summary: "",
@@ -178,7 +226,7 @@ export function MethodologySection({ draft, onChange }: Props) {
   }
 
   function restoreDefaultPhases() {
-    commitSteps(DEFAULT_METHODOLOGY_STEPS);
+    commitSteps(cloneDefaults());
     setEditingIndex(null);
     notify(
       "info",
@@ -201,7 +249,9 @@ export function MethodologySection({ draft, onChange }: Props) {
 
     notify(
       "warning",
-      `Removed "${target?.title || `Phase ${String(idx + 1).padStart(2, "0")}`}". Click Publish Services to sync MongoDB.`
+      `Removed "${
+        target?.title?.trim() || `Phase ${String(idx + 1).padStart(2, "0")}`
+      }". Click Publish Services to sync MongoDB.`
     );
   }
 
@@ -260,7 +310,10 @@ export function MethodologySection({ draft, onChange }: Props) {
                 className={fieldCls}
                 value={activeStep.title}
                 onChange={(e) =>
-                  updateStep(editingIndex, { title: e.target.value })
+                  updateStep(editingIndex, {
+                    title: e.target.value,
+                    phase: e.target.value,
+                  })
                 }
                 placeholder="Discover & Align"
               />
@@ -372,16 +425,16 @@ export function MethodologySection({ draft, onChange }: Props) {
                     </td>
 
                     <td className="px-4 py-4 align-middle text-[15px] font-black tracking-[-0.015em] text-[#03203D] transition-colors group-hover:text-[#0F3D66]">
-                      {step.title || "Untitled Phase"}
+                      {step.title.trim() || "Untitled Phase"}
                     </td>
 
                     <td className="px-4 py-4 align-middle text-[13px] font-extrabold text-[#0F3D66]">
-                      {step.deliverable || "—"}
+                      {step.deliverable.trim() || "—"}
                     </td>
 
                     <td className="px-4 py-4 align-middle text-[13px] font-bold leading-relaxed text-[#03203D]/90">
                       <p className="line-clamp-2 max-w-xl">
-                        {step.summary || "—"}
+                        {step.summary.trim() || "—"}
                       </p>
                     </td>
 
@@ -454,7 +507,7 @@ export function MethodologySection({ draft, onChange }: Props) {
                 <p className="mt-1 text-xs font-semibold leading-relaxed text-[#03203D]/75">
                   Remove{" "}
                   <span className="font-black text-[#03203D]">
-                    {steps[pendingDeleteIndex].title ||
+                    {steps[pendingDeleteIndex].title.trim() ||
                       `Phase ${String(pendingDeleteIndex + 1).padStart(2, "0")}`}
                   </span>{" "}
                   from the draft? Click{" "}

@@ -66,6 +66,9 @@ export const DEFAULT_PILLARS_HEADER: PillarsHeaderMeta = {
 export const DEFAULT_PILLARS_META = DEFAULT_PILLARS_HEADER;
 export const START_PROJECT_HREF = "/start-project";
 
+const cloneDefaultPillars = (): PillarItem[] =>
+  DEFAULT_PILLARS.map((pillar) => ({ ...pillar }));
+
 const fieldCls =
   "w-full rounded-2xl border-2 border-[#2B638E]/35 bg-[#F8FBFE] px-4 py-3 text-sm font-bold text-[#03203D] transition duration-150 hover:border-[#03203D]/55 focus:border-[#03203D] focus:bg-white focus:outline-none focus:ring-4 focus:ring-[#639CC5]/25";
 
@@ -95,13 +98,22 @@ function readPillars(draft: ExtendedServicesCms): {
 function readHeaderMeta(draft: ExtendedServicesCms): PillarsHeaderMeta {
   const d = draft as unknown as Partial<PillarsHeaderMeta>;
   return {
-    pillarsEyebrow: d.pillarsEyebrow ?? DEFAULT_PILLARS_HEADER.pillarsEyebrow,
+    pillarsEyebrow:
+      d.pillarsEyebrow !== undefined
+        ? String(d.pillarsEyebrow)
+        : DEFAULT_PILLARS_HEADER.pillarsEyebrow,
     pillarsHeadingTop:
-      d.pillarsHeadingTop ?? DEFAULT_PILLARS_HEADER.pillarsHeadingTop,
+      d.pillarsHeadingTop !== undefined
+        ? String(d.pillarsHeadingTop)
+        : DEFAULT_PILLARS_HEADER.pillarsHeadingTop,
     pillarsHeadingAccent:
-      d.pillarsHeadingAccent ?? DEFAULT_PILLARS_HEADER.pillarsHeadingAccent,
+      d.pillarsHeadingAccent !== undefined
+        ? String(d.pillarsHeadingAccent)
+        : DEFAULT_PILLARS_HEADER.pillarsHeadingAccent,
     pillarsSubtitle:
-      d.pillarsSubtitle ?? DEFAULT_PILLARS_HEADER.pillarsSubtitle,
+      d.pillarsSubtitle !== undefined
+        ? String(d.pillarsSubtitle)
+        : DEFAULT_PILLARS_HEADER.pillarsSubtitle,
   };
 }
 
@@ -118,13 +130,20 @@ export function PillarsSection({ draft, onChange }: Props) {
   );
 
   const pillars = useMemo<PillarItem[]>(() => {
-    if (!hasExplicitArray || rawPillars.length === 0) return DEFAULT_PILLARS;
+    if (!hasExplicitArray) return cloneDefaultPillars();
     return rawPillars.map((p, idx) => {
-      const fb = DEFAULT_PILLARS[idx] ?? DEFAULT_PILLARS[0];
+      const fb = DEFAULT_PILLARS[idx];
+      if (!p || typeof p !== "object") {
+        return {
+          tag: fb?.tag ?? "",
+          title: fb?.title ?? "",
+          detail: fb?.detail ?? "",
+        };
+      }
       return {
-        tag: (p?.tag ?? "").trim() || fb.tag,
-        title: (p?.title ?? "").trim() || fb.title,
-        detail: (p?.detail ?? "").trim() || fb.detail,
+        tag: p.tag !== undefined ? String(p.tag) : fb?.tag ?? "",
+        title: p.title !== undefined ? String(p.title) : fb?.title ?? "",
+        detail: p.detail !== undefined ? String(p.detail) : fb?.detail ?? "",
       };
     });
   }, [hasExplicitArray, rawPillars]);
@@ -165,7 +184,7 @@ export function PillarsSection({ draft, onChange }: Props) {
   function restoreDefaults() {
     onChange({
       ...draft,
-      [pillarsKey]: DEFAULT_PILLARS,
+      [pillarsKey]: cloneDefaultPillars(),
       ...DEFAULT_PILLARS_HEADER,
     } as ExtendedServicesCms);
     setEditingIndex(null);
@@ -184,7 +203,9 @@ export function PillarsSection({ draft, onChange }: Props) {
     }
     notify(
       "warning",
-      `Removed "${target?.title || `Pillar ${String(idx + 1).padStart(2, "0")}`}".`
+      `Removed "${
+        target?.title?.trim() || `Pillar ${String(idx + 1).padStart(2, "0")}`
+      }".`
     );
   }
 
@@ -339,14 +360,14 @@ export function PillarsSection({ draft, onChange }: Props) {
                       </span>
                     </td>
                     <td className="px-4 py-4 align-middle text-[12px] font-black uppercase tracking-[0.12em] text-[#0F3D66]">
-                      {pillar.tag || "—"}
+                      {pillar.tag.trim() || "—"}
                     </td>
                     <td className="px-4 py-4 align-middle text-[15px] font-black text-[#03203D]">
-                      {pillar.title || "Untitled Pillar"}
+                      {pillar.title.trim() || "Untitled Pillar"}
                     </td>
                     <td className="px-4 py-4 align-middle text-[13px] font-bold leading-relaxed text-[#03203D]/90">
                       <p className="line-clamp-2 max-w-xl">
-                        {pillar.detail || "—"}
+                        {pillar.detail.trim() || "—"}
                       </p>
                     </td>
                     <td
@@ -474,7 +495,7 @@ export function PillarsSection({ draft, onChange }: Props) {
                 <p className="mt-1 text-xs font-semibold text-[#03203D]/75">
                   Remove{" "}
                   <span className="font-black">
-                    {pillars[pendingDeleteIndex].title ||
+                    {pillars[pendingDeleteIndex].title.trim() ||
                       `Pillar ${String(pendingDeleteIndex + 1).padStart(2, "0")}`}
                   </span>{" "}
                   from the draft?

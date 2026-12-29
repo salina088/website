@@ -350,12 +350,26 @@ export function normalizeServicesPagePayload(
 
   const methodologySteps =
     Array.isArray(obj.methodologySteps) && obj.methodologySteps.length > 0
-      ? obj.methodologySteps.map((m, i) => ({
-          step: String(m?.step || String(i + 1).padStart(2, "0")).trim(),
-          phase: String(m?.phase || "").trim(),
-          deliverable: String(m?.deliverable || "").trim(),
-          summary: String(m?.summary || "").trim(),
-        }))
+      ? obj.methodologySteps.map((m, i) => {
+          const rawStep = m as unknown as {
+            step?: string;
+            phase?: string;
+            title?: string;
+            name?: string;
+            deliverable?: string;
+            summary?: string;
+          };
+          return {
+            step: String(
+              rawStep?.step || String(i + 1).padStart(2, "0")
+            ).trim(),
+            phase: String(
+              rawStep?.phase ?? rawStep?.title ?? rawStep?.name ?? ""
+            ).trim(),
+            deliverable: String(rawStep?.deliverable || "").trim(),
+            summary: String(rawStep?.summary || "").trim(),
+          };
+        })
       : fallbackMethodology;
 
   const pillars =

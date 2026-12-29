@@ -1,5 +1,9 @@
 import { readCmsPayload } from "@/lib/cms-db";
-import { servicesData } from "@/data/servicesData";
+import {
+  servicesData,
+  methodologySteps,
+  pillarsData,
+} from "@/data/servicesData";
 import {
   buildDefaultCapabilities,
   buildDefaultDeliverables,
@@ -60,8 +64,8 @@ export async function getServicesPageData(): Promise<ServicesPageCmsPayload> {
   const fallbackServices = servicesData as unknown as ServiceItemCms[];
   const normalized = normalizeServicesPagePayload(raw, {
     services: fallbackServices,
-    methodologySteps: [],
-    pillars: [],
+    methodologySteps,
+    pillars: pillarsData,
   });
 
   const rawServices = Array.isArray(raw?.services)
