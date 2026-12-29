@@ -1,4 +1,3 @@
-
 import mongoose, { Schema, models, model } from "mongoose";
 
 export interface EnrollmentDocument {
@@ -9,7 +8,7 @@ export interface EnrollmentDocument {
   course: string;
   programId?: string;
   message?: string;
-  status: "new" | "contacted" | "enrolled" | "rejected";
+  status: "new" | "contacted" | "enrolled" | "archived";
   adminNotes: string;
   createdAt?: Date;
   updatedAt?: Date;
@@ -26,7 +25,7 @@ const EnrollmentSchema = new Schema<EnrollmentDocument>(
     message: { type: String },
     status: {
       type: String,
-      enum: ["new", "contacted", "enrolled", "rejected"],
+      enum: ["new", "contacted", "enrolled", "archived"],
       default: "new",
     },
     adminNotes: { type: String, default: "" },

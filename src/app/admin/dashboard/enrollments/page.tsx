@@ -25,7 +25,10 @@ import type {
   EnrollStatus,
 } from "../../../../lib/enrollmentsvalidators";
 import { EnrollmentsTable } from "../../../../components/admin/enrollments/enrollmentstable";
-import { EnrollmentsDrawer } from "../../../../components/admin/enrollments/enrollmentsdrawer";
+import {
+  EnrollmentsDrawer,
+  type EnrollmentUpdatePayload,
+} from "../../../../components/admin/enrollments/enrollmentsdrawer";
 import {
   DEFAULT_ENROLLMENTS_CONTENT,
   hydrateStudioContent,
@@ -707,13 +710,31 @@ export default function EnrollmentsRoutePage() {
 
       const row: EnrollItem = {
         _id: id,
-        fullName: String(r.fullName || r.name || "—"),
-        email: String(r.email || ""),
-        phone: String(r.phone || ""),
-        address: r.address ? String(r.address) : undefined,
-        course: String(r.course || "—"),
+        fullName:
+          ov?.fullName !== undefined
+            ? String(ov.fullName)
+            : String(r.fullName || r.name || "—"),
+        email:
+          ov?.email !== undefined ? String(ov.email) : String(r.email || ""),
+        phone:
+          ov?.phone !== undefined ? String(ov.phone) : String(r.phone || ""),
+        address:
+          ov?.address !== undefined
+            ? ov.address
+            : r.address
+              ? String(r.address)
+              : undefined,
+        course:
+          ov?.course !== undefined
+            ? String(ov.course)
+            : String(r.course || "—"),
         programId: r.programId ? String(r.programId) : undefined,
-        message: r.message ? String(r.message) : undefined,
+        message:
+          ov?.message !== undefined
+            ? ov.message
+            : r.message
+              ? String(r.message)
+              : undefined,
         status: (ov?.status ||
           (r.status as EnrollStatus) ||
           "new") as EnrollStatus,
@@ -753,23 +774,40 @@ export default function EnrollmentsRoutePage() {
 
   async function patchEnrollment(
     id: string,
-    payload: { status?: EnrollStatus; adminNotes?: string }
-  ) {
-    const previous = overrides[id];
+    payload: Partial<EnrollmentUpdatePayload>
+  ): Promise<boolean> {
+    const previousOverride = overrides[id];
+    const previousFetched = fetchedEnrollments;
+    const previousSelected = selected;
+
     setSaving(true);
     setFetchError(null);
+
     setOverrides((prev) => ({
       ...prev,
       [id]: { ...prev[id], ...payload },
     }));
+    setFetchedEnrollments((prev) =>
+      prev
+        ? prev.map((row) =>
+            String(row._id ?? "") === id ? { ...row, ...payload } : row
+          )
+        : prev
+    );
+    setSelected((prev) =>
+      prev && String(prev._id) === id ? { ...prev, ...payload } : prev
+    );
 
     try {
-      const res = await fetch(`/api/admin/enrollments/${id}`, {
-        method: "PATCH",
-        credentials: "include",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(payload),
-      });
+      const res = await fetch(
+        `/api/admin/enrollments/${encodeURIComponent(id)}`,
+        {
+          method: "PATCH",
+          credentials: "include",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload),
+        }
+      );
       const data = await res.json().catch(() => ({}));
 
       if (!res.ok || data?.success === false) {
@@ -778,32 +816,65 @@ export default function EnrollmentsRoutePage() {
             `Failed to update enrollment (${res.status}).`
         );
       }
+
+      const serverDoc =
+        data && typeof data === "object" && "enrollment" in data
+          ? (data.enrollment as Record<string, unknown> | undefined)
+          : undefined;
+
+      if (serverDoc) {
+        const normalizedId = String(serverDoc._id ?? id);
+        setFetchedEnrollments((prev) =>
+          prev
+            ? prev.map((row) =>
+                String(row._id ?? "") === normalizedId
+                  ? { ...row, ...serverDoc, _id: normalizedId }
+                  : row
+              )
+            : prev
+        );
+        setOverrides((prev) => {
+          const next = { ...prev };
+          delete next[normalizedId];
+          return next;
+        });
+        setSelected((prev) =>
+          prev && String(prev._id) === normalizedId
+            ? ({ ...prev, ...serverDoc, _id: normalizedId } as EnrollItem)
+            : prev
+        );
+      }
+
+      router.refresh();
+      return true;
     } catch (err) {
       setOverrides((prev) => {
         const next = { ...prev };
-        if (previous) {
-          next[id] = previous;
+        if (previousOverride) {
+          next[id] = previousOverride;
         } else {
           delete next[id];
         }
         return next;
       });
+      setFetchedEnrollments(previousFetched);
+      setSelected(previousSelected);
       setFetchError(
         err instanceof Error
           ? err.message
           : "Failed to save enrollment update."
       );
+      return false;
     } finally {
       setSaving(false);
     }
   }
 
-  async function handleSave(
-    id: string,
-    payload: { status: EnrollStatus; adminNotes: string }
-  ) {
-    await patchEnrollment(id, payload);
-    setSelected(null);
+  async function handleSave(id: string, payload: EnrollmentUpdatePayload) {
+    const ok = await patchEnrollment(id, payload);
+    if (ok) {
+      setSelected(null);
+    }
   }
 
   async function handleQuickStatus(id: string, status: EnrollStatus) {
@@ -991,6 +1062,7 @@ export default function EnrollmentsRoutePage() {
               onStatusFilterChange={setStatusFilter}
               onQuickStatusChange={handleQuickStatus}
               onSelectItem={setSelected}
+              onEditItem={setSelected}
               onDeleteItem={handleDelete}
             />
           ) : (

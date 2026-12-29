@@ -1,7 +1,7 @@
 "use client";
 
 import { useRef, useState } from "react";
-import { Camera, Save } from "lucide-react";
+import { Camera, Save, Trash2 } from "lucide-react";
 import type { AdminProfileState } from "@/types/admin";
 
 interface ProfileInformationCardProps {
@@ -17,6 +17,43 @@ function getInitials(name: string) {
   return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
 }
 
+async function fileToCompressedDataUrl(
+  file: File,
+  maxSize = 512,
+  quality = 0.82
+): Promise<string> {
+  const dataUrl = await new Promise<string>((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () =>
+      typeof reader.result === "string"
+        ? resolve(reader.result)
+        : reject(new Error("Failed to read image."));
+    reader.onerror = () => reject(new Error("Failed to read image."));
+    reader.readAsDataURL(file);
+  });
+
+  const img = await new Promise<HTMLImageElement>((resolve, reject) => {
+    const el = new Image();
+    el.onload = () => resolve(el);
+    el.onerror = () => reject(new Error("Invalid image file."));
+    el.src = dataUrl;
+  });
+
+  const scale = Math.min(1, maxSize / Math.max(img.width, img.height));
+  const width = Math.max(1, Math.round(img.width * scale));
+  const height = Math.max(1, Math.round(img.height * scale));
+
+  const canvas = document.createElement("canvas");
+  canvas.width = width;
+  canvas.height = height;
+
+  const ctx = canvas.getContext("2d");
+  if (!ctx) return dataUrl;
+  ctx.drawImage(img, 0, 0, width, height);
+
+  return canvas.toDataURL("image/jpeg", quality);
+}
+
 export function ProfileInformationCard({
   profile,
   onChange,
@@ -24,37 +61,13 @@ export function ProfileInformationCard({
 }: ProfileInformationCardProps) {
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const [saving, setSaving] = useState(false);
+  const [hasUnsavedAvatar, setHasUnsavedAvatar] = useState(false);
   const [feedback, setFeedback] = useState<{
     type: "ok" | "err";
     text: string;
   } | null>(null);
 
-  function handleFileSelect(e: React.ChangeEvent<HTMLInputElement>) {
-    const file = e.target.files?.[0];
-    if (!file) return;
-
-    setFeedback(null);
-    const allowed = ["image/jpeg", "image/png", "image/webp"];
-    if (!allowed.includes(file.type)) {
-      setFeedback({ type: "err", text: "Only JPG, PNG, or WEBP images are allowed." });
-      return;
-    }
-    if (file.size > 2 * 1024 * 1024) {
-      setFeedback({ type: "err", text: "Image must be 2MB or smaller." });
-      return;
-    }
-
-    const reader = new FileReader();
-    reader.onload = () => {
-      if (typeof reader.result === "string") {
-        onChange({ avatarUrl: reader.result });
-      }
-    };
-    reader.readAsDataURL(file);
-  }
-
-  async function handleSubmit(e: React.FormEvent) {
-    e.preventDefault();
+  async function saveProfilePayload(nextAvatarUrl: string) {
     setFeedback(null);
     setSaving(true);
 
@@ -64,10 +77,11 @@ export function ProfileInformationCard({
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           fullName: profile.fullName.trim(),
+          email: profile.email.trim().toLowerCase(),
           phoneNumber: profile.phoneNumber.trim(),
           role: profile.role,
           bio: profile.bio.slice(0, 200),
-          avatarUrl: profile.avatarUrl,
+          avatarUrl: nextAvatarUrl,
         }),
       });
 
@@ -75,6 +89,7 @@ export function ProfileInformationCard({
         error?: string;
         message?: string;
       };
+
       if (!res.ok) {
         setFeedback({
           type: "err",
@@ -85,13 +100,15 @@ export function ProfileInformationCard({
 
       const updated: Partial<AdminProfileState> = {
         fullName: data.fullName ?? profile.fullName,
+        email: data.email ?? profile.email,
         phoneNumber: data.phoneNumber ?? profile.phoneNumber,
         role: data.role ?? profile.role,
         bio: data.bio ?? profile.bio,
-        avatarUrl: data.avatarUrl ?? profile.avatarUrl,
+        avatarUrl: data.avatarUrl ?? nextAvatarUrl,
       };
       onChange(updated);
       onSaved?.(updated);
+      setHasUnsavedAvatar(false);
       setFeedback({
         type: "ok",
         text: data.message || "Profile updated successfully.",
@@ -104,6 +121,45 @@ export function ProfileInformationCard({
     } finally {
       setSaving(false);
     }
+  }
+
+  async function handleFileSelect(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    if (!file) return;
+
+    setFeedback(null);
+    const allowed = ["image/jpeg", "image/png", "image/webp"];
+    if (!allowed.includes(file.type)) {
+      setFeedback({
+        type: "err",
+        text: "Only JPG, PNG, or WEBP images are allowed.",
+      });
+      return;
+    }
+    if (file.size > 2 * 1024 * 1024) {
+      setFeedback({ type: "err", text: "Image must be 2MB or smaller." });
+      return;
+    }
+
+    try {
+      const compressed = await fileToCompressedDataUrl(file);
+      onChange({ avatarUrl: compressed });
+      setHasUnsavedAvatar(true);
+    } catch {
+      setFeedback({ type: "err", text: "Could not process selected image." });
+    }
+  }
+
+  async function handleRemovePhoto() {
+    onChange({ avatarUrl: "" });
+    setHasUnsavedAvatar(false);
+    await saveProfilePayload("");
+  }
+
+  async function handleSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    await saveProfilePayload(profile.avatarUrl);
   }
 
   return (
@@ -121,6 +177,7 @@ export function ProfileInformationCard({
       <div className="mt-5 flex items-center gap-4">
         <div className="relative">
           {profile.avatarUrl ? (
+            // eslint-disable-next-line @next/next/no-img-element
             <img
               src={profile.avatarUrl}
               alt={profile.fullName || "Admin avatar"}
@@ -143,21 +200,38 @@ export function ProfileInformationCard({
             ref={fileInputRef}
             type="file"
             accept="image/jpeg,image/png,image/webp"
-            onChange={handleFileSelect}
+            onChange={(e) => void handleFileSelect(e)}
             className="hidden"
           />
         </div>
 
         <div>
-          <button
-            type="button"
-            onClick={() => fileInputRef.current?.click()}
-            className="inline-flex items-center gap-2 rounded-lg border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50"
-          >
-            <Camera className="h-3.5 w-3.5" />
-            Change Photo
-          </button>
-          <p className="mt-1.5 text-[11px] text-slate-400">JPG, PNG (Max 2MB)</p>
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={() => fileInputRef.current?.click()}
+              className="inline-flex items-center gap-2 rounded-lg border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+            >
+              <Camera className="h-3.5 w-3.5" />
+              {profile.avatarUrl ? "Replace Photo" : "Change Photo"}
+            </button>
+
+            {profile.avatarUrl && (
+              <button
+                type="button"
+                disabled={saving}
+                onClick={() => void handleRemovePhoto()}
+                className="inline-flex items-center gap-1.5 rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-semibold text-rose-700 hover:bg-rose-100 disabled:opacity-60"
+              >
+                <Trash2 className="h-3.5 w-3.5" />
+                Remove Photo
+              </button>
+            )}
+          </div>
+          <p className="mt-1.5 text-[11px] text-slate-400">
+            JPG, PNG, WEBP (Max 2MB)
+            {hasUnsavedAvatar ? " · Click Save Changes to persist" : ""}
+          </p>
         </div>
       </div>
 
@@ -181,9 +255,10 @@ export function ProfileInformationCard({
           </label>
           <input
             type="email"
-            disabled
+            required
             value={profile.email}
-            className="mt-1.5 w-full cursor-not-allowed rounded-lg border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-sm text-slate-400"
+            onChange={(e) => onChange({ email: e.target.value })}
+            className="mt-1.5 w-full rounded-lg border border-slate-200 px-3.5 py-2.5 text-sm text-slate-900 outline-none focus:border-[#0f3b66]"
           />
         </div>
 

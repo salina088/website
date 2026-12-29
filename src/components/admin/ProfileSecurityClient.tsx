@@ -13,7 +13,7 @@ import {
   Shield,
   User,
 } from "lucide-react";
-import { ProfileInformationCard } from "@/components/admin/ProfileInformationCard";
+import { ProfileInformationCard } from "../../components/admin/ProfileInformationCard";
 import { SecuritySettingsCard } from "@/components/admin/SecuritySettingsCard";
 import type {
   AdminProfileState,
@@ -34,6 +34,17 @@ export default function ProfileSecurityClient({
     initialAdmin.loginAlertsEnabled ?? true
   );
   const [activities, setActivities] = useState<SecurityActivityItem[]>([]);
+
+  useEffect(() => {
+    setProfile((prev) => ({
+      ...prev,
+      ...initialAdmin,
+      avatarUrl: initialAdmin.avatarUrl ?? prev.avatarUrl,
+    }));
+    if (typeof initialAdmin.loginAlertsEnabled === "boolean") {
+      setLoginAlertsEnabled(initialAdmin.loginAlertsEnabled);
+    }
+  }, [initialAdmin]);
 
   const loadSecurityData = useCallback(async () => {
     try {
@@ -78,7 +89,7 @@ export default function ProfileSecurityClient({
         });
         if (!res.ok) {
           setProfile((prev) => ({ ...prev, twoFactorEnabled: !enabled }));
-          return;
+          throw new Error("Failed to toggle two-factor authentication.");
         }
         const data = (await res.json().catch(() => null)) as {
           twoFactorEnabled?: boolean;
@@ -89,8 +100,9 @@ export default function ProfileSecurityClient({
         }
         await loadSecurityData();
         router.refresh();
-      } catch {
+      } catch (err) {
         setProfile((prev) => ({ ...prev, twoFactorEnabled: !enabled }));
+        throw err;
       }
     },
     [loadSecurityData, router]
@@ -115,6 +127,11 @@ export default function ProfileSecurityClient({
     },
     [loginAlertsEnabled]
   );
+
+  const handlePasswordUpdated = useCallback(async () => {
+    await loadSecurityData();
+    router.refresh();
+  }, [loadSecurityData, router]);
 
   const openSecurityTab = useCallback(() => {
     setActiveTab("security");
@@ -196,6 +213,7 @@ export default function ProfileSecurityClient({
           onToggle2FA={handleToggle2FA}
           loginAlertsEnabled={loginAlertsEnabled}
           onToggleLoginAlerts={handleToggleLoginAlerts}
+          onPasswordUpdated={handlePasswordUpdated}
           activities={activities}
         />
       )}

@@ -20,13 +20,18 @@ export default async function AdminProfileSecurityPage() {
   }
 
   await connectDB();
-  const query = process.env.ADMIN_EMAIL
-    ? { email: process.env.ADMIN_EMAIL.trim().toLowerCase() }
-    : {};
+  const configuredEmail = process.env.ADMIN_EMAIL?.trim().toLowerCase();
+  const query = configuredEmail ? { email: configuredEmail } : {};
 
-  const doc = await Admin.findOne(query)
+  let doc = await Admin.findOne(query)
     .select("-passwordHash")
     .lean<Record<string, unknown> | null>();
+
+  if (!doc && configuredEmail) {
+    doc = await Admin.findOne({})
+      .select("-passwordHash")
+      .lean<Record<string, unknown> | null>();
+  }
 
   const rawRole = typeof doc?.role === "string" ? doc.role : "";
   const role: AdminProfileState["role"] = ALLOWED_ROLES.includes(
@@ -60,6 +65,10 @@ export default async function AdminProfileSecurityPage() {
         role,
         bio: typeof doc.bio === "string" ? doc.bio : "",
         avatarUrl: typeof doc.avatarUrl === "string" ? doc.avatarUrl : "",
+        loginAlertsEnabled:
+          typeof doc.loginAlertsEnabled === "boolean"
+            ? doc.loginAlertsEnabled
+            : true,
         twoFactorEnabled: Boolean(doc.twoFactorEnabled),
         accountStatus,
         lastLoginAt,
@@ -71,6 +80,7 @@ export default async function AdminProfileSecurityPage() {
         role: "Administrator",
         bio: "System administrator for SynthBit Technology Pvt. Ltd. Managing content, users and website operations.",
         avatarUrl: "",
+        loginAlertsEnabled: true,
         twoFactorEnabled: false,
         accountStatus: "Active",
         lastLoginAt: "Dec 18, 2026, 10:24 AM",

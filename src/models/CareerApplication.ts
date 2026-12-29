@@ -1,6 +1,30 @@
-import mongoose, { Schema, models, model } from "mongoose";
+import mongoose, { Schema, models, model, type Model } from "mongoose";
 
-const CareerApplicationSchema = new Schema(
+export type ApplicationStatus =
+  | "new"
+  | "reviewing"
+  | "shortlisted"
+  | "hired"
+  | "rejected";
+
+export interface ICareerApplication {
+  roleId: string;
+  roleCode: string;
+  roleTitle: string;
+  department: string;
+  appliedDate: string;
+  fullName: string;
+  email: string;
+  phone: string;
+  portfolioUrl?: string;
+  coverNote?: string;
+  status: ApplicationStatus;
+  adminNotes?: string;
+  createdAt?: Date;
+  updatedAt?: Date;
+}
+
+const CareerApplicationSchema = new Schema<ICareerApplication>(
   {
     roleId: { type: String, required: true, trim: true },
     roleCode: { type: String, required: true, trim: true },
@@ -10,19 +34,20 @@ const CareerApplicationSchema = new Schema(
     fullName: { type: String, required: true, trim: true },
     email: { type: String, required: true, trim: true, lowercase: true },
     phone: { type: String, required: true, trim: true },
-    portfolioUrl: { type: String, default: "" },
-    coverNote: { type: String, default: "" },
+    portfolioUrl: { type: String, trim: true, default: "" },
+    coverNote: { type: String, trim: true, default: "" },
     status: {
       type: String,
       enum: ["new", "reviewing", "shortlisted", "hired", "rejected"],
       default: "new",
     },
+    adminNotes: { type: String, trim: true, default: "" },
   },
   { timestamps: true }
 );
 
-const CareerApplication =
-  (models.CareerApplication as mongoose.Model<any>) ||
-  model("CareerApplication", CareerApplicationSchema);
+const CareerApplication: Model<ICareerApplication> =
+  (models.CareerApplication as Model<ICareerApplication>) ||
+  model<ICareerApplication>("CareerApplication", CareerApplicationSchema);
 
 export default CareerApplication;

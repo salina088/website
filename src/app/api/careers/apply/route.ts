@@ -4,6 +4,8 @@ import { connectDB } from "../../../../lib/mongodb";
 
 export const dynamic = "force-dynamic";
 
+const NO_STORE_JSON = { "Cache-Control": "no-store" } as const;
+
 type ApplicationStatus =
   | "new"
   | "reviewing"
@@ -26,6 +28,24 @@ interface ICareerApplication extends Document {
   adminNotes?: string;
   createdAt: Date;
   updatedAt: Date;
+}
+
+interface SerializedCareerApplication {
+  _id: string;
+  roleId: string;
+  roleCode: string;
+  roleTitle: string;
+  department: string;
+  appliedDate: string;
+  fullName: string;
+  email: string;
+  phone: string;
+  portfolioUrl: string;
+  coverNote: string;
+  status: ApplicationStatus;
+  adminNotes: string;
+  createdAt?: string;
+  updatedAt?: string;
 }
 
 const CareerApplicationSchema = new Schema<ICareerApplication>(
@@ -69,7 +89,7 @@ const CareerApplicationSchema = new Schema<ICareerApplication>(
 );
 
 const CareerApplication: Model<ICareerApplication> =
-  mongoose.models.CareerApplication ||
+  (mongoose.models.CareerApplication as Model<ICareerApplication> | undefined) ||
   mongoose.model<ICareerApplication>(
     "CareerApplication",
     CareerApplicationSchema
@@ -84,6 +104,10 @@ const VALID_STATUSES = new Set<ApplicationStatus>([
   "hired",
   "rejected",
 ]);
+
+function isRecord(val: unknown): val is Record<string, unknown> {
+  return typeof val === "object" && val !== null;
+}
 
 function hasMinPhoneDigits(phone: string, minDigits = 10): boolean {
   const digitsOnly = phone.replace(/\D/g, "");
@@ -110,38 +134,73 @@ function csvCell(value: unknown): string {
   return `"${safe.replaceAll('"', '""')}"`;
 }
 
-export async function POST(req: Request) {
+function toIsoOrUndefined(value: unknown): string | undefined {
+  if (!value) return undefined;
+  const date = value instanceof Date ? value : new Date(String(value));
+  return Number.isNaN(date.getTime()) ? undefined : date.toISOString();
+}
+
+function serializeApplication(
+  r: Record<string, unknown>
+): SerializedCareerApplication {
+  const rawStatus = String(r.status ?? "new").toLowerCase();
+  const status: ApplicationStatus = VALID_STATUSES.has(
+    rawStatus as ApplicationStatus
+  )
+    ? (rawStatus as ApplicationStatus)
+    : "new";
+
+  return {
+    _id: String(r._id ?? ""),
+    roleId: String(r.roleId ?? ""),
+    roleCode: String(r.roleCode ?? ""),
+    roleTitle: String(r.roleTitle ?? ""),
+    department: String(r.department ?? ""),
+    appliedDate: String(r.appliedDate ?? ""),
+    fullName: String(r.fullName ?? ""),
+    email: String(r.email ?? ""),
+    phone: String(r.phone ?? ""),
+    portfolioUrl: typeof r.portfolioUrl === "string" ? r.portfolioUrl : "",
+    coverNote: typeof r.coverNote === "string" ? r.coverNote : "",
+    status,
+    adminNotes: typeof r.adminNotes === "string" ? r.adminNotes : "",
+    createdAt: toIsoOrUndefined(r.createdAt),
+    updatedAt: toIsoOrUndefined(r.updatedAt),
+  };
+}
+
+export async function POST(req: NextRequest) {
   try {
-    const body = await req.json().catch(() => null);
-    if (!body || typeof body !== "object") {
+    const rawBody: unknown = await req.json().catch(() => null);
+    if (!isRecord(rawBody)) {
       return NextResponse.json(
         { success: false, message: "Invalid request payload." },
-        { status: 400 }
+        { status: 400, headers: NO_STORE_JSON }
       );
     }
 
-    const roleId = String(body.roleId ?? "").trim();
-    const roleCode = String(body.roleCode ?? "").trim();
-    const roleTitle = String(body.roleTitle ?? "").trim();
-    const department = String(body.department ?? "").trim();
-    const appliedDate = String(body.appliedDate ?? "").trim();
-    const fullName = String(body.fullName ?? "").trim();
-    const email = String(body.email ?? "").trim().toLowerCase();
-    const phone = String(body.phone ?? "").trim();
-    const portfolioUrl = String(body.portfolioUrl ?? "").trim();
-    const coverNote = String(body.coverNote ?? "").trim();
+    const roleId = String(rawBody.roleId ?? "").trim();
+    const roleCode = String(rawBody.roleCode ?? "").trim();
+    const roleTitle = String(rawBody.roleTitle ?? "").trim();
+    const department = String(rawBody.department ?? "").trim();
+    const appliedDate = String(rawBody.appliedDate ?? "").trim();
+    const fullName = String(rawBody.fullName ?? "").trim();
+    const email = String(rawBody.email ?? "").trim().toLowerCase();
+    const phone = String(rawBody.phone ?? "").trim();
+    const portfolioUrl = String(rawBody.portfolioUrl ?? "").trim();
+    const coverNote = String(rawBody.coverNote ?? "").trim();
 
     if (!roleId || !roleCode || !roleTitle || !department) {
       return NextResponse.json(
         { success: false, message: "Role details are missing." },
-        { status: 400 }
+        { status: 400, headers: NO_STORE_JSON }
       );
     }
 
     if (!appliedDate) {
       return NextResponse.json(
         { success: false, message: "Application date is missing." },
-        { status: 400 }
+        { status: 400, headers: NO_STORE_JSON }
       );
     }
 
@@ -151,14 +210,14 @@ export async function POST(req: Request) {
           success: false,
           message: "Please enter your full name (at least 2 characters).",
         },
-        { status: 400 }
+        { status: 400, headers: NO_STORE_JSON }
       );
     }
 
     if (!EMAIL_REGEX.test(email)) {
       return NextResponse.json(
         { success: false, message: "Please enter a valid email address." },
-        { status: 400 }
+        { status: 400, headers: NO_STORE_JSON }
       );
     }
 
@@ -168,7 +227,7 @@ export async function POST(req: Request) {
           success: false,
           message: "Please enter a valid phone number (at least 10 digits).",
         },
-        { status: 400 }
+        { status: 400, headers: NO_STORE_JSON }
       );
     }
 
@@ -178,7 +237,7 @@ export async function POST(req: Request) {
           success: false,
           message: "Portfolio/GitHub URL must start with http:// or https://.",
         },
-        { status: 400 }
+        { status: 400, headers: NO_STORE_JSON }
       );
     }
 
@@ -199,19 +258,24 @@ export async function POST(req: Request) {
       adminNotes: "",
     });
 
+    const application = serializeApplication(
+      created.toObject() as unknown as Record<string, unknown>
+    );
+
     return NextResponse.json(
       {
         success: true,
         message: "Application submitted successfully.",
         applicationId: created._id.toString(),
+        application,
       },
-      { status: 201 }
+      { status: 201, headers: NO_STORE_JSON }
     );
   } catch (err) {
     const reason = err instanceof Error ? err.message : "Database error";
     return NextResponse.json(
       { success: false, message: `Failed to save application: ${reason}` },
-      { status: 500 }
+      { status: 500, headers: NO_STORE_JSON }
     );
   }
 }
@@ -222,19 +286,24 @@ export async function GET(req: NextRequest) {
 
     const { searchParams } = new URL(req.url);
     const internOnly = searchParams.get("internOnly") === "true";
-    const statusParam = (searchParams.get("status") || "all").trim().toLowerCase();
-    const roleCode = (searchParams.get("roleCode") || "all").trim().toUpperCase();
+    const statusParam = (searchParams.get("status") || "all")
+      .trim()
+      .toLowerCase();
+    const roleCode = (searchParams.get("roleCode") || "all")
+      .trim()
+      .toUpperCase();
     const q = (searchParams.get("q") || "").trim();
     const format = (searchParams.get("format") || "json").trim().toLowerCase();
 
     const filter: Record<string, unknown> = {};
+    const orConditions: Array<Record<string, unknown>> = [];
 
     if (internOnly) {
-      filter.$or = [
+      orConditions.push(
         { roleCode: "SB-04" },
         { department: { $regex: "intern", $options: "i" } },
-        { roleTitle: { $regex: "intern", $options: "i" } },
-      ];
+        { roleTitle: { $regex: "intern", $options: "i" } }
+      );
     }
 
     if (
@@ -250,30 +319,28 @@ export async function GET(req: NextRequest) {
 
     if (q) {
       const escaped = escapeRegex(q);
-      const searchClauses = [
+      const searchClauses: Array<Record<string, unknown>> = [
         { fullName: { $regex: escaped, $options: "i" } },
         { email: { $regex: escaped, $options: "i" } },
         { phone: { $regex: escaped, $options: "i" } },
         { roleCode: { $regex: escaped, $options: "i" } },
         { roleTitle: { $regex: escaped, $options: "i" } },
       ];
-      if (filter.$or) {
-        filter.$and = [{ $or: filter.$or }, { $or: searchClauses }];
-        delete filter.$or;
+      if (orConditions.length > 0) {
+        filter.$and = [{ $or: orConditions }, { $or: searchClauses }];
       } else {
         filter.$or = searchClauses;
       }
+    } else if (orConditions.length > 0) {
+      filter.$or = orConditions;
     }
 
-    const rows = await CareerApplication.find(filter).sort({ createdAt: -1 }).lean();
-    const applications = rows.map((r) => ({
-      ...r,
-      _id: String(r._id),
-      status: (r.status as ApplicationStatus) || "new",
-      adminNotes: r.adminNotes || "",
-      createdAt: r.createdAt ? new Date(String(r.createdAt)).toISOString() : undefined,
-      updatedAt: r.updatedAt ? new Date(String(r.updatedAt)).toISOString() : undefined,
-    }));
+    const rows = await CareerApplication.find(filter)
+      .sort({ createdAt: -1 })
+      .lean();
+    const applications: SerializedCareerApplication[] = rows.map((r) =>
+      serializeApplication(r as unknown as Record<string, unknown>)
+    );
 
     if (format === "csv") {
       const headers = [
@@ -286,6 +353,7 @@ export async function GET(req: NextRequest) {
         "Portfolio / GitHub",
         "Why Great Fit",
         "Status",
+        "Admin Notes",
         "Applied Date",
       ];
       const lines = applications.map((r) =>
@@ -299,6 +367,7 @@ export async function GET(req: NextRequest) {
           csvCell(r.portfolioUrl || ""),
           csvCell(r.coverNote || ""),
           csvCell(r.status),
+          csvCell(r.adminNotes || ""),
           csvCell(
             r.appliedDate ||
               (r.createdAt
@@ -327,7 +396,10 @@ export async function GET(req: NextRequest) {
       });
     }
 
-    return NextResponse.json({ success: true, applications }, { status: 200 });
+    return NextResponse.json(
+      { success: true, applications },
+      { status: 200, headers: NO_STORE_JSON }
+    );
   } catch (error) {
     console.error("GET /api/careers/apply error:", error);
     return NextResponse.json(
@@ -336,7 +408,7 @@ export async function GET(req: NextRequest) {
         message: "Failed to load career applications",
         applications: [],
       },
-      { status: 500 }
+      { status: 500, headers: NO_STORE_JSON }
     );
   }
 }

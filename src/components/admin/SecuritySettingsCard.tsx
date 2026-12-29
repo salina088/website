@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
   Bell,
   CheckCircle2,
@@ -24,6 +24,7 @@ interface SecuritySettingsCardProps {
   onToggle2FA: (enabled: boolean) => void | Promise<void>;
   loginAlertsEnabled?: boolean;
   onToggleLoginAlerts?: (enabled: boolean) => void;
+  onPasswordUpdated?: () => void | Promise<void>;
   activities?: SecurityActivityItem[];
   showHeader?: boolean;
 }
@@ -55,8 +56,10 @@ const DEFAULT_ACTIVITIES: SecurityActivityItem[] = [
   },
 ];
 
-function getPasswordStrength(pw: string): "Weak" | "Fair" | "Strong" {
-  if (!pw) return "Strong";
+function getPasswordStrength(
+  pw: string
+): "Not set" | "Weak" | "Fair" | "Strong" {
+  if (!pw) return "Not set";
   let score = 0;
   if (pw.length >= 8) score++;
   if (pw.length >= 12) score++;
@@ -73,6 +76,7 @@ export function SecuritySettingsCard({
   onToggle2FA,
   loginAlertsEnabled = true,
   onToggleLoginAlerts,
+  onPasswordUpdated,
   activities = DEFAULT_ACTIVITIES,
   showHeader = false,
 }: SecuritySettingsCardProps) {
@@ -93,6 +97,10 @@ export function SecuritySettingsCard({
     type: "ok" | "err";
     text: string;
   } | null>(null);
+
+  useEffect(() => {
+    setLocalAlerts(loginAlertsEnabled);
+  }, [loginAlertsEnabled]);
 
   const strength = getPasswordStrength(newPassword);
   const isAccountActive = profile.accountStatus !== "Suspended";
@@ -147,6 +155,7 @@ export function SecuritySettingsCard({
         type: "ok",
         text: data.message || "Password updated successfully.",
       });
+      await onPasswordUpdated?.();
     } catch {
       setFeedback({
         type: "err",
@@ -157,11 +166,18 @@ export function SecuritySettingsCard({
     }
   }
 
-  async function handleToggle2FAClick() {
+  async function handleToggle2FAClick(): Promise<boolean> {
     setFeedback(null);
     setToggling2FA(true);
     try {
       await onToggle2FA(!profile.twoFactorEnabled);
+      return true;
+    } catch {
+      setFeedback({
+        type: "err",
+        text: "Failed to update two-factor authentication.",
+      });
+      return false;
     } finally {
       setToggling2FA(false);
     }
@@ -439,7 +455,17 @@ export function SecuritySettingsCard({
                   <Lock className="h-3.5 w-3.5 text-slate-400" />
                   Password Strength
                 </dt>
-                <dd className="rounded-full bg-emerald-50 px-2.5 py-0.5 font-semibold text-emerald-700">
+                <dd
+                  className={`rounded-full px-2.5 py-0.5 font-semibold ${
+                    strength === "Strong"
+                      ? "bg-emerald-50 text-emerald-700"
+                      : strength === "Fair"
+                        ? "bg-amber-50 text-amber-700"
+                        : strength === "Weak"
+                          ? "bg-rose-50 text-rose-700"
+                          : "bg-slate-100 text-slate-600"
+                  }`}
+                >
                   {strength}
                 </dd>
               </div>
@@ -578,8 +604,9 @@ export function SecuritySettingsCard({
               <button
                 type="button"
                 disabled={toggling2FA}
-                onClick={() => {
-                  void handleToggle2FAClick().then(() => setManage2FAOpen(false));
+                onClick={async () => {
+                  const ok = await handleToggle2FAClick();
+                  if (ok) setManage2FAOpen(false);
                 }}
                 className="rounded-lg bg-rose-600 px-3.5 py-2 text-xs font-semibold text-white hover:bg-rose-700 disabled:opacity-60"
               >

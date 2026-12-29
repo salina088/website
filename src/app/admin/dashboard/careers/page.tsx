@@ -13,7 +13,7 @@ import {
   Trash2,
   X,
 } from "lucide-react";
-import { CareersPageStudioTab } from "../../../../components/admin/careers/CareersPageStudioTab";
+import { CareersPageStudioTab } from "@/components/admin/careers/CareersPageStudioTab";
 import { RoleIconBadge } from "@/components/careers/RoleIconBadge";
 
 type ApplicationStatus =
@@ -26,6 +26,7 @@ type CareersAdminTab = "applications" | "studio";
 
 interface CareerApplication {
   _id: string;
+  id?: string;
   roleId?: string;
   roleCode: string;
   roleTitle: string;
@@ -71,6 +72,19 @@ const STATUS_BADGE_STYLES: Record<ApplicationStatus, string> = {
   rejected: "border-rose-200 bg-rose-50 text-rose-700",
 };
 
+function isRecord(val: unknown): val is Record<string, unknown> {
+  return typeof val === "object" && val !== null;
+}
+
+function readString(rec: Record<string, unknown>, key: string, fallback = ""): string {
+  const v = rec[key];
+  return typeof v === "string" ? v : fallback;
+}
+
+function getAppId(app: Pick<CareerApplication, "_id" | "id">): string {
+  return String(app._id || app.id || "").trim();
+}
+
 function normalizeStatus(raw: unknown): ApplicationStatus {
   const s = String(raw ?? "new").toLowerCase();
   if (
@@ -83,6 +97,45 @@ function normalizeStatus(raw: unknown): ApplicationStatus {
     return s;
   }
   return "new";
+}
+
+function parseApplication(raw: unknown, fallbackId = ""): CareerApplication | null {
+  if (!isRecord(raw)) return null;
+  const id = String(raw._id ?? raw.id ?? fallbackId).trim();
+  return {
+    _id: id,
+    id: typeof raw.id === "string" ? raw.id : undefined,
+    roleId: typeof raw.roleId === "string" ? raw.roleId : undefined,
+    roleCode: readString(raw, "roleCode", "ROLE"),
+    roleTitle: readString(raw, "roleTitle"),
+    department: typeof raw.department === "string" ? raw.department : undefined,
+    appliedDate:
+      typeof raw.appliedDate === "string" ? raw.appliedDate : undefined,
+    fullName: readString(raw, "fullName"),
+    email: readString(raw, "email"),
+    phone: readString(raw, "phone"),
+    portfolioUrl:
+      typeof raw.portfolioUrl === "string" ? raw.portfolioUrl : undefined,
+    coverNote: typeof raw.coverNote === "string" ? raw.coverNote : undefined,
+    status: normalizeStatus(raw.status),
+    adminNotes: readString(raw, "adminNotes", ""),
+    createdAt: typeof raw.createdAt === "string" ? raw.createdAt : undefined,
+    updatedAt: typeof raw.updatedAt === "string" ? raw.updatedAt : undefined,
+  };
+}
+
+function mergeApplication(
+  base: CareerApplication,
+  patch: Partial<CareerApplication>,
+  targetId: string
+): CareerApplication {
+  return {
+    ...base,
+    ...patch,
+    _id: targetId,
+    status: normalizeStatus(patch.status ?? base.status),
+    adminNotes: patch.adminNotes ?? base.adminNotes ?? "",
+  };
 }
 
 function formatDate(app: CareerApplication): string {
@@ -117,6 +170,7 @@ export default function AdminCareersDashboardPage() {
 
   const [editingApp, setEditingApp] = useState<CareerApplication | null>(null);
   const [editDraft, setEditDraft] = useState<EditApplicationDraft | null>(null);
+  const [editError, setEditError] = useState<string | null>(null);
   const [savingEdit, setSavingEdit] = useState(false);
 
   const loadApplications = useCallback(async () => {
@@ -127,25 +181,30 @@ export default function AdminCareersDashboardPage() {
         credentials: "include",
         cache: "no-store",
       });
-      const data = await res.json().catch(() => ({}));
-      if (!res.ok || data?.success === false) {
+      const data: unknown = await res.json().catch(() => ({}));
+      const record = isRecord(data) ? data : {};
+      if (!res.ok || record.success === false) {
         setError(
-          data?.message || `Failed to load applications (${res.status}).`
+          typeof record.message === "string"
+            ? record.message
+            : `Failed to load applications (${res.status}).`
         );
         return;
       }
-      const list = Array.isArray(data?.applications)
-        ? data.applications
-        : Array.isArray(data?.data)
-          ? data.data
+
+      const rawList = Array.isArray(record.applications)
+        ? record.applications
+        : Array.isArray(record.data)
+          ? record.data
           : [];
-      setApplications(
-        (list as CareerApplication[]).map((a) => ({
-          ...a,
-          status: normalizeStatus(a.status),
-          adminNotes: a.adminNotes ?? "",
-        }))
-      );
+
+      const parsed: CareerApplication[] = [];
+      rawList.forEach((item, idx) => {
+        const app = parseApplication(item, `row-${idx}`);
+        if (app) parsed.push(app);
+      });
+
+      setApplications(parsed);
     } catch {
       setError("Network error while loading applications.");
     } finally {
@@ -198,7 +257,24 @@ export default function AdminCareersDashboardPage() {
     });
   }, [applications, search, roleFilter, internOnly]);
 
+  const hasUnsavedChanges = useMemo(() => {
+    if (!editingApp || !editDraft) return false;
+    return (
+      editDraft.fullName !== (editingApp.fullName ?? "") ||
+      editDraft.email !== (editingApp.email ?? "") ||
+      editDraft.phone !== (editingApp.phone ?? "") ||
+      editDraft.roleCode !== (editingApp.roleCode ?? "") ||
+      editDraft.roleTitle !== (editingApp.roleTitle ?? "") ||
+      editDraft.department !== (editingApp.department ?? "") ||
+      editDraft.portfolioUrl !== (editingApp.portfolioUrl ?? "") ||
+      editDraft.coverNote !== (editingApp.coverNote ?? "") ||
+      editDraft.status !== normalizeStatus(editingApp.status) ||
+      editDraft.adminNotes !== (editingApp.adminNotes ?? "")
+    );
+  }, [editingApp, editDraft]);
+
   const openEditModal = (app: CareerApplication) => {
+    setEditError(null);
     setEditingApp(app);
     setEditDraft({
       fullName: app.fullName ?? "",
@@ -214,10 +290,24 @@ export default function AdminCareersDashboardPage() {
     });
   };
 
+  const closeEditModal = () => {
+    setEditingApp(null);
+    setEditDraft(null);
+    setEditError(null);
+  };
+
   const handleSaveEdit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!editingApp || !editDraft) return;
+
+    const targetId = getAppId(editingApp);
+    if (!targetId || targetId.startsWith("row-")) {
+      setEditError("Missing valid application ID.");
+      return;
+    }
+
     setSavingEdit(true);
+    setEditError(null);
     setError(null);
 
     const payload: EditApplicationDraft = {
@@ -234,38 +324,49 @@ export default function AdminCareersDashboardPage() {
     };
 
     try {
-      const res = await fetch(`/api/careers/apply/${editingApp._id}`, {
-        method: "PATCH",
-        credentials: "include",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(payload),
-      });
-      const data = await res.json().catch(() => ({}));
-      if (!res.ok || data?.success === false) {
-        setError(data?.message || "Failed to update application.");
+      const res = await fetch(
+        `/api/careers/apply/${encodeURIComponent(targetId)}`,
+        {
+          method: "PATCH",
+          credentials: "include",
+          headers: { "Content-Type": "application/json" },
+          cache: "no-store",
+          body: JSON.stringify(payload),
+        }
+      );
+
+      const data: unknown = await res.json().catch(() => ({}));
+      const record = isRecord(data) ? data : {};
+      if (!res.ok || record.success === false) {
+        const msg =
+          typeof record.message === "string"
+            ? record.message
+            : `Update failed (${res.status}). Check field values.`;
+        setEditError(msg);
+        setError(msg);
         return;
       }
 
-      const updated: CareerApplication = data?.application
-        ? {
-            ...editingApp,
-            ...data.application,
-            status: normalizeStatus(data.application.status),
-            adminNotes: data.application.adminNotes ?? payload.adminNotes,
-          }
-        : {
-            ...editingApp,
-            ...payload,
-          };
+      const rawDoc =
+        record.application ?? record.enrollment ?? record.data ?? null;
+      const serverPatch = parseApplication(rawDoc, targetId);
+      const updated = mergeApplication(
+        editingApp,
+        serverPatch ?? payload,
+        targetId
+      );
 
       setApplications((list) =>
-        list.map((a) => (a._id === editingApp._id ? updated : a))
+        list.map((a) => (getAppId(a) === targetId ? updated : a))
       );
-      setSelected((cur) => (cur?._id === editingApp._id ? updated : cur));
-      setEditingApp(null);
-      setEditDraft(null);
+      setSelected((cur) =>
+        cur && getAppId(cur) === targetId ? updated : cur
+      );
+      closeEditModal();
     } catch {
-      setError("Network error while updating application.");
+      const msg = "Network error while updating application.";
+      setEditError(msg);
+      setError(msg);
     } finally {
       setSavingEdit(false);
     }
@@ -275,35 +376,57 @@ export default function AdminCareersDashboardPage() {
     id: string,
     nextStatus: ApplicationStatus
   ) => {
+    if (!id || id.startsWith("row-")) {
+      setError("Missing valid application ID.");
+      return;
+    }
+
     const prev = applications;
     setError(null);
     setApplications((list) =>
-      list.map((a) => (a._id === id ? { ...a, status: nextStatus } : a))
+      list.map((a) => (getAppId(a) === id ? { ...a, status: nextStatus } : a))
     );
-    setSelected((cur) => (cur?._id === id ? { ...cur, status: nextStatus } : cur));
+    setSelected((cur) =>
+      cur && getAppId(cur) === id ? { ...cur, status: nextStatus } : cur
+    );
 
     try {
-      const res = await fetch(`/api/careers/apply/${id}`, {
-        method: "PATCH",
-        credentials: "include",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ status: nextStatus }),
-      });
-      const data = await res.json().catch(() => ({}));
-      if (!res.ok || data?.success === false) {
+      const res = await fetch(
+        `/api/careers/apply/${encodeURIComponent(id)}`,
+        {
+          method: "PATCH",
+          credentials: "include",
+          headers: { "Content-Type": "application/json" },
+          cache: "no-store",
+          body: JSON.stringify({ status: nextStatus }),
+        }
+      );
+      const data: unknown = await res.json().catch(() => ({}));
+      const record = isRecord(data) ? data : {};
+      if (!res.ok || record.success === false) {
         setApplications(prev);
-        setError(data?.message || "Failed to update application status.");
+        setError(
+          typeof record.message === "string"
+            ? record.message
+            : "Failed to update application status."
+        );
         return;
       }
-      if (data?.application) {
-        const normalized = normalizeStatus(data.application.status);
+
+      const serverPatch = parseApplication(
+        record.application ?? record.data,
+        id
+      );
+      if (serverPatch) {
         setApplications((list) =>
           list.map((a) =>
-            a._id === id ? { ...a, ...data.application, status: normalized } : a
+            getAppId(a) === id ? mergeApplication(a, serverPatch, id) : a
           )
         );
         setSelected((cur) =>
-          cur?._id === id ? { ...cur, ...data.application, status: normalized } : cur
+          cur && getAppId(cur) === id
+            ? mergeApplication(cur, serverPatch, id)
+            : cur
         );
       }
     } catch {
@@ -313,22 +436,36 @@ export default function AdminCareersDashboardPage() {
   };
 
   const handleDelete = async (id: string) => {
+    if (!id || id.startsWith("row-")) {
+      setError("Missing valid application ID.");
+      return;
+    }
+
     const prev = applications;
     const prevSelected = selected;
     setError(null);
-    setApplications((list) => list.filter((a) => a._id !== id));
-    if (selected?._id === id) setSelected(null);
+    setApplications((list) => list.filter((a) => getAppId(a) !== id));
+    if (selected && getAppId(selected) === id) setSelected(null);
 
     try {
-      const res = await fetch(`/api/careers/apply/${id}`, {
-        method: "DELETE",
-        credentials: "include",
-      });
-      const data = await res.json().catch(() => ({}));
-      if (!res.ok || data?.success === false) {
+      const res = await fetch(
+        `/api/careers/apply/${encodeURIComponent(id)}`,
+        {
+          method: "DELETE",
+          credentials: "include",
+          cache: "no-store",
+        }
+      );
+      const data: unknown = await res.json().catch(() => ({}));
+      const record = isRecord(data) ? data : {};
+      if (!res.ok || record.success === false) {
         setApplications(prev);
         setSelected(prevSelected);
-        setError(data?.message || "Failed to delete application.");
+        setError(
+          typeof record.message === "string"
+            ? record.message
+            : "Failed to delete application."
+        );
       }
     } catch {
       setApplications(prev);
@@ -339,24 +476,45 @@ export default function AdminCareersDashboardPage() {
 
   const handleSaveNotes = async () => {
     if (!selected) return;
+    const targetId = getAppId(selected);
+    if (!targetId || targetId.startsWith("row-")) {
+      setError("Missing valid application ID.");
+      return;
+    }
+
     setSavingNotes(true);
     setError(null);
     try {
-      const res = await fetch(`/api/careers/apply/${selected._id}`, {
-        method: "PATCH",
-        credentials: "include",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ adminNotes: notesDraft }),
-      });
-      const data = await res.json().catch(() => ({}));
-      if (!res.ok || data?.success === false) {
-        setError(data?.message || "Failed to save admin notes.");
+      const res = await fetch(
+        `/api/careers/apply/${encodeURIComponent(targetId)}`,
+        {
+          method: "PATCH",
+          credentials: "include",
+          headers: { "Content-Type": "application/json" },
+          cache: "no-store",
+          body: JSON.stringify({ adminNotes: notesDraft }),
+        }
+      );
+      const data: unknown = await res.json().catch(() => ({}));
+      const record = isRecord(data) ? data : {};
+      if (!res.ok || record.success === false) {
+        setError(
+          typeof record.message === "string"
+            ? record.message
+            : "Failed to save admin notes."
+        );
         return;
       }
-      const savedNotes = data?.application?.adminNotes ?? notesDraft;
+
+      const serverPatch = parseApplication(
+        record.application ?? record.data,
+        targetId
+      );
+      const savedNotes = serverPatch?.adminNotes ?? notesDraft;
+
       setApplications((prev) =>
         prev.map((a) =>
-          a._id === selected._id ? { ...a, adminNotes: savedNotes } : a
+          getAppId(a) === targetId ? { ...a, adminNotes: savedNotes } : a
         )
       );
       setSelected((prev) =>
@@ -578,14 +736,14 @@ export default function AdminCareersDashboardPage() {
                         </td>
                       </tr>
                     ) : (
-                      filtered.map((app) => {
+                      filtered.map((app, idx) => {
+                        const appId = getAppId(app);
+                        const rowKey = appId || `fallback-${idx}`;
                         const status = normalizeStatus(app.status);
-                        const isSelected = selected?._id === app._id;
+                        const isSelected =
+                          selected && getAppId(selected) === appId;
                         return (
-                          <tr
-                            key={app._id}
-                            className="group hover:bg-[#f9fbfe]"
-                          >
+                          <tr key={rowKey} className="group hover:bg-[#f9fbfe]">
                             <td className="px-5 py-4">
                               <div className="font-bold text-[#10243d]">
                                 {app.fullName}
@@ -600,7 +758,7 @@ export default function AdminCareersDashboardPage() {
                                 <RoleIconBadge
                                   title={app.roleTitle}
                                   department={app.department}
-                                  active={isSelected}
+                                  active={Boolean(isSelected)}
                                 />
                                 <div className="min-w-0">
                                   <div className="flex flex-wrap items-center gap-2">
@@ -627,7 +785,7 @@ export default function AdminCareersDashboardPage() {
                                 value={status}
                                 onChange={(e) =>
                                   void handleStatusChange(
-                                    app._id,
+                                    appId,
                                     normalizeStatus(e.target.value)
                                   )
                                 }
@@ -664,7 +822,7 @@ export default function AdminCareersDashboardPage() {
                                 </button>
                                 <button
                                   type="button"
-                                  onClick={() => void handleDelete(app._id)}
+                                  onClick={() => void handleDelete(appId)}
                                   className="cursor-pointer rounded-lg border border-rose-200 bg-rose-50 p-1.5 text-rose-600 hover:bg-rose-100"
                                   title="Delete application"
                                   aria-label={`Delete ${app.fullName}`}
@@ -689,211 +847,247 @@ export default function AdminCareersDashboardPage() {
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#10243d]/45 p-4 backdrop-blur-[1px]">
           <form
             onSubmit={(e) => void handleSaveEdit(e)}
-            className="w-full max-w-xl rounded-3xl border border-[#dce6f2] bg-white p-6 shadow-2xl"
+            className="flex max-h-[90vh] w-full max-w-xl flex-col rounded-3xl border border-[#dce6f2] bg-white shadow-2xl"
           >
-            <div className="flex items-start justify-between gap-3 border-b border-[#e5edf6] pb-4">
+            <div className="flex items-start justify-between gap-3 border-b border-[#e5edf6] px-6 py-4">
               <div>
-                <span className="font-mono text-xs font-semibold text-[#3569a6]">
-                  {editingApp.roleCode} · EDIT APPLICATION
-                </span>
-                <h2 className="text-lg font-extrabold text-[#10243d]">
-                  {editingApp.fullName}
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="font-mono text-[11px] font-bold tracking-wider text-[#64758a] uppercase">
+                    {editingApp.roleCode} · EDIT APPLICATION
+                  </span>
+                  {hasUnsavedChanges && (
+                    <span className="rounded-full bg-amber-50 px-2.5 py-0.5 font-mono text-[10px] font-bold tracking-wider text-amber-600 uppercase">
+                      UNSAVED CHANGES
+                    </span>
+                  )}
+                </div>
+                <h2 className="mt-0.5 text-xl font-extrabold text-[#10243d]">
+                  {editDraft.fullName || editingApp.fullName}
                 </h2>
+                <p className="text-xs text-[#64758a]">
+                  {editDraft.roleTitle || editingApp.roleTitle}
+                  {editDraft.roleCode ? ` (${editDraft.roleCode})` : ""}
+                </p>
               </div>
               <button
                 type="button"
-                onClick={() => {
-                  setEditingApp(null);
-                  setEditDraft(null);
-                }}
-                className="cursor-pointer rounded-lg border border-[#dce6f2] p-1.5 text-[#64758a] hover:bg-[#f4f7fb]"
+                onClick={closeEditModal}
+                className="cursor-pointer rounded-full border border-[#dce6f2] p-2 text-[#64758a] hover:bg-[#f4f7fb]"
                 aria-label="Close edit modal"
               >
                 <X className="h-4 w-4" />
               </button>
             </div>
 
-            <div className="mt-4 grid gap-3 sm:grid-cols-2">
-              <label className="block">
-                <span className="text-[11px] font-bold tracking-wider text-[#64758a] uppercase">
-                  Full Name
-                </span>
-                <input
-                  required
-                  value={editDraft.fullName}
-                  onChange={(e) =>
-                    setEditDraft((d) =>
-                      d ? { ...d, fullName: e.target.value } : d
-                    )
-                  }
-                  className="mt-1 w-full rounded-xl border border-[#c6d8ec] bg-[#f9fbfe] px-3 py-2 text-sm outline-none focus:border-[#3569a6]"
-                />
-              </label>
+            <div className="space-y-4 overflow-y-auto px-6 py-4">
+              {editError && (
+                <div className="rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-xs font-semibold text-rose-700">
+                  {editError}
+                </div>
+              )}
 
-              <label className="block">
-                <span className="text-[11px] font-bold tracking-wider text-[#64758a] uppercase">
-                  Email
-                </span>
-                <input
-                  type="email"
-                  required
-                  value={editDraft.email}
-                  onChange={(e) =>
-                    setEditDraft((d) =>
-                      d ? { ...d, email: e.target.value } : d
-                    )
-                  }
-                  className="mt-1 w-full rounded-xl border border-[#c6d8ec] bg-[#f9fbfe] px-3 py-2 text-sm outline-none focus:border-[#3569a6]"
-                />
-              </label>
+              <div className="grid gap-3.5 sm:grid-cols-2">
+                <label className="block">
+                  <span className="text-[11px] font-bold tracking-wider text-[#64758a] uppercase">
+                    Full Name
+                  </span>
+                  <input
+                    required
+                    value={editDraft.fullName}
+                    onChange={(e) =>
+                      setEditDraft((d) =>
+                        d ? { ...d, fullName: e.target.value } : d
+                      )
+                    }
+                    className="mt-1 w-full rounded-xl border border-[#c6d8ec] bg-[#f9fbfe] px-3.5 py-2 text-sm outline-none focus:border-[#3569a6]"
+                  />
+                </label>
 
-              <label className="block">
-                <span className="text-[11px] font-bold tracking-wider text-[#64758a] uppercase">
-                  Phone
-                </span>
-                <input
-                  value={editDraft.phone}
-                  onChange={(e) =>
-                    setEditDraft((d) =>
-                      d ? { ...d, phone: e.target.value } : d
-                    )
-                  }
-                  className="mt-1 w-full rounded-xl border border-[#c6d8ec] bg-[#f9fbfe] px-3 py-2 text-sm outline-none focus:border-[#3569a6]"
-                />
-              </label>
+                <label className="block">
+                  <span className="text-[11px] font-bold tracking-wider text-[#64758a] uppercase">
+                    Email
+                  </span>
+                  <input
+                    type="email"
+                    required
+                    value={editDraft.email}
+                    onChange={(e) =>
+                      setEditDraft((d) =>
+                        d ? { ...d, email: e.target.value } : d
+                      )
+                    }
+                    className="mt-1 w-full rounded-xl border border-[#c6d8ec] bg-[#f9fbfe] px-3.5 py-2 text-sm outline-none focus:border-[#3569a6]"
+                  />
+                </label>
 
-              <label className="block">
-                <span className="text-[11px] font-bold tracking-wider text-[#64758a] uppercase">
-                  Status
-                </span>
-                <select
-                  value={editDraft.status}
-                  onChange={(e) =>
-                    setEditDraft((d) =>
-                      d
-                        ? { ...d, status: normalizeStatus(e.target.value) }
-                        : d
-                    )
-                  }
-                  className="mt-1 w-full rounded-xl border border-[#c6d8ec] bg-[#f9fbfe] px-3 py-2 text-sm outline-none focus:border-[#3569a6]"
+                <label className="block">
+                  <span className="text-[11px] font-bold tracking-wider text-[#64758a] uppercase">
+                    Phone
+                  </span>
+                  <input
+                    value={editDraft.phone}
+                    onChange={(e) =>
+                      setEditDraft((d) =>
+                        d ? { ...d, phone: e.target.value } : d
+                      )
+                    }
+                    className="mt-1 w-full rounded-xl border border-[#c6d8ec] bg-[#f9fbfe] px-3.5 py-2 text-sm outline-none focus:border-[#3569a6]"
+                  />
+                </label>
+
+                <label className="block">
+                  <span className="text-[11px] font-bold tracking-wider text-[#64758a] uppercase">
+                    Status
+                  </span>
+                  <select
+                    value={editDraft.status}
+                    onChange={(e) =>
+                      setEditDraft((d) =>
+                        d
+                          ? { ...d, status: normalizeStatus(e.target.value) }
+                          : d
+                      )
+                    }
+                    className="mt-1 w-full rounded-xl border border-[#c6d8ec] bg-[#f9fbfe] px-3.5 py-2 text-sm outline-none focus:border-[#3569a6]"
+                  >
+                    {STATUS_OPTIONS.map((st) => (
+                      <option key={st.value} value={st.value}>
+                        {st.label}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+
+                <label className="block">
+                  <span className="text-[11px] font-bold tracking-wider text-[#64758a] uppercase">
+                    Role Code
+                  </span>
+                  <input
+                    value={editDraft.roleCode}
+                    onChange={(e) =>
+                      setEditDraft((d) =>
+                        d ? { ...d, roleCode: e.target.value } : d
+                      )
+                    }
+                    className="mt-1 w-full rounded-xl border border-[#c6d8ec] bg-[#f9fbfe] px-3.5 py-2 text-sm outline-none focus:border-[#3569a6]"
+                  />
+                </label>
+
+                <label className="block">
+                  <span className="text-[11px] font-bold tracking-wider text-[#64758a] uppercase">
+                    Role Title
+                  </span>
+                  <input
+                    required
+                    value={editDraft.roleTitle}
+                    onChange={(e) =>
+                      setEditDraft((d) =>
+                        d ? { ...d, roleTitle: e.target.value } : d
+                      )
+                    }
+                    className="mt-1 w-full rounded-xl border border-[#c6d8ec] bg-[#f9fbfe] px-3.5 py-2 text-sm outline-none focus:border-[#3569a6]"
+                  />
+                </label>
+
+                <label className="block">
+                  <span className="text-[11px] font-bold tracking-wider text-[#64758a] uppercase">
+                    Department
+                  </span>
+                  <input
+                    value={editDraft.department}
+                    onChange={(e) =>
+                      setEditDraft((d) =>
+                        d ? { ...d, department: e.target.value } : d
+                      )
+                    }
+                    className="mt-1 w-full rounded-xl border border-[#c6d8ec] bg-[#f9fbfe] px-3.5 py-2 text-sm outline-none focus:border-[#3569a6]"
+                  />
+                </label>
+
+                <label className="block">
+                  <span className="text-[11px] font-bold tracking-wider text-[#64758a] uppercase">
+                    Portfolio / GitHub
+                  </span>
+                  <input
+                    value={editDraft.portfolioUrl}
+                    onChange={(e) =>
+                      setEditDraft((d) =>
+                        d ? { ...d, portfolioUrl: e.target.value } : d
+                      )
+                    }
+                    className="mt-1 w-full rounded-xl border border-[#c6d8ec] bg-[#f9fbfe] px-3.5 py-2 text-sm outline-none focus:border-[#3569a6]"
+                  />
+                </label>
+
+                <label className="block sm:col-span-2">
+                  <span className="text-[11px] font-bold tracking-wider text-[#64758a] uppercase">
+                    Why Great Fit
+                  </span>
+                  <textarea
+                    rows={2}
+                    value={editDraft.coverNote}
+                    onChange={(e) =>
+                      setEditDraft((d) =>
+                        d ? { ...d, coverNote: e.target.value } : d
+                      )
+                    }
+                    className="mt-1 w-full rounded-xl border border-[#c6d8ec] bg-[#f9fbfe] px-3.5 py-2 text-sm outline-none focus:border-[#3569a6]"
+                  />
+                </label>
+
+                <label className="block sm:col-span-2">
+                  <span className="text-[11px] font-bold tracking-wider text-[#64758a] uppercase">
+                    Admin Notes
+                  </span>
+                  <textarea
+                    rows={3}
+                    value={editDraft.adminNotes}
+                    onChange={(e) =>
+                      setEditDraft((d) =>
+                        d ? { ...d, adminNotes: e.target.value } : d
+                      )
+                    }
+                    className="mt-1 w-full rounded-xl border border-[#c6d8ec] bg-[#f9fbfe] px-3.5 py-2 text-sm outline-none focus:border-[#3569a6]"
+                  />
+                </label>
+              </div>
+
+              <div className="flex items-center justify-between gap-3 rounded-2xl border border-rose-200 bg-rose-50/70 px-4 py-3">
+                <div>
+                  <div className="text-xs font-bold text-rose-800">
+                    Delete application
+                  </div>
+                  <div className="text-[11px] text-rose-600">
+                    Permanently removes this record from the database
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    const id = getAppId(editingApp);
+                    closeEditModal();
+                    if (id) void handleDelete(id);
+                  }}
+                  className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-rose-200 bg-white px-3.5 py-1.5 text-xs font-semibold text-rose-600 hover:bg-rose-100"
                 >
-                  {STATUS_OPTIONS.map((st) => (
-                    <option key={st.value} value={st.value}>
-                      {st.label}
-                    </option>
-                  ))}
-                </select>
-              </label>
-
-              <label className="block">
-                <span className="text-[11px] font-bold tracking-wider text-[#64758a] uppercase">
-                  Role Code
-                </span>
-                <input
-                  value={editDraft.roleCode}
-                  onChange={(e) =>
-                    setEditDraft((d) =>
-                      d ? { ...d, roleCode: e.target.value } : d
-                    )
-                  }
-                  className="mt-1 w-full rounded-xl border border-[#c6d8ec] bg-[#f9fbfe] px-3 py-2 text-sm outline-none focus:border-[#3569a6]"
-                />
-              </label>
-
-              <label className="block">
-                <span className="text-[11px] font-bold tracking-wider text-[#64758a] uppercase">
-                  Role Title
-                </span>
-                <input
-                  required
-                  value={editDraft.roleTitle}
-                  onChange={(e) =>
-                    setEditDraft((d) =>
-                      d ? { ...d, roleTitle: e.target.value } : d
-                    )
-                  }
-                  className="mt-1 w-full rounded-xl border border-[#c6d8ec] bg-[#f9fbfe] px-3 py-2 text-sm outline-none focus:border-[#3569a6]"
-                />
-              </label>
-
-              <label className="block">
-                <span className="text-[11px] font-bold tracking-wider text-[#64758a] uppercase">
-                  Department
-                </span>
-                <input
-                  value={editDraft.department}
-                  onChange={(e) =>
-                    setEditDraft((d) =>
-                      d ? { ...d, department: e.target.value } : d
-                    )
-                  }
-                  className="mt-1 w-full rounded-xl border border-[#c6d8ec] bg-[#f9fbfe] px-3 py-2 text-sm outline-none focus:border-[#3569a6]"
-                />
-              </label>
-
-              <label className="block">
-                <span className="text-[11px] font-bold tracking-wider text-[#64758a] uppercase">
-                  Portfolio / GitHub
-                </span>
-                <input
-                  value={editDraft.portfolioUrl}
-                  onChange={(e) =>
-                    setEditDraft((d) =>
-                      d ? { ...d, portfolioUrl: e.target.value } : d
-                    )
-                  }
-                  className="mt-1 w-full rounded-xl border border-[#c6d8ec] bg-[#f9fbfe] px-3 py-2 text-sm outline-none focus:border-[#3569a6]"
-                />
-              </label>
-
-              <label className="block sm:col-span-2">
-                <span className="text-[11px] font-bold tracking-wider text-[#64758a] uppercase">
-                  Why Great Fit
-                </span>
-                <textarea
-                  rows={2}
-                  value={editDraft.coverNote}
-                  onChange={(e) =>
-                    setEditDraft((d) =>
-                      d ? { ...d, coverNote: e.target.value } : d
-                    )
-                  }
-                  className="mt-1 w-full rounded-xl border border-[#c6d8ec] bg-[#f9fbfe] px-3 py-2 text-sm outline-none focus:border-[#3569a6]"
-                />
-              </label>
-
-              <label className="block sm:col-span-2">
-                <span className="text-[11px] font-bold tracking-wider text-[#64758a] uppercase">
-                  Admin Notes
-                </span>
-                <textarea
-                  rows={3}
-                  value={editDraft.adminNotes}
-                  onChange={(e) =>
-                    setEditDraft((d) =>
-                      d ? { ...d, adminNotes: e.target.value } : d
-                    )
-                  }
-                  className="mt-1 w-full rounded-xl border border-[#c6d8ec] bg-[#f9fbfe] px-3 py-2 text-sm outline-none focus:border-[#3569a6]"
-                />
-              </label>
+                  <Trash2 className="h-3.5 w-3.5" />
+                  <span>Delete</span>
+                </button>
+              </div>
             </div>
 
-            <div className="mt-5 flex items-center justify-end gap-2 border-t border-[#e5edf6] pt-4">
+            <div className="flex items-center justify-end gap-2.5 border-t border-[#e5edf6] px-6 py-4">
               <button
                 type="button"
-                onClick={() => {
-                  setEditingApp(null);
-                  setEditDraft(null);
-                }}
-                className="cursor-pointer rounded-xl border border-[#c6d8ec] px-4 py-2 text-sm font-semibold text-[#10243d]"
+                onClick={closeEditModal}
+                className="cursor-pointer rounded-xl border border-[#c6d8ec] bg-white px-4 py-2 text-sm font-semibold text-[#10243d] hover:bg-[#f4f7fb]"
               >
                 Cancel
               </button>
               <button
                 type="submit"
                 disabled={savingEdit}
-                className="cursor-pointer rounded-xl bg-[#10243d] px-4 py-2 text-sm font-semibold text-white hover:bg-[#0d2038] disabled:opacity-50"
+                className="cursor-pointer rounded-xl bg-[#10243d] px-5 py-2 text-sm font-semibold text-white shadow-sm hover:bg-[#0d2038] disabled:opacity-50"
               >
                 {savingEdit ? "Saving..." : "Save Changes"}
               </button>
