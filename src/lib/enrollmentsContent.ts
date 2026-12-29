@@ -25,24 +25,30 @@ export type {
   TrainingProgramItem,
 };
 
+function cloneDefaultContent(): EnrollmentsPageContent {
+  return JSON.parse(
+    JSON.stringify(DEFAULT_ENROLLMENTS_CONTENT)
+  ) as EnrollmentsPageContent;
+}
+
 const EnrollmentsPageSchema = new Schema<EnrollmentsPageContent>(
   {
     key: { type: String, required: true, unique: true, default: "default" },
     hero: {
       type: Schema.Types.Mixed,
-      default: DEFAULT_ENROLLMENTS_CONTENT.hero,
+      default: () => cloneDefaultContent().hero,
     },
     learningStudio: {
       type: Schema.Types.Mixed,
-      default: DEFAULT_ENROLLMENTS_CONTENT.learningStudio,
+      default: () => cloneDefaultContent().learningStudio,
     },
     programsSection: {
       type: Schema.Types.Mixed,
-      default: DEFAULT_ENROLLMENTS_CONTENT.programsSection,
+      default: () => cloneDefaultContent().programsSection,
     },
     testimonialsSection: {
       type: Schema.Types.Mixed,
-      default: DEFAULT_ENROLLMENTS_CONTENT.testimonialsSection,
+      default: () => cloneDefaultContent().testimonialsSection,
     },
   },
   { timestamps: true }
@@ -60,37 +66,38 @@ export async function getEnrollmentsPageContent(): Promise<EnrollmentsPageConten
   const doc = await EnrollmentsPageModel.findOne({ key: "default" })
     .lean<Partial<EnrollmentsPageContent> | null>();
 
-  if (!doc) return DEFAULT_ENROLLMENTS_CONTENT;
+  const defaults = cloneDefaultContent();
+  if (!doc) return defaults;
 
   return {
     key: "default",
-    hero: { ...DEFAULT_ENROLLMENTS_CONTENT.hero, ...(doc.hero || {}) },
+    hero: { ...defaults.hero, ...(doc.hero || {}) },
     learningStudio: {
-      ...DEFAULT_ENROLLMENTS_CONTENT.learningStudio,
+      ...defaults.learningStudio,
       ...(doc.learningStudio || {}),
       items:
         Array.isArray(doc.learningStudio?.items) &&
         doc.learningStudio.items.length > 0
           ? doc.learningStudio.items
-          : DEFAULT_ENROLLMENTS_CONTENT.learningStudio.items,
+          : defaults.learningStudio.items,
     },
     programsSection: {
-      ...DEFAULT_ENROLLMENTS_CONTENT.programsSection,
+      ...defaults.programsSection,
       ...(doc.programsSection || {}),
       programs:
         Array.isArray(doc.programsSection?.programs) &&
         doc.programsSection.programs.length > 0
           ? doc.programsSection.programs
-          : DEFAULT_ENROLLMENTS_CONTENT.programsSection.programs,
+          : defaults.programsSection.programs,
     },
     testimonialsSection: {
-      ...DEFAULT_ENROLLMENTS_CONTENT.testimonialsSection,
+      ...defaults.testimonialsSection,
       ...(doc.testimonialsSection || {}),
       items:
         Array.isArray(doc.testimonialsSection?.items) &&
         doc.testimonialsSection.items.length > 0
           ? doc.testimonialsSection.items
-          : DEFAULT_ENROLLMENTS_CONTENT.testimonialsSection.items,
+          : defaults.testimonialsSection.items,
     },
   };
 }

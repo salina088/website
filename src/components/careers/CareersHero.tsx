@@ -7,6 +7,7 @@ import {
   Users,
 } from "lucide-react";
 import { ScrollReveal } from "../about/ScrollReveal";
+import { RoleIconBadge } from "./RoleIconBadge";
 import type {
   CareersHeroContent,
   CareersRoleItem,
@@ -140,14 +141,20 @@ export function CareersHero({
                       href="#open-positions"
                       className="group flex items-center justify-between gap-3 rounded-2xl border border-[#dce5f1] bg-[#f7f8fb] p-3.5 transition-all duration-200 hover:border-[#3569a6]/65 hover:bg-[#eef4fc]/80"
                     >
-                      <div className="flex items-start gap-3">
-                        <span className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-[#10243d] font-mono text-[11px] font-bold text-[#ffffff] transition-colors group-hover:bg-[#3569a6]">
-                          {item.code}
-                        </span>
-                        <div>
-                          <h2 className="text-sm font-bold text-[#10243d] group-hover:text-[#3569a6]">
-                            {item.title}
-                          </h2>
+                      <div className="flex min-w-0 items-center gap-3">
+                        <RoleIconBadge
+                          title={item.title}
+                          department={item.department}
+                        />
+                        <div className="min-w-0">
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            <span className="rounded-full bg-[#0B2239] px-2 py-0.5 font-mono text-[10px] font-bold text-white transition-colors group-hover:bg-[#3569a6]">
+                              {item.code}
+                            </span>
+                            <h2 className="truncate text-sm font-bold text-[#10243d] group-hover:text-[#3569a6]">
+                              {item.title}
+                            </h2>
+                          </div>
                           <p className="mt-0.5 text-xs text-[#64758a]">
                             {item.department} · {item.type}
                           </p>

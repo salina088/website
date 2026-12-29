@@ -10,6 +10,7 @@ import {
   ExternalLink,
   Flag,
   Layers,
+  Maximize2,
   Megaphone,
   Pencil,
   Plus,
@@ -37,52 +38,10 @@ interface PublishToastState {
   tone: "success" | "error";
 }
 
-function PublishButtonToast({
-  toast,
-  onDismiss,
-}: {
-  toast: PublishToastState | null;
-  onDismiss: () => void;
-}) {
-  if (!toast) return null;
-
-  const isError = toast.tone === "error";
-
-  return (
-    <div
-      role={isError ? "alert" : "status"}
-      aria-live="polite"
-      className={`absolute right-0 bottom-full z-40 mb-2.5 flex w-80 max-w-[calc(100vw-2rem)] items-start gap-3 rounded-xl border px-4 py-3 shadow-[0_10px_28px_rgba(3,32,61,0.18)] ${
-        isError
-          ? "border-rose-300 border-l-4 border-l-[#DC2626] bg-[#FBEAEA] text-[#111827]"
-          : "border-[#86EFAC] border-l-4 border-l-[#15803D] bg-[#E6F2E8] text-[#111827]"
-      }`}
-    >
-      <span
-        className={`mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-white ${
-          isError ? "bg-[#DC2626]" : "bg-[#15803D]"
-        }`}
-      >
-        {isError ? (
-          <X className="h-3 w-3 stroke-[3]" />
-        ) : (
-          <Check className="h-3 w-3 stroke-[3]" />
-        )}
-      </span>
-      <div className="min-w-0 flex-1">
-        <p className="text-xs font-bold leading-snug">{toast.title}</p>
-        <p className="mt-0.5 text-xs leading-snug text-[#1F2937]">{toast.description}</p>
-      </div>
-      <button
-        type="button"
-        onClick={onDismiss}
-        aria-label="Dismiss notification"
-        className="rounded p-0.5 text-[#111827]/75 transition hover:bg-black/5 hover:text-[#111827]"
-      >
-        <X className="h-3.5 w-3.5 stroke-[2.5]" />
-      </button>
-    </div>
-  );
+interface LightboxMedia {
+  src: string;
+  alt: string;
+  title?: string;
 }
 
 interface GoalItem {
@@ -319,6 +278,16 @@ const TABS: Array<{
   { id: "cta", label: "CTA", icon: Megaphone },
 ];
 
+const CULTURE_SLOTS: Array<{
+  slot: "tall" | "topRight" | "bottomRight";
+  label: string;
+  fallback: string;
+}> = [
+  { slot: "tall", label: "Tall Image", fallback: "/images/about/engineer.jpg" },
+  { slot: "topRight", label: "Top-Right Image", fallback: "/images/about/product.jpg" },
+  { slot: "bottomRight", label: "Bottom-Right Image", fallback: "/images/about/dashboard.jpg" },
+];
+
 function clonePayload(payload: AboutPayload): AboutPayload {
   return JSON.parse(JSON.stringify(payload)) as AboutPayload;
 }
@@ -456,12 +425,592 @@ async function uploadViaApiRoute(file: File, folder = "synthbit/about"): Promise
   return String(uploadedUrl);
 }
 
+function PublishButtonToast({
+  toast,
+  onDismiss,
+}: {
+  toast: PublishToastState | null;
+  onDismiss: () => void;
+}) {
+  if (!toast) return null;
+  const isError = toast.tone === "error";
+
+  return (
+    <div
+      role={isError ? "alert" : "status"}
+      aria-live="polite"
+      className={`absolute right-0 bottom-full z-40 mb-2.5 flex w-80 max-w-[calc(100vw-2rem)] items-start gap-3 rounded-xl border px-4 py-3 shadow-[0_10px_28px_rgba(3,32,61,0.18)] ${
+        isError
+          ? "border-rose-300 border-l-4 border-l-[#DC2626] bg-[#FBEAEA] text-[#111827]"
+          : "border-[#86EFAC] border-l-4 border-l-[#15803D] bg-[#E6F2E8] text-[#111827]"
+      }`}
+    >
+      <span
+        className={`mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-white ${
+          isError ? "bg-[#DC2626]" : "bg-[#15803D]"
+        }`}
+      >
+        {isError ? <X className="h-3 w-3 stroke-[3]" /> : <Check className="h-3 w-3 stroke-[3]" />}
+      </span>
+      <div className="min-w-0 flex-1">
+        <p className="text-xs font-bold leading-snug">{toast.title}</p>
+        <p className="mt-0.5 text-xs leading-snug text-[#1F2937]">{toast.description}</p>
+      </div>
+      <button
+        type="button"
+        onClick={onDismiss}
+        aria-label="Dismiss notification"
+        className="rounded p-0.5 text-[#111827]/75 transition hover:bg-black/5 hover:text-[#111827]"
+      >
+        <X className="h-3.5 w-3.5 stroke-[2.5]" />
+      </button>
+    </div>
+  );
+}
+
+function ImageLightboxModal({
+  media,
+  onClose,
+}: {
+  media: LightboxMedia | null;
+  onClose: () => void;
+}) {
+  useEffect(() => {
+    if (!media) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") onClose();
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [media, onClose]);
+
+  if (!media) return null;
+
+  return (
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-label={media.title || media.alt || "Full screen image preview"}
+      className="fixed inset-0 z-[70] flex items-center justify-center bg-[#03203D]/90 p-4 backdrop-blur-xs"
+      onClick={onClose}
+    >
+      <div
+        className="w-full max-w-5xl overflow-hidden rounded-3xl border border-white/15 bg-[#091A2C] text-white shadow-2xl"
+        onClick={(e) => e.stopPropagation()}
+      >
+        <div className="flex items-center justify-between gap-4 border-b border-white/10 px-5 py-3.5">
+          <div className="min-w-0">
+            <p className="truncate text-sm font-bold">
+              {media.title || media.alt || "Image Preview"}
+            </p>
+            {media.alt && media.title && media.alt !== media.title && (
+              <p className="truncate text-xs text-slate-300">{media.alt}</p>
+            )}
+          </div>
+          <button
+            type="button"
+            onClick={onClose}
+            className="inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-full border border-white/20 bg-white/10 px-3.5 py-1.5 text-xs font-semibold text-white transition hover:bg-white/20"
+          >
+            <X className="h-4 w-4" />
+            <span>Close</span>
+          </button>
+        </div>
+
+        <div className="flex max-h-[84vh] items-center justify-center bg-black/45 p-4 sm:p-6">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img
+            src={media.src}
+            alt={media.alt}
+            className="max-h-[76vh] w-auto max-w-full rounded-2xl object-contain"
+          />
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function LightboxOverlayButton({
+  onClick,
+  label = "View full screen",
+}: {
+  onClick: () => void;
+  label?: string;
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      aria-label={label}
+      title={label}
+      className="group/lb absolute inset-0 flex cursor-pointer items-center justify-center bg-[#03203D]/0 text-white opacity-0 transition hover:bg-[#03203D]/45 hover:opacity-100 focus:bg-[#03203D]/45 focus:opacity-100 focus:outline-none"
+    >
+      <Maximize2 className="h-5 w-5 text-white drop-shadow-[0_1px_4px_rgba(0,0,0,0.9)] transition-transform duration-150 group-hover/lb:scale-110 group-focus/lb:scale-110" />
+    </button>
+  );
+}
+
+function TableWrapper({ children }: { children: React.ReactNode }) {
+  return (
+    <div className="overflow-x-auto rounded-2xl border border-[#639CC5]/30 bg-[#F9FCFF] shadow-[0_6px_20px_rgba(3,32,61,0.03)]">
+      <table className="w-full min-w-[640px] border-collapse text-left">{children}</table>
+    </div>
+  );
+}
+
+function TableHeadRow({ cols }: { cols: string[] }) {
+  return (
+    <tr className="border-b border-[#DCE8F2] bg-[#EEF5FC] text-[11px] font-bold tracking-wider text-[#2B638E] uppercase">
+      {cols.map((col) => (
+        <th key={col} className="px-4 py-3">
+          {col}
+        </th>
+      ))}
+    </tr>
+  );
+}
+
+function EditButton({ onClick }: { onClick: () => void }) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-[#CBDCEB] bg-white px-3 py-1.5 text-xs font-semibold text-[#0F2942] transition hover:bg-[#EEF5FC]"
+    >
+      <Pencil className="h-3.5 w-3.5 text-[#0F2942]" />
+      <span>Edit</span>
+    </button>
+  );
+}
+
+function DeleteButton({ onClick, disabled }: { onClick: () => void; disabled?: boolean }) {
+  return (
+    <button
+      type="button"
+      disabled={disabled}
+      onClick={onClick}
+      className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-rose-200 bg-rose-50/70 px-3 py-1.5 text-xs font-semibold text-rose-600 transition hover:bg-rose-100 disabled:opacity-50"
+    >
+      <Trash2 className="h-3.5 w-3.5" />
+      <span>Delete</span>
+    </button>
+  );
+}
+
+function Thumb({
+  src,
+  fallback,
+  alt,
+  title,
+  onOpenLightbox,
+}: {
+  src?: string;
+  fallback: string;
+  alt: string;
+  title?: string;
+  onOpenLightbox?: (media: LightboxMedia) => void;
+}) {
+  const imgRef = useRef<HTMLImageElement | null>(null);
+  const safeSrc = src?.trim() ? src.trim() : fallback;
+
+  const openFullScreen = () => {
+    if (!onOpenLightbox) return;
+    onOpenLightbox({
+      src: imgRef.current?.currentSrc || safeSrc,
+      alt,
+      title: title || alt,
+    });
+  };
+
+  return (
+    <div className="group relative inline-flex h-11 w-16 overflow-hidden rounded-lg border border-[#639CC5]/30 bg-white">
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img
+        ref={imgRef}
+        src={safeSrc}
+        alt={alt}
+        className="h-full w-full object-cover"
+        onError={(e) => {
+          if (!e.currentTarget.dataset.fb) {
+            e.currentTarget.dataset.fb = "1";
+            e.currentTarget.src = fallback;
+          }
+        }}
+      />
+      {onOpenLightbox && <LightboxOverlayButton onClick={openFullScreen} />}
+    </div>
+  );
+}
+
+function PreviewImg({
+  src,
+  fallback,
+  alt,
+  title,
+  className = "h-36 w-full rounded-xl border border-[#639CC5]/30 object-cover",
+  onOpenLightbox,
+}: {
+  src?: string;
+  fallback: string;
+  alt: string;
+  title?: string;
+  className?: string;
+  onOpenLightbox?: (media: LightboxMedia) => void;
+}) {
+  const imgRef = useRef<HTMLImageElement | null>(null);
+  const safeSrc = src?.trim() ? src.trim() : fallback;
+
+  const openFullScreen = () => {
+    if (!onOpenLightbox) return;
+    onOpenLightbox({
+      src: imgRef.current?.currentSrc || safeSrc,
+      alt,
+      title: title || alt,
+    });
+  };
+
+  return (
+    <div className="group relative overflow-hidden rounded-xl">
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img
+        ref={imgRef}
+        src={safeSrc}
+        alt={alt}
+        className={className}
+        onError={(e) => {
+          if (!e.currentTarget.dataset.fb) {
+            e.currentTarget.dataset.fb = "1";
+            e.currentTarget.src = fallback;
+          }
+        }}
+      />
+      {onOpenLightbox && <LightboxOverlayButton onClick={openFullScreen} />}
+    </div>
+  );
+}
+
+function InlineMediaField({
+  label,
+  value,
+  fallback,
+  uploading,
+  onUpload,
+  onRemove,
+  onOpenLightbox,
+}: {
+  label: string;
+  value: string;
+  fallback: string;
+  uploading: boolean;
+  onUpload: (file: File) => void;
+  onRemove: () => void;
+  onOpenLightbox?: (media: LightboxMedia) => void;
+}) {
+  const inputRef = useRef<HTMLInputElement | null>(null);
+  const imgRef = useRef<HTMLImageElement | null>(null);
+  const previewSrc = value?.trim() ? value.trim() : fallback;
+  const cleanLabel = label.replace(/\s*URL$/i, "");
+
+  return (
+    <div className="space-y-2">
+      <span className="block text-[11px] font-bold tracking-wider text-[#4C617A] uppercase">
+        {cleanLabel}
+      </span>
+      <div className="flex flex-wrap items-center gap-3">
+        <button
+          type="button"
+          disabled={uploading}
+          onClick={() => inputRef.current?.click()}
+          className="cursor-pointer rounded-lg border border-[#639CC5]/45 bg-[#EEF5FC] px-3 py-1.5 text-xs font-bold text-[#03203D] hover:bg-[#E1EFFB] disabled:opacity-50"
+        >
+          {uploading ? "Uploading..." : "Choose File"}
+        </button>
+        <input
+          ref={inputRef}
+          type="file"
+          accept="image/*"
+          className="hidden"
+          onChange={(e) => {
+            const file = e.target.files?.[0];
+            e.currentTarget.value = "";
+            if (file) onUpload(file);
+          }}
+        />
+        <div className="group relative inline-flex h-11 w-16 overflow-hidden rounded-lg border border-[#639CC5]/30 bg-white">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img
+            ref={imgRef}
+            src={previewSrc}
+            alt={cleanLabel}
+            className="h-full w-full object-cover"
+            onError={(e) => {
+              if (!e.currentTarget.dataset.fb) {
+                e.currentTarget.dataset.fb = "1";
+                e.currentTarget.src = fallback;
+              }
+            }}
+          />
+          {onOpenLightbox && (
+            <LightboxOverlayButton
+              onClick={() =>
+                onOpenLightbox({
+                  src: imgRef.current?.currentSrc || previewSrc,
+                  alt: cleanLabel,
+                  title: cleanLabel,
+                })
+              }
+            />
+          )}
+        </div>
+        <button
+          type="button"
+          onClick={onRemove}
+          className="cursor-pointer text-xs font-bold text-rose-600 hover:underline"
+        >
+          Remove
+        </button>
+      </div>
+    </div>
+  );
+}
+
+function Field({
+  label,
+  value,
+  onChange,
+}: {
+  label: string;
+  value: string;
+  onChange: (value: string) => void;
+}) {
+  return (
+    <label className="block">
+      <span className="block text-[11px] font-bold tracking-wider text-[#4C617A] uppercase">
+        {label}
+      </span>
+      <input
+        type="text"
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+        className="mt-1.5 w-full rounded-xl border border-[#639CC5]/40 bg-[#F9FCFF] px-3.5 py-2 text-sm text-[#03203D] outline-none focus:border-[#2B638E]"
+      />
+    </label>
+  );
+}
+
+function TextAreaField({
+  label,
+  value,
+  onChange,
+}: {
+  label: string;
+  value: string;
+  onChange: (value: string) => void;
+}) {
+  return (
+    <label className="block">
+      <span className="block text-[11px] font-bold tracking-wider text-[#4C617A] uppercase">
+        {label}
+      </span>
+      <textarea
+        rows={3}
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+        className="mt-1.5 w-full rounded-xl border border-[#639CC5]/40 bg-[#F9FCFF] px-3.5 py-2 text-sm text-[#03203D] outline-none focus:border-[#2B638E]"
+      />
+    </label>
+  );
+}
+
+function SectionLivePreview({
+  activeTab,
+  form,
+  onOpenLightbox,
+}: {
+  activeTab: SectionTab;
+  form: AboutPayload;
+  onOpenLightbox: (media: LightboxMedia) => void;
+}) {
+  switch (activeTab) {
+    case "overview":
+      return (
+        <div className="space-y-3">
+          <span className="inline-block rounded-full border border-[#639CC5]/35 bg-[#EEF5FC] px-3 py-1 font-mono text-[11px] font-semibold text-[#2B638E] uppercase">
+            {form.overview.badge}
+          </span>
+          <h3 className="text-xl font-extrabold text-[#03203D]">{form.overview.title}</h3>
+          <PreviewImg
+            src={form.overview.image}
+            fallback="/images/about/Collaborate.jpg"
+            alt="Overview"
+            title="Overview Image"
+            onOpenLightbox={onOpenLightbox}
+          />
+          <p className="text-sm text-[#4C617A]">{form.overview.description}</p>
+          {form.goals.length > 0 && (
+            <div className="space-y-2.5 pt-2">
+              {form.goals.map((g, i) => (
+                <div
+                  key={g.id || i}
+                  className="space-y-1 rounded-2xl border border-[#639CC5]/25 bg-[#F9FCFF] p-3.5"
+                >
+                  <span className="inline-block rounded-md border border-[#639CC5]/30 bg-[#EEF5FC] px-2 py-0.5 font-mono text-[10px] font-bold text-[#2B638E] uppercase">
+                    {g.icon}
+                  </span>
+                  <div className="text-sm font-bold text-[#03203D]">{g.title}</div>
+                  <p className="text-xs text-[#4C617A]">{g.description}</p>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      );
+    case "values":
+      return (
+        <div className="space-y-3">
+          <h3 className="text-lg font-extrabold text-[#03203D]">{form.values.title}</h3>
+          <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+            {form.values.items.map((item, i) => (
+              <div
+                key={item.id || i}
+                className="rounded-xl border border-[#639CC5]/25 bg-[#F9FCFF] p-3"
+              >
+                <div className="text-sm font-bold text-[#03203D]">{item.title}</div>
+                <p className="mt-0.5 text-xs text-[#4C617A]">{item.description}</p>
+              </div>
+            ))}
+          </div>
+        </div>
+      );
+    case "milestones":
+      return (
+        <div className="space-y-3">
+          <div className="space-y-1.5 rounded-2xl border border-[#639CC5]/25 bg-[#F9FCFF] p-3.5 text-center">
+            <span className="inline-flex items-center gap-1 rounded-full border border-[#639CC5]/35 bg-[#EEF5FC] px-3 py-0.5 font-mono text-[10px] font-semibold text-[#2B638E] uppercase">
+              <span>✳</span>
+              <span>{form.milestones.badge || "OUR JOURNEY"}</span>
+            </span>
+            <h3 className="text-lg font-extrabold text-[#03203D]">
+              {form.milestones.title || "Key Milestones"}
+            </h3>
+            <p className="text-xs text-[#4C617A]">
+              {form.milestones.subtitle || "A timeline of our growth and achievements."}
+            </p>
+          </div>
+          {form.milestones.items.map((m, i) => (
+            <div
+              key={m.id || i}
+              className="space-y-1.5 rounded-2xl border border-[#639CC5]/25 bg-[#F9FCFF] p-3.5"
+            >
+              <div className="text-xs font-bold text-[#2B638E]">{m.year}</div>
+              <div className="text-sm font-bold text-[#03203D]">{m.title}</div>
+              <p className="text-xs text-[#4C617A]">{m.description}</p>
+            </div>
+          ))}
+        </div>
+      );
+    case "culture":
+      return (
+        <div className="space-y-3">
+          <h3 className="text-lg font-extrabold text-[#03203D]">
+            {form.culture.titleStart}{" "}
+            <span className="italic text-[#2B638E]">{form.culture.titleHighlight}</span>
+            {form.culture.titleEnd}
+          </h3>
+          <div className="grid grid-cols-2 gap-2">
+            <PreviewImg
+              src={form.culture.images.tall.src}
+              fallback="/images/about/engineer.jpg"
+              alt={form.culture.images.tall.alt || "Tall Image"}
+              title="Culture · Tall Image"
+              className="row-span-2 h-full min-h-32 w-full rounded-xl object-cover"
+              onOpenLightbox={onOpenLightbox}
+            />
+            <PreviewImg
+              src={form.culture.images.topRight.src}
+              fallback="/images/about/product.jpg"
+              alt={form.culture.images.topRight.alt || "Top-Right Image"}
+              title="Culture · Top-Right Image"
+              className="h-20 w-full rounded-xl object-cover"
+              onOpenLightbox={onOpenLightbox}
+            />
+            <PreviewImg
+              src={form.culture.images.bottomRight.src}
+              fallback="/images/about/dashboard.jpg"
+              alt={form.culture.images.bottomRight.alt || "Bottom-Right Image"}
+              title="Culture · Bottom-Right Image"
+              className="h-20 w-full rounded-xl object-cover"
+              onOpenLightbox={onOpenLightbox}
+            />
+          </div>
+          <p className="text-xs text-[#4C617A]">{form.culture.description}</p>
+          <ul className="space-y-1.5">
+            {form.culture.highlights.map((h, i) => (
+              <li
+                key={h.id || i}
+                className="rounded-xl border border-[#639CC5]/25 bg-[#F9FCFF] px-3 py-2 text-xs font-semibold text-[#03203D]"
+              >
+                {h.emoji} {h.label}
+              </li>
+            ))}
+          </ul>
+        </div>
+      );
+    case "cta":
+      return (
+        <div className="space-y-2.5 rounded-2xl border border-[#639CC5]/30 bg-[#EEF5FC] p-4">
+          <div className="font-mono text-[10px] font-bold tracking-wider text-[#2B638E] uppercase">
+            {form.cta.badge}
+          </div>
+          <h3 className="text-lg font-extrabold leading-snug text-[#03203D]">
+            {form.cta.title}
+          </h3>
+          <p className="text-xs leading-relaxed text-[#4C617A]">{form.cta.description}</p>
+          <div className="flex flex-wrap gap-2 pt-1">
+            <span className="rounded-full bg-[#03203D] px-3.5 py-1.5 text-xs font-semibold text-white">
+              {form.cta.primaryButton.label}
+            </span>
+            <span className="rounded-full border border-[#639CC5]/40 bg-white px-3.5 py-1.5 text-xs font-semibold text-[#0F2942]">
+              {form.cta.secondaryButton.label}
+            </span>
+          </div>
+        </div>
+      );
+    case "hero":
+    default:
+      return (
+        <div className="space-y-3">
+          <span className="inline-block rounded-full border border-[#639CC5]/35 bg-[#EEF5FC] px-3 py-1 font-mono text-[11px] font-semibold text-[#2B638E] uppercase">
+            {form.hero.badge}
+          </span>
+          <h3 className="text-xl font-extrabold leading-tight text-[#03203D]">
+            {form.hero.lineOne} {form.hero.lineTwo}{" "}
+            <span className="italic text-[#2B638E]">{form.hero.highlightLine}</span>{" "}
+            {form.hero.lineFour}
+          </h3>
+          {form.hero.image && (
+            <PreviewImg
+              src={form.hero.image}
+              fallback="/images/about/Collaborate.jpg"
+              alt="Hero"
+              title="Hero Image"
+              className="h-32 w-full rounded-xl object-cover"
+              onOpenLightbox={onOpenLightbox}
+            />
+          )}
+          <p className="text-sm text-[#4C617A]">{form.hero.description}</p>
+        </div>
+      );
+  }
+}
+
 export default function AdminAboutDashboardPage() {
   const [activeTab, setActiveTab] = useState<SectionTab>("hero");
   const [showPreview, setShowPreview] = useState(true);
   const [form, setForm] = useState<AboutPayload>(() => clonePayload(DEFAULT_ABOUT));
   const [draft, setDraft] = useState<AboutPayload>(() => clonePayload(DEFAULT_ABOUT));
   const [editTarget, setEditTarget] = useState<EditTarget>(null);
+  const [lightbox, setLightbox] = useState<LightboxMedia | null>(null);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [uploadingKey, setUploadingKey] = useState<string | null>(null);
@@ -506,13 +1055,10 @@ export default function AdminAboutDashboardPage() {
     try {
       const res = await fetch("/api/about", { credentials: "include", cache: "no-store" });
       const data = (await res.json().catch(() => ({}))) as Record<string, unknown>;
-      if (!res.ok || data?.success === false) {
-        return;
-      }
+      if (!res.ok || data?.success === false) return;
       const source = data?.about ?? data?.data;
       if (source && typeof source === "object") {
-        const normalized = normalizePayload(source as Record<string, unknown>);
-        setForm(normalized);
+        setForm(normalizePayload(source as Record<string, unknown>));
       }
     } finally {
       setLoading(false);
@@ -547,11 +1093,7 @@ export default function AdminAboutDashboardPage() {
         icon: "sparkles",
       });
       setDraft(nextDraft);
-      setEditTarget({
-        kind: "valueItem",
-        index: nextDraft.values.items.length - 1,
-        isNew: true,
-      });
+      setEditTarget({ kind: "valueItem", index: nextDraft.values.items.length - 1, isNew: true });
       return;
     }
 
@@ -595,11 +1137,7 @@ export default function AdminAboutDashboardPage() {
     setEditTarget(null);
   };
 
-  const handleUpload = async (
-    key: string,
-    file: File,
-    onUrl: (url: string) => void
-  ) => {
+  const handleUpload = async (key: string, file: File, onUrl: (url: string) => void) => {
     setUploadingKey(key);
     try {
       const url = await uploadViaApiRoute(file, "synthbit/about");
@@ -611,20 +1149,13 @@ export default function AdminAboutDashboardPage() {
 
   const persistPayload = async (
     payload: AboutPayload,
-    options?: {
-      showSuccessToast?: boolean;
-      toastTitle?: string;
-      toastMessage?: string;
-    }
+    options?: { showSuccessToast?: boolean; toastTitle?: string; toastMessage?: string }
   ) => {
     const showSuccessToast = options?.showSuccessToast ?? false;
     setSaving(true);
     const payloadToSave: AboutPayload = {
       ...payload,
-      goals: payload.goals.map((g) => ({
-        ...g,
-        image: "",
-      })),
+      goals: payload.goals.map((g) => ({ ...g, image: "" })),
       cta: {
         badge: payload.cta.badge,
         title: payload.cta.title,
@@ -646,12 +1177,14 @@ export default function AdminAboutDashboardPage() {
       });
       const data = (await res.json().catch(() => ({}))) as Record<string, unknown>;
       if (!res.ok || data?.success === false) {
-        const msg =
-          typeof data?.message === "string"
-            ? data.message
-            : `Failed to save About content (${res.status}).`;
         if (showSuccessToast) {
-          showPublishToast("error", "Save Failed", msg);
+          showPublishToast(
+            "error",
+            "Save Failed",
+            typeof data?.message === "string"
+              ? data.message
+              : `Failed to save About content (${res.status}).`
+          );
         }
         return;
       }
@@ -665,13 +1198,14 @@ export default function AdminAboutDashboardPage() {
       setForm(finalDoc);
 
       if (showSuccessToast) {
-        const title = options?.toastTitle ?? "Success";
-        const description =
+        showPublishToast(
+          "success",
+          options?.toastTitle ?? "Success",
           options?.toastMessage ??
-          (typeof data?.message === "string"
-            ? data.message
-            : "About Us changes published to MongoDB.");
-        showPublishToast("success", title, description);
+            (typeof data?.message === "string"
+              ? data.message
+              : "About Us changes published to MongoDB.")
+        );
       }
     } catch {
       if (showSuccessToast) {
@@ -694,6 +1228,7 @@ export default function AdminAboutDashboardPage() {
   const handleReset = async () => {
     const defaults = clonePayload(DEFAULT_ABOUT);
     setEditTarget(null);
+    setLightbox(null);
     setForm(defaults);
     await persistPayload(defaults, {
       showSuccessToast: true,
@@ -713,7 +1248,6 @@ export default function AdminAboutDashboardPage() {
       next.milestones.items = next.milestones.items.filter((_, i) => i !== index);
     if (type === "highlight")
       next.culture.highlights = next.culture.highlights.filter((_, i) => i !== index);
-
     setForm(next);
     await persistPayload(next, { showSuccessToast: false });
   };
@@ -941,23 +1475,24 @@ export default function AdminAboutDashboardPage() {
                       setForm((p) => ({ ...p, hero: { ...p.hero, highlightLine: v } }))
                     }
                   />
+                  <Field
+                    label="Line Four"
+                    value={form.hero.lineFour}
+                    onChange={(v) => setForm((p) => ({ ...p, hero: { ...p.hero, lineFour: v } }))}
+                  />
                 </div>
-                <Field
-                  label="Line Four"
-                  value={form.hero.lineFour}
-                  onChange={(v) => setForm((p) => ({ ...p, hero: { ...p.hero, lineFour: v } }))}
-                />
                 <InlineMediaField
                   label="Hero Image"
                   value={form.hero.image ?? ""}
                   fallback="/images/about/Collaborate.jpg"
-                  uploading={uploadingKey === "hero.image"}
+                  uploading={uploadingKey === "hero.inline"}
                   onUpload={(file) =>
-                    void handleUpload("hero.image", file, (url) =>
+                    void handleUpload("hero.inline", file, (url) =>
                       setForm((p) => ({ ...p, hero: { ...p.hero, image: url } }))
                     )
                   }
                   onRemove={() => setForm((p) => ({ ...p, hero: { ...p.hero, image: "" } }))}
+                  onOpenLightbox={setLightbox}
                 />
                 <TextAreaField
                   label="Description"
@@ -970,104 +1505,36 @@ export default function AdminAboutDashboardPage() {
             )}
 
             {activeTab === "overview" && (
-              <div className="space-y-4">
-                <div className="space-y-4 rounded-2xl border border-[#639CC5]/30 bg-[#F9FCFF] p-5">
-                  <div className="flex items-center justify-between gap-3">
-                    <span className="font-mono text-[11px] font-bold tracking-wider text-[#2B638E] uppercase">
-                      Overview Content
-                    </span>
-                    <EditButton onClick={() => openEditor({ kind: "overview" })} />
-                  </div>
-                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                    <Field
-                      label="Badge"
-                      value={form.overview.badge}
-                      onChange={(v) =>
-                        setForm((p) => ({ ...p, overview: { ...p.overview, badge: v } }))
-                      }
-                    />
-                    <Field
-                      label="Title"
-                      value={form.overview.title}
-                      onChange={(v) =>
-                        setForm((p) => ({ ...p, overview: { ...p.overview, title: v } }))
-                      }
-                    />
-                  </div>
-                  <InlineMediaField
-                    label="Overview Image"
-                    value={form.overview.image}
-                    fallback="/images/about/Collaborate.jpg"
-                    uploading={uploadingKey === "overview.image"}
-                    onUpload={(file) =>
-                      void handleUpload("overview.image", file, (url) =>
-                        setForm((p) => ({ ...p, overview: { ...p.overview, image: url } }))
-                      )
-                    }
-                    onRemove={() =>
-                      setForm((p) => ({ ...p, overview: { ...p.overview, image: "" } }))
-                    }
-                  />
-                  <TextAreaField
-                    label="Description"
-                    value={form.overview.description}
+              <div className="space-y-4 rounded-2xl border border-[#639CC5]/30 bg-[#F9FCFF] p-5">
+                <div className="flex items-center justify-between gap-3">
+                  <span className="font-mono text-[11px] font-bold tracking-wider text-[#2B638E] uppercase">
+                    Overview Content
+                  </span>
+                  <EditButton onClick={() => openEditor({ kind: "overview" })} />
+                </div>
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                  <Field
+                    label="Badge"
+                    value={form.overview.badge}
                     onChange={(v) =>
-                      setForm((p) => ({ ...p, overview: { ...p.overview, description: v } }))
+                      setForm((p) => ({ ...p, overview: { ...p.overview, badge: v } }))
+                    }
+                  />
+                  <Field
+                    label="Title"
+                    value={form.overview.title}
+                    onChange={(v) =>
+                      setForm((p) => ({ ...p, overview: { ...p.overview, title: v } }))
                     }
                   />
                 </div>
-
-                <div className="overflow-x-auto rounded-2xl border border-[#639CC5]/30 bg-[#F9FCFF] shadow-[0_6px_20px_rgba(3,32,61,0.03)]">
-                  <div className="flex items-center justify-between gap-3 border-b border-[#DCE8F2] bg-[#EEF5FC] px-4 py-2.5">
-                    <span className="font-mono text-[11px] font-bold tracking-wider text-[#2B638E] uppercase">
-                      Overview Goals
-                    </span>
-                    <button
-                      type="button"
-                      onClick={() => openEditor({ kind: "goal", index: -1, isNew: true })}
-                      className="inline-flex items-center gap-1.5 rounded-lg bg-gradient-to-r from-[#03203D] to-[#2B638E] px-3 py-1.5 text-xs font-bold text-white hover:opacity-95"
-                    >
-                      <Plus className="h-3.5 w-3.5" />
-                      <span>Add Goal</span>
-                    </button>
-                  </div>
-                  <table className="w-full min-w-[640px] border-collapse text-left">
-                    <thead>
-                      <TableHeadRow cols={["#", "Icon & Title", "Description", "Actions"]} />
-                    </thead>
-                    <tbody className="divide-y divide-[#E6EFF6] bg-white">
-                      {form.goals.map((g, idx) => (
-                        <tr key={g.id || idx} className="align-middle hover:bg-[#F9FCFF]">
-                          <td className="px-4 py-3.5 font-mono text-xs font-semibold text-[#1D5B8C]">
-                            #{idx + 1}
-                          </td>
-                          <td className="px-4 py-3.5 text-xs">
-                            <span className="inline-block rounded-md border border-[#639CC5]/30 bg-[#EEF5FC] px-2 py-0.5 font-mono text-[10px] font-bold text-[#2B638E] uppercase">
-                              {g.icon}
-                            </span>
-                            <div className="mt-1 font-bold text-[#0F2942]">
-                              {g.title || "Untitled"}
-                            </div>
-                          </td>
-                          <td className="max-w-xs px-4 py-3.5 text-xs text-slate-600">
-                            {g.description}
-                          </td>
-                          <td className="px-4 py-3.5">
-                            <div className="flex items-center gap-2">
-                              <EditButton
-                                onClick={() => openEditor({ kind: "goal", index: idx })}
-                              />
-                              <DeleteButton
-                                disabled={saving}
-                                onClick={() => void deleteRepeaterRow("goal", idx)}
-                              />
-                            </div>
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
+                <TextAreaField
+                  label="Description"
+                  value={form.overview.description}
+                  onChange={(v) =>
+                    setForm((p) => ({ ...p, overview: { ...p.overview, description: v } }))
+                  }
+                />
               </div>
             )}
 
@@ -1075,28 +1542,28 @@ export default function AdminAboutDashboardPage() {
               <div className="space-y-4">
                 <TableWrapper>
                   <thead>
-                    <TableHeadRow cols={["Meta", "Badge & Title", "Subtitle", "Actions"]} />
+                    <TableHeadRow cols={["Meta", "Title", "Subtitle", "Actions"]} />
                   </thead>
                   <tbody className="divide-y divide-[#E6EFF6] bg-white">
-                    <tr className="align-middle hover:bg-[#F9FCFF]">
-                      <td className="px-4 py-3.5 text-xs font-extrabold text-[#0F2942]">Header</td>
-                      <td className="px-4 py-3.5 text-xs">
-                        <div className="font-mono text-[10px] font-bold text-[#2B638E] uppercase">
-                          {form.values.badge}
-                        </div>
-                        <div className="mt-1 font-bold text-[#0F2942]">{form.values.title}</div>
+                    <tr>
+                      <td className="px-4 py-3.5 text-xs font-bold text-[#2B638E]">
+                        {form.values.badge}
                       </td>
-                      <td className="px-4 py-3.5 text-xs text-slate-600">{form.values.subtitle}</td>
+                      <td className="px-4 py-3.5 text-sm font-bold text-[#0F2942]">
+                        {form.values.title}
+                      </td>
+                      <td className="px-4 py-3.5 text-xs text-slate-600">
+                        {form.values.subtitle}
+                      </td>
                       <td className="px-4 py-3.5">
                         <EditButton onClick={() => openEditor({ kind: "valuesMeta" })} />
                       </td>
                     </tr>
                   </tbody>
                 </TableWrapper>
-
                 <TableWrapper>
                   <thead>
-                    <TableHeadRow cols={["#", "Value Title", "Description", "Actions"]} />
+                    <TableHeadRow cols={["#", "Value", "Description", "Actions"]} />
                   </thead>
                   <tbody className="divide-y divide-[#E6EFF6] bg-white">
                     {form.values.items.map((item, idx) => (
@@ -1105,9 +1572,11 @@ export default function AdminAboutDashboardPage() {
                           #{idx + 1}
                         </td>
                         <td className="px-4 py-3.5 text-sm font-bold text-[#0F2942]">
-                          {item.title || "Untitled"}
+                          {item.title}
                         </td>
-                        <td className="px-4 py-3.5 text-sm text-slate-600">{item.description}</td>
+                        <td className="px-4 py-3.5 text-xs text-slate-600">
+                          {item.description}
+                        </td>
                         <td className="px-4 py-3.5">
                           <div className="flex items-center gap-2">
                             <EditButton
@@ -1130,39 +1599,41 @@ export default function AdminAboutDashboardPage() {
               <div className="space-y-4">
                 <TableWrapper>
                   <thead>
-                    <TableHeadRow cols={["Meta", "Badge & Title", "Subtitle", "Actions"]} />
+                    <TableHeadRow cols={["Meta", "Title", "Subtitle", "Actions"]} />
                   </thead>
                   <tbody className="divide-y divide-[#E6EFF6] bg-white">
-                    <tr className="align-middle hover:bg-[#F9FCFF]">
-                      <td className="px-4 py-3.5 text-xs font-extrabold text-[#0F2942]">Header</td>
-                      <td className="px-4 py-3.5 text-xs">
-                        <div className="font-mono text-[10px] font-bold text-[#2B638E] uppercase">
-                          {form.milestones.badge}
-                        </div>
-                        <div className="mt-1 font-bold text-[#0F2942]">{form.milestones.title}</div>
+                    <tr>
+                      <td className="px-4 py-3.5 text-xs font-bold text-[#2B638E]">
+                        {form.milestones.badge}
                       </td>
-                      <td className="px-4 py-3.5 text-xs text-slate-600">{form.milestones.subtitle}</td>
+                      <td className="px-4 py-3.5 text-sm font-bold text-[#0F2942]">
+                        {form.milestones.title}
+                      </td>
+                      <td className="px-4 py-3.5 text-xs text-slate-600">
+                        {form.milestones.subtitle}
+                      </td>
                       <td className="px-4 py-3.5">
                         <EditButton onClick={() => openEditor({ kind: "milestonesMeta" })} />
                       </td>
                     </tr>
                   </tbody>
                 </TableWrapper>
-
                 <TableWrapper>
                   <thead>
-                    <TableHeadRow cols={["Year", "Title", "Description", "Actions"]} />
+                    <TableHeadRow cols={["Year", "Milestone", "Description", "Actions"]} />
                   </thead>
                   <tbody className="divide-y divide-[#E6EFF6] bg-white">
-                    {form.milestones.items.map((m, idx) => (
-                      <tr key={m.id || idx} className="align-middle hover:bg-[#F9FCFF]">
-                        <td className="px-4 py-3.5 font-mono text-xs font-semibold text-[#1D5B8C]">
-                          {m.year}
+                    {form.milestones.items.map((item, idx) => (
+                      <tr key={item.id || idx} className="align-middle hover:bg-[#F9FCFF]">
+                        <td className="px-4 py-3.5 font-mono text-xs font-bold text-[#1D5B8C]">
+                          {item.year}
                         </td>
                         <td className="px-4 py-3.5 text-sm font-bold text-[#0F2942]">
-                          {m.title || "Untitled"}
+                          {item.title}
                         </td>
-                        <td className="max-w-xs px-4 py-3.5 text-xs text-slate-600">{m.description}</td>
+                        <td className="px-4 py-3.5 text-xs text-slate-600">
+                          {item.description}
+                        </td>
                         <td className="px-4 py-3.5">
                           <div className="flex items-center gap-2">
                             <EditButton
@@ -1189,7 +1660,9 @@ export default function AdminAboutDashboardPage() {
                   </thead>
                   <tbody className="divide-y divide-[#E6EFF6] bg-white">
                     <tr className="align-middle hover:bg-[#F9FCFF]">
-                      <td className="px-4 py-3.5 text-xs font-extrabold text-[#0F2942]">Header</td>
+                      <td className="px-4 py-3.5 text-xs font-extrabold text-[#0F2942]">
+                        Header
+                      </td>
                       <td className="px-4 py-3.5 text-xs">
                         <div className="font-mono text-[10px] font-bold text-[#2B638E] uppercase">
                           {form.culture.badge}
@@ -1202,7 +1675,7 @@ export default function AdminAboutDashboardPage() {
                           {form.culture.titleEnd}
                         </div>
                       </td>
-                      <td className="max-w-xs px-4 py-3.5 text-xs text-slate-600">
+                      <td className="px-4 py-3.5 text-xs text-slate-600">
                         {form.culture.description}
                       </td>
                       <td className="px-4 py-3.5">
@@ -1217,20 +1690,18 @@ export default function AdminAboutDashboardPage() {
                     <TableHeadRow cols={["Slot", "Image", "Alt Text", "Actions"]} />
                   </thead>
                   <tbody className="divide-y divide-[#E6EFF6] bg-white">
-                    {(
-                      [
-                        ["tall", "Tall Image", "/images/about/engineer.jpg"],
-                        ["topRight", "Top-Right Image", "/images/about/product.jpg"],
-                        ["bottomRight", "Bottom-Right Image", "/images/about/dashboard.jpg"],
-                      ] as const
-                    ).map(([slot, label, fallback]) => (
+                    {CULTURE_SLOTS.map(({ slot, label, fallback }) => (
                       <tr key={slot} className="align-middle hover:bg-[#F9FCFF]">
-                        <td className="px-4 py-3.5 text-xs font-bold text-[#0F2942]">{label}</td>
+                        <td className="px-4 py-3.5 text-sm font-semibold text-[#0F2942]">
+                          {label}
+                        </td>
                         <td className="px-4 py-3.5">
                           <Thumb
                             src={form.culture.images[slot].src}
                             fallback={fallback}
-                            alt={label}
+                            alt={form.culture.images[slot].alt || label}
+                            title={`Culture · ${label}`}
+                            onOpenLightbox={setLightbox}
                           />
                         </td>
                         <td className="px-4 py-3.5 text-xs text-slate-600">
@@ -1302,7 +1773,9 @@ export default function AdminAboutDashboardPage() {
                         </span>
                       </div>
                     </td>
-                    <td className="max-w-xs px-4 py-3.5 text-xs text-slate-600">{form.cta.description}</td>
+                    <td className="max-w-xs px-4 py-3.5 text-xs text-slate-600">
+                      {form.cta.description}
+                    </td>
                     <td className="px-4 py-3.5">
                       <EditButton onClick={() => openEditor({ kind: "cta" })} />
                     </td>
@@ -1319,7 +1792,12 @@ export default function AdminAboutDashboardPage() {
                   Live Preview · {activeTabMeta.label}
                 </span>
               </div>
-              <SectionLivePreview key={activeTab} activeTab={activeTab} form={form} />
+              <SectionLivePreview
+                key={activeTab}
+                activeTab={activeTab}
+                form={form}
+                onOpenLightbox={setLightbox}
+              />
             </aside>
           )}
         </div>
@@ -1329,7 +1807,9 @@ export default function AdminAboutDashboardPage() {
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#03203D]/50 p-4 backdrop-blur-[1px]">
           <div className="max-h-[90vh] w-full max-w-xl overflow-y-auto rounded-3xl border border-[#639CC5]/40 bg-white p-6 shadow-2xl">
             <div className="flex items-center justify-between border-b border-[#E6EFF6] pb-3">
-              <h3 className="text-lg font-extrabold text-[#03203D]">Edit {activeTabMeta.label}</h3>
+              <h3 className="text-lg font-extrabold text-[#03203D]">
+                Edit {activeTabMeta.label}
+              </h3>
               <button
                 type="button"
                 onClick={() => setEditTarget(null)}
@@ -1388,6 +1868,7 @@ export default function AdminAboutDashboardPage() {
                       )
                     }
                     onRemove={() => setDraft((p) => ({ ...p, hero: { ...p.hero, image: "" } }))}
+                    onOpenLightbox={setLightbox}
                   />
                   <TextAreaField
                     label="Description"
@@ -1430,6 +1911,7 @@ export default function AdminAboutDashboardPage() {
                     onRemove={() =>
                       setDraft((p) => ({ ...p, overview: { ...p.overview, image: "" } }))
                     }
+                    onOpenLightbox={setLightbox}
                   />
                   <TextAreaField
                     label="Description"
@@ -1472,6 +1954,7 @@ export default function AdminAboutDashboardPage() {
                         goalsSection: { ...p.goalsSection, src: "" },
                       }))
                     }
+                    onOpenLightbox={setLightbox}
                   />
                 </>
               )}
@@ -1782,6 +2265,7 @@ export default function AdminAboutDashboardPage() {
                         },
                       }))
                     }
+                    onOpenLightbox={setLightbox}
                   />
                 </>
               )}
@@ -1895,374 +2379,8 @@ export default function AdminAboutDashboardPage() {
           </div>
         </div>
       )}
+
+      <ImageLightboxModal media={lightbox} onClose={() => setLightbox(null)} />
     </div>
-  );
-}
-
-function TableWrapper({ children }: { children: React.ReactNode }) {
-  return (
-    <div className="overflow-x-auto rounded-2xl border border-[#639CC5]/30 bg-[#F9FCFF] shadow-[0_6px_20px_rgba(3,32,61,0.03)]">
-      <table className="w-full min-w-[640px] border-collapse text-left">{children}</table>
-    </div>
-  );
-}
-
-function TableHeadRow({ cols }: { cols: string[] }) {
-  return (
-    <tr className="border-b border-[#DCE8F2] bg-[#EEF5FC] text-[11px] font-bold tracking-wider text-[#2B638E] uppercase">
-      {cols.map((col) => (
-        <th key={col} className="px-4 py-3">
-          {col}
-        </th>
-      ))}
-    </tr>
-  );
-}
-
-function EditButton({ onClick }: { onClick: () => void }) {
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      className="inline-flex items-center gap-1.5 rounded-lg border border-[#CBDCEB] bg-white px-3 py-1.5 text-xs font-semibold text-[#0F2942] transition hover:bg-[#EEF5FC]"
-    >
-      <Pencil className="h-3.5 w-3.5 text-[#0F2942]" />
-      <span>Edit</span>
-    </button>
-  );
-}
-
-function DeleteButton({ onClick, disabled }: { onClick: () => void; disabled?: boolean }) {
-  return (
-    <button
-      type="button"
-      disabled={disabled}
-      onClick={onClick}
-      className="inline-flex items-center gap-1.5 rounded-lg border border-rose-200 bg-rose-50/70 px-3 py-1.5 text-xs font-semibold text-rose-600 transition hover:bg-rose-100 disabled:opacity-50"
-    >
-      <Trash2 className="h-3.5 w-3.5" />
-      <span>Delete</span>
-    </button>
-  );
-}
-
-function Thumb({
-  src,
-  fallback,
-  alt,
-}: {
-  src?: string;
-  fallback: string;
-  alt: string;
-}) {
-  const safeSrc = src?.trim() ? src.trim() : fallback;
-  return (
-    // eslint-disable-next-line @next/next/no-img-element
-    <img
-      src={safeSrc}
-      alt={alt}
-      className="h-11 w-16 rounded-lg border border-[#639CC5]/30 bg-white object-cover"
-      onError={(e) => {
-        if (!e.currentTarget.dataset.fb) {
-          e.currentTarget.dataset.fb = "1";
-          e.currentTarget.src = fallback;
-        }
-      }}
-    />
-  );
-}
-
-function SectionLivePreview({
-  activeTab,
-  form,
-}: {
-  activeTab: SectionTab;
-  form: AboutPayload;
-}) {
-  switch (activeTab) {
-    case "overview":
-      return (
-        <div className="space-y-3">
-          <span className="inline-block rounded-full border border-[#639CC5]/35 bg-[#EEF5FC] px-3 py-1 font-mono text-[11px] font-semibold text-[#2B638E] uppercase">
-            {form.overview.badge}
-          </span>
-          <h3 className="text-xl font-extrabold text-[#03203D]">{form.overview.title}</h3>
-          <PreviewImg
-            src={form.overview.image}
-            fallback="/images/about/Collaborate.jpg"
-            alt="Overview"
-          />
-          <p className="text-sm text-[#4C617A]">{form.overview.description}</p>
-          {form.goals.length > 0 && (
-            <div className="space-y-2.5 pt-2">
-              {form.goals.map((g, i) => (
-                <div
-                  key={g.id || i}
-                  className="space-y-1 rounded-2xl border border-[#639CC5]/25 bg-[#F9FCFF] p-3.5"
-                >
-                  <span className="inline-block rounded-md border border-[#639CC5]/30 bg-[#EEF5FC] px-2 py-0.5 font-mono text-[10px] font-bold text-[#2B638E] uppercase">
-                    {g.icon}
-                  </span>
-                  <div className="text-sm font-bold text-[#03203D]">{g.title}</div>
-                  <p className="text-xs text-[#4C617A]">{g.description}</p>
-                </div>
-              ))}
-            </div>
-          )}
-        </div>
-      );
-    case "values":
-      return (
-        <div className="space-y-3">
-          <h3 className="text-lg font-extrabold text-[#03203D]">{form.values.title}</h3>
-          <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-            {form.values.items.map((item, i) => (
-              <div key={item.id || i} className="rounded-xl border border-[#639CC5]/25 bg-[#F9FCFF] p-3">
-                <div className="text-sm font-bold text-[#03203D]">{item.title}</div>
-                <p className="mt-0.5 text-xs text-[#4C617A]">{item.description}</p>
-              </div>
-            ))}
-          </div>
-        </div>
-      );
-    case "milestones":
-      return (
-        <div className="space-y-3">
-          <div className="space-y-1.5 rounded-2xl border border-[#639CC5]/25 bg-[#F9FCFF] p-3.5 text-center">
-            <span className="inline-flex items-center gap-1 rounded-full border border-[#639CC5]/35 bg-[#EEF5FC] px-3 py-0.5 font-mono text-[10px] font-semibold text-[#2B638E] uppercase">
-              <span>✳</span>
-              <span>{form.milestones.badge || "OUR JOURNEY"}</span>
-            </span>
-            <h3 className="text-lg font-extrabold text-[#03203D]">
-              {form.milestones.title || "Key Milestones"}
-            </h3>
-            <p className="text-xs text-[#4C617A]">
-              {form.milestones.subtitle || "A timeline of our growth and achievements."}
-            </p>
-          </div>
-          {form.milestones.items.map((m, i) => (
-            <div key={m.id || i} className="space-y-1.5 rounded-2xl border border-[#639CC5]/25 bg-[#F9FCFF] p-3.5">
-              <div className="text-xs font-bold text-[#2B638E]">{m.year}</div>
-              <div className="text-sm font-bold text-[#03203D]">{m.title}</div>
-              <p className="text-xs text-[#4C617A]">{m.description}</p>
-            </div>
-          ))}
-        </div>
-      );
-    case "culture":
-      return (
-        <div className="space-y-3">
-          <h3 className="text-lg font-extrabold text-[#03203D]">
-            {form.culture.titleStart}{" "}
-            <span className="italic text-[#2B638E]">{form.culture.titleHighlight}</span>
-            {form.culture.titleEnd}
-          </h3>
-          <div className="grid grid-cols-2 gap-2">
-            <PreviewImg
-              src={form.culture.images.tall.src}
-              fallback="/images/about/engineer.jpg"
-              alt="Tall"
-              className="row-span-2 h-full min-h-32 w-full rounded-xl object-cover"
-            />
-            <PreviewImg
-              src={form.culture.images.topRight.src}
-              fallback="/images/about/product.jpg"
-              alt="Top right"
-              className="h-20 w-full rounded-xl object-cover"
-            />
-            <PreviewImg
-              src={form.culture.images.bottomRight.src}
-              fallback="/images/about/dashboard.jpg"
-              alt="Bottom right"
-              className="h-20 w-full rounded-xl object-cover"
-            />
-          </div>
-          <p className="text-xs text-[#4C617A]">{form.culture.description}</p>
-          <ul className="space-y-1.5">
-            {form.culture.highlights.map((h, i) => (
-              <li
-                key={h.id || i}
-                className="rounded-xl border border-[#639CC5]/25 bg-[#F9FCFF] px-3 py-2 text-xs font-semibold text-[#03203D]"
-              >
-                {h.emoji} {h.label}
-              </li>
-            ))}
-          </ul>
-        </div>
-      );
-    case "cta":
-      return (
-        <div className="space-y-3 rounded-2xl border border-[#639CC5]/30 bg-[#EEF5FC] p-4">
-          <h3 className="text-lg font-extrabold text-[#03203D]">{form.cta.title}</h3>
-          <p className="text-xs text-[#4C617A]">{form.cta.description}</p>
-        </div>
-      );
-    case "hero":
-    default:
-      return (
-        <div className="space-y-3">
-          <span className="inline-block rounded-full border border-[#639CC5]/35 bg-[#EEF5FC] px-3 py-1 font-mono text-[11px] font-semibold text-[#2B638E] uppercase">
-            {form.hero.badge}
-          </span>
-          <h3 className="text-xl font-extrabold leading-tight text-[#03203D]">
-            {form.hero.lineOne} {form.hero.lineTwo}{" "}
-            <span className="italic text-[#2B638E]">{form.hero.highlightLine}</span>{" "}
-            {form.hero.lineFour}
-          </h3>
-          {form.hero.image && (
-            <PreviewImg
-              src={form.hero.image}
-              fallback="/images/about/Collaborate.jpg"
-              alt="Hero"
-              className="h-32 w-full rounded-xl object-cover"
-            />
-          )}
-          <p className="text-sm text-[#4C617A]">{form.hero.description}</p>
-        </div>
-      );
-  }
-}
-
-function PreviewImg({
-  src,
-  fallback,
-  alt,
-  className = "h-36 w-full rounded-xl border border-[#639CC5]/30 object-cover",
-}: {
-  src?: string;
-  fallback: string;
-  alt: string;
-  className?: string;
-}) {
-  const safeSrc = src?.trim() ? src.trim() : fallback;
-  return (
-    // eslint-disable-next-line @next/next/no-img-element
-    <img
-      src={safeSrc}
-      alt={alt}
-      className={className}
-      onError={(e) => {
-        if (!e.currentTarget.dataset.fb) {
-          e.currentTarget.dataset.fb = "1";
-          e.currentTarget.src = fallback;
-        }
-      }}
-    />
-  );
-}
-
-function InlineMediaField({
-  label,
-  value,
-  fallback,
-  uploading,
-  onUpload,
-  onRemove,
-}: {
-  label: string;
-  value: string;
-  fallback: string;
-  uploading: boolean;
-  onUpload: (file: File) => void;
-  onRemove: () => void;
-}) {
-  const inputRef = useRef<HTMLInputElement | null>(null);
-  const previewSrc = value?.trim() ? value.trim() : fallback;
-  const cleanLabel = label.replace(/\s*URL$/i, "");
-
-  return (
-    <div className="space-y-2">
-      <span className="block text-[11px] font-bold tracking-wider text-[#4C617A] uppercase">
-        {cleanLabel}
-      </span>
-      <div className="flex flex-wrap items-center gap-3">
-        <button
-          type="button"
-          disabled={uploading}
-          onClick={() => inputRef.current?.click()}
-          className="rounded-lg border border-[#639CC5]/45 bg-[#EEF5FC] px-3 py-1.5 text-xs font-bold text-[#03203D] hover:bg-[#E1EFFB] disabled:opacity-50"
-        >
-          {uploading ? "Uploading..." : "Choose File"}
-        </button>
-        <input
-          ref={inputRef}
-          type="file"
-          accept="image/*"
-          className="hidden"
-          onChange={(e) => {
-            const file = e.target.files?.[0];
-            e.currentTarget.value = "";
-            if (file) onUpload(file);
-          }}
-        />
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img
-          src={previewSrc}
-          alt={cleanLabel}
-          className="h-11 w-16 rounded-lg border border-[#639CC5]/30 object-cover"
-          onError={(e) => {
-            if (!e.currentTarget.dataset.fb) {
-              e.currentTarget.dataset.fb = "1";
-              e.currentTarget.src = fallback;
-            }
-          }}
-        />
-        <button
-          type="button"
-          onClick={onRemove}
-          className="text-xs font-bold text-rose-600 hover:underline"
-        >
-          Remove
-        </button>
-      </div>
-    </div>
-  );
-}
-
-function Field({
-  label,
-  value,
-  onChange,
-}: {
-  label: string;
-  value: string;
-  onChange: (value: string) => void;
-}) {
-  return (
-    <label className="block">
-      <span className="block text-[11px] font-bold tracking-wider text-[#4C617A] uppercase">
-        {label}
-      </span>
-      <input
-        type="text"
-        value={value}
-        onChange={(e) => onChange(e.target.value)}
-        className="mt-1.5 w-full rounded-xl border border-[#639CC5]/40 bg-[#F9FCFF] px-3.5 py-2 text-sm text-[#03203D] outline-none focus:border-[#2B638E]"
-      />
-    </label>
-  );
-}
-
-function TextAreaField({
-  label,
-  value,
-  onChange,
-}: {
-  label: string;
-  value: string;
-  onChange: (value: string) => void;
-}) {
-  return (
-    <label className="block">
-      <span className="block text-[11px] font-bold tracking-wider text-[#4C617A] uppercase">
-        {label}
-      </span>
-      <textarea
-        rows={3}
-        value={value}
-        onChange={(e) => onChange(e.target.value)}
-        className="mt-1.5 w-full rounded-xl border border-[#639CC5]/40 bg-[#F9FCFF] px-3.5 py-2 text-sm text-[#03203D] outline-none focus:border-[#2B638E]"
-      />
-    </label>
   );
 }

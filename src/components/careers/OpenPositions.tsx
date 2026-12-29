@@ -15,6 +15,7 @@ import {
   X,
 } from "lucide-react";
 import { ScrollReveal } from "../about/ScrollReveal";
+import { RoleIconBadge } from "./RoleIconBadge";
 import type { CareersRoleItem } from "../../lib/careerscontent";
 
 interface JobOpening {
@@ -194,7 +195,6 @@ export function OpenPositions({ roles }: { roles: CareersRoleItem[] }) {
     setMounted(true);
   }, []);
 
-  // Lock background scroll and allow Escape to close while modal is open
   useEffect(() => {
     if (!applyingRole) return;
     const prevOverflow = document.body.style.overflow;
@@ -328,21 +328,28 @@ export function OpenPositions({ roles }: { roles: CareersRoleItem[] }) {
       }}
     >
       <div className="relative my-auto max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-3xl border border-[#83a9d7]/60 bg-[#ffffff] p-5 shadow-[0_24px_60px_rgba(16,36,61,0.25)] sm:p-7">
-        {/* Modal Header with Top-Right Date Pill */}
+        {/* Modal Header with RoleIconBadge & Top-Right Date Pill */}
         <div className="flex items-start justify-between gap-3 border-b border-[#e2ebf5] pb-4">
-          <div>
-            <span className="inline-flex items-center gap-1.5 rounded-full border border-[#83a9d7]/55 bg-[#eef4fc] px-3 py-0.5 font-mono text-[11px] font-semibold text-[#3569a6]">
-              {applyingRole.code} · {applyingRole.department}
-            </span>
-            <h3
-              id="apply-modal-title"
-              className="mt-2 font-[family-name:var(--font-heading)] text-xl font-extrabold text-[#10243d]"
-            >
-              Apply for {applyingRole.title}
-            </h3>
-            <p className="mt-1 text-xs text-[#64758a]">
-              {applyingRole.location} · {applyingRole.type}
-            </p>
+          <div className="flex items-start gap-3">
+            <RoleIconBadge
+              title={applyingRole.title}
+              department={applyingRole.department}
+              active
+            />
+            <div>
+              <span className="inline-flex items-center gap-1.5 rounded-full border border-[#83a9d7]/55 bg-[#eef4fc] px-3 py-0.5 font-mono text-[11px] font-semibold text-[#3569a6]">
+                {applyingRole.code} · {applyingRole.department}
+              </span>
+              <h3
+                id="apply-modal-title"
+                className="mt-2 font-[family-name:var(--font-heading)] text-xl font-extrabold text-[#10243d]"
+              >
+                Apply for {applyingRole.title}
+              </h3>
+              <p className="mt-1 text-xs text-[#64758a]">
+                {applyingRole.location} · {applyingRole.type}
+              </p>
+            </div>
           </div>
 
           <div className="flex shrink-0 items-center gap-2">
@@ -356,7 +363,7 @@ export function OpenPositions({ roles }: { roles: CareersRoleItem[] }) {
               onClick={closeApplyModal}
               disabled={submitting}
               aria-label="Close application modal"
-              className="rounded-full border border-[#c6d8ec] p-2 text-[#64758a] transition hover:bg-[#eef4fc] hover:text-[#10243d] disabled:opacity-50"
+              className="cursor-pointer rounded-full border border-[#c6d8ec] p-2 text-[#64758a] transition hover:bg-[#eef4fc] hover:text-[#10243d] disabled:opacity-50"
             >
               <X className="h-4 w-4" />
             </button>
@@ -384,7 +391,7 @@ export function OpenPositions({ roles }: { roles: CareersRoleItem[] }) {
             <button
               type="button"
               onClick={closeApplyModal}
-              className="mt-6 inline-flex items-center justify-center rounded-xl bg-[#10243d] px-6 py-2.5 text-sm font-semibold text-[#ffffff] transition hover:bg-[#0d2038]"
+              className="mt-6 inline-flex cursor-pointer items-center justify-center rounded-xl bg-[#10243d] px-6 py-2.5 text-sm font-semibold text-[#ffffff] transition hover:bg-[#0d2038]"
             >
               Done
             </button>
@@ -529,14 +536,14 @@ export function OpenPositions({ roles }: { roles: CareersRoleItem[] }) {
                 type="button"
                 onClick={closeApplyModal}
                 disabled={submitting}
-                className="rounded-xl border border-[#c6d8ec] bg-[#ffffff] px-4 py-2.5 text-xs font-semibold text-[#4c617a] transition hover:bg-[#f2f6fb] disabled:opacity-50 sm:text-sm"
+                className="cursor-pointer rounded-xl border border-[#c6d8ec] bg-[#ffffff] px-4 py-2.5 text-xs font-semibold text-[#4c617a] transition hover:bg-[#f2f6fb] disabled:opacity-50 sm:text-sm"
               >
                 Cancel
               </button>
               <button
                 type="submit"
                 disabled={submitting}
-                className="inline-flex items-center justify-center gap-2 rounded-xl bg-[#10243d] px-5 py-2.5 text-xs font-semibold text-[#ffffff] shadow-[0_10px_20px_rgba(16,36,61,0.16)] transition hover:bg-[#0d2038] disabled:opacity-60 sm:text-sm"
+                className="inline-flex cursor-pointer items-center justify-center gap-2 rounded-xl bg-[#10243d] px-5 py-2.5 text-xs font-semibold text-[#ffffff] shadow-[0_10px_20px_rgba(16,36,61,0.16)] transition hover:bg-[#0d2038] disabled:opacity-60 sm:text-sm"
               >
                 <Send className="h-3.5 w-3.5" />
                 <span>
@@ -589,7 +596,7 @@ export function OpenPositions({ roles }: { roles: CareersRoleItem[] }) {
                     key={dept}
                     type="button"
                     onClick={() => setSelectedDept(dept)}
-                    className={`rounded-full px-4 py-2 text-xs font-semibold transition-all duration-200 sm:text-sm ${
+                    className={`cursor-pointer rounded-full px-4 py-2 text-xs font-semibold transition-all duration-200 sm:text-sm ${
                       active
                         ? "bg-[#10243d] text-[#ffffff] shadow-[0_10px_22px_rgba(16,36,61,0.18)]"
                         : "border border-[#83a9d7]/55 bg-[#ffffff] text-[#4c617a] hover:border-[#3569a6] hover:bg-[#eef4fc] hover:text-[#10243d]"
@@ -612,37 +619,45 @@ export function OpenPositions({ roles }: { roles: CareersRoleItem[] }) {
                   variant="up"
                   delayMs={100 + index * 80}
                 >
-                  <article className="overflow-hidden rounded-3xl border border-[#83a9d7]/50 bg-[#ffffff] shadow-[0_14px_36px_rgba(16,36,61,0.06)] transition-all duration-200 hover:border-[#3569a6]/70 hover:shadow-[0_20px_44px_rgba(16,36,61,0.1)]">
+                  <article className="group overflow-hidden rounded-3xl border border-[#83a9d7]/50 bg-[#ffffff] shadow-[0_14px_36px_rgba(16,36,61,0.06)] transition-all duration-200 hover:border-[#3569a6]/70 hover:shadow-[0_20px_44px_rgba(16,36,61,0.1)]">
                     <div className="flex flex-col justify-between gap-5 p-6 sm:flex-row sm:items-center">
-                      <div className="space-y-2.5">
-                        <div className="flex flex-wrap items-center gap-2">
-                          <span className="rounded-lg bg-[#10243d] px-2.5 py-0.5 font-mono text-[11px] font-bold text-[#ffffff]">
-                            {role.code}
-                          </span>
-                          <span className="rounded-full border border-[#83a9d7]/55 bg-[#eef4fc] px-3 py-0.5 text-xs font-semibold text-[#3569a6]">
-                            {role.department}
-                          </span>
-                          <span className="inline-flex items-center gap-1 text-xs font-medium text-[#64758a]">
-                            <MapPin className="h-3.5 w-3.5 text-[#3569a6]" />
-                            <span>{role.location}</span>
-                          </span>
-                          <span className="inline-flex items-center gap-1 text-xs font-medium text-[#64758a]">
-                            <Briefcase className="h-3.5 w-3.5 text-[#3569a6]" />
-                            <span>{role.type}</span>
-                          </span>
-                          <span className="inline-flex items-center gap-1 text-xs font-medium text-[#64758a]">
-                            <Clock className="h-3.5 w-3.5 text-[#3569a6]" />
-                            <span>{role.experience}</span>
-                          </span>
+                      <div className="flex items-start gap-4">
+                        <RoleIconBadge
+                          title={role.title}
+                          department={role.department}
+                          active={isOpen}
+                        />
+
+                        <div className="space-y-2.5">
+                          <div className="flex flex-wrap items-center gap-2">
+                            <span className="rounded-lg bg-[#10243d] px-2.5 py-0.5 font-mono text-[11px] font-bold text-[#ffffff]">
+                              {role.code}
+                            </span>
+                            <span className="rounded-full border border-[#83a9d7]/55 bg-[#eef4fc] px-3 py-0.5 text-xs font-semibold text-[#3569a6]">
+                              {role.department}
+                            </span>
+                            <span className="inline-flex items-center gap-1 text-xs font-medium text-[#64758a]">
+                              <MapPin className="h-3.5 w-3.5 text-[#3569a6]" />
+                              <span>{role.location}</span>
+                            </span>
+                            <span className="inline-flex items-center gap-1 text-xs font-medium text-[#64758a]">
+                              <Briefcase className="h-3.5 w-3.5 text-[#3569a6]" />
+                              <span>{role.type}</span>
+                            </span>
+                            <span className="inline-flex items-center gap-1 text-xs font-medium text-[#64758a]">
+                              <Clock className="h-3.5 w-3.5 text-[#3569a6]" />
+                              <span>{role.experience}</span>
+                            </span>
+                          </div>
+
+                          <h3 className="font-[family-name:var(--font-heading)] text-xl font-extrabold text-[#10243d]">
+                            {role.title}
+                          </h3>
+
+                          <p className="max-w-2xl text-sm leading-relaxed text-[#64758a]">
+                            {role.summary}
+                          </p>
                         </div>
-
-                        <h3 className="font-[family-name:var(--font-heading)] text-xl font-extrabold text-[#10243d]">
-                          {role.title}
-                        </h3>
-
-                        <p className="max-w-2xl text-sm leading-relaxed text-[#64758a]">
-                          {role.summary}
-                        </p>
                       </div>
 
                       <div className="flex shrink-0 flex-col gap-2.5 sm:w-40">
@@ -651,7 +666,7 @@ export function OpenPositions({ roles }: { roles: CareersRoleItem[] }) {
                           onClick={() =>
                             setExpandedId(isOpen ? null : role.id)
                           }
-                          className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-[#10243d] px-4 py-2.5 text-xs font-semibold text-[#ffffff] shadow-[0_10px_20px_rgba(16,36,61,0.16)] transition-all hover:bg-[#0d2038] sm:text-sm"
+                          className="inline-flex w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-[#10243d] px-4 py-2.5 text-xs font-semibold text-[#ffffff] shadow-[0_10px_20px_rgba(16,36,61,0.16)] transition-all hover:bg-[#0d2038] sm:text-sm"
                         >
                           <span>{isOpen ? "Hide Details" : "Role Details"}</span>
                           {isOpen ? (
@@ -664,7 +679,7 @@ export function OpenPositions({ roles }: { roles: CareersRoleItem[] }) {
                         <button
                           type="button"
                           onClick={() => openApplyModal(role)}
-                          className="inline-flex w-full items-center justify-center gap-1.5 rounded-xl border border-[#83a9d7]/70 bg-[#eef4fc] px-4 py-2 text-xs font-semibold text-[#10243d] transition-all hover:border-[#3569a6] hover:bg-[#e1eefc] sm:text-sm"
+                          className="inline-flex w-full cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-[#83a9d7]/70 bg-[#eef4fc] px-4 py-2 text-xs font-semibold text-[#10243d] transition-all hover:border-[#3569a6] hover:bg-[#e1eefc] sm:text-sm"
                         >
                           <Send className="h-3.5 w-3.5 text-[#3569a6]" />
                           <span>Apply</span>

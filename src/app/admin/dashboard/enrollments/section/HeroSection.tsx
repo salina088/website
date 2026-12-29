@@ -1,7 +1,7 @@
 "use client";
 
-import React, { useRef, useState } from "react";
-import { Pencil, Trash2, Upload, X } from "lucide-react";
+import React, { useEffect, useRef, useState } from "react";
+import { Maximize2, Pencil, Trash2, Upload, X } from "lucide-react";
 import {
   INPUT_CLASS,
   LABEL_CLASS,
@@ -18,6 +18,82 @@ function cloneHero(hero: EnrollmentsPageContent["hero"]): EnrollmentsPageContent
   return { ...hero };
 }
 
+function LightboxOverlayButton({
+  onClick,
+  label = "View full screen",
+}: {
+  onClick: () => void;
+  label?: string;
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      aria-label={label}
+      title={label}
+      className="group/lb absolute inset-0 flex cursor-pointer items-center justify-center bg-[#03203D]/0 text-white opacity-0 transition hover:bg-[#03203D]/45 hover:opacity-100 focus:bg-[#03203D]/45 focus:opacity-100 focus:outline-none"
+    >
+      <Maximize2 className="h-5 w-5 text-white drop-shadow-[0_1px_4px_rgba(0,0,0,0.9)] transition-transform duration-150 group-hover/lb:scale-110 group-focus/lb:scale-110" />
+    </button>
+  );
+}
+
+function ImageLightboxModal({
+  src,
+  alt,
+  onClose,
+}: {
+  src: string | null;
+  alt: string;
+  onClose: () => void;
+}) {
+  useEffect(() => {
+    if (!src) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") onClose();
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [src, onClose]);
+
+  if (!src) return null;
+
+  return (
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-label={alt || "Full screen image preview"}
+      className="fixed inset-0 z-[70] flex items-center justify-center bg-[#03203D]/90 p-4 backdrop-blur-xs"
+      onClick={onClose}
+    >
+      <div
+        className="w-full max-w-5xl overflow-hidden rounded-3xl border border-white/15 bg-[#091A2C] text-white shadow-2xl"
+        onClick={(e) => e.stopPropagation()}
+      >
+        <div className="flex items-center justify-between gap-4 border-b border-white/10 px-5 py-3.5">
+          <p className="truncate text-sm font-bold">{alt || "Image Preview"}</p>
+          <button
+            type="button"
+            onClick={onClose}
+            className="inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-full border border-white/20 bg-white/10 px-3.5 py-1.5 text-xs font-semibold text-white transition hover:bg-white/20"
+          >
+            <X className="h-4 w-4" />
+            <span>Close</span>
+          </button>
+        </div>
+        <div className="flex max-h-[84vh] items-center justify-center bg-black/45 p-4 sm:p-6">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img
+            src={src}
+            alt={alt}
+            className="max-h-[76vh] w-auto max-w-full rounded-2xl object-contain"
+          />
+        </div>
+      </div>
+    </div>
+  );
+}
+
 export function HeroSection({
   hero,
   onChange,
@@ -27,12 +103,20 @@ export function HeroSection({
   onChange: (next: EnrollmentsPageContent["hero"]) => void;
   onNotify?: (type: StudioNotifyType, title: string, message: string) => void;
 }) {
-  const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const inlineFileInputRef = useRef<HTMLInputElement | null>(null);
+  const modalFileInputRef = useRef<HTMLInputElement | null>(null);
+  const cardImgRef = useRef<HTMLImageElement | null>(null);
+  const draftImgRef = useRef<HTMLImageElement | null>(null);
+
   const [modalOpen, setModalOpen] = useState(false);
   const [draft, setDraft] = useState<EnrollmentsPageContent["hero"]>(() =>
     cloneHero(hero)
   );
-  const [uploading, setUploading] = useState(false);
+  const [uploadingInline, setUploadingInline] = useState(false);
+  const [uploadingModal, setUploadingModal] = useState(false);
+  const [lightbox, setLightbox] = useState<{ src: string; alt: string } | null>(
+    null
+  );
 
   function openModal() {
     setDraft(cloneHero(hero));
@@ -54,12 +138,10 @@ export function HeroSection({
     );
   }
 
-  async function handleFileChange(e: React.ChangeEvent<HTMLInputElement>) {
-    const file = e.target.files?.[0];
-    e.target.value = "";
-    if (!file) return;
+  async function uploadHeroImage(file: File, target: "inline" | "modal") {
+    if (target === "inline") setUploadingInline(true);
+    else setUploadingModal(true);
 
-    setUploading(true);
     try {
       const formData = new FormData();
       formData.append("file", file);
@@ -76,12 +158,22 @@ export function HeroSection({
         throw new Error(json?.message || "Upload endpoint did not return a URL.");
       }
 
-      setDraft((prev) => ({ ...prev, imageUrl: String(uploadedUrl) }));
-      onNotify?.(
-        "success",
-        "Image Uploaded",
-        "Hero image updated in modal. Click Done, then Publish All."
-      );
+      const nextUrl = String(uploadedUrl);
+      if (target === "inline") {
+        onChange({ ...hero, imageUrl: nextUrl });
+        onNotify?.(
+          "success",
+          "Image Uploaded",
+          "Hero image updated. Click Publish All to save to MongoDB."
+        );
+      } else {
+        setDraft((prev) => ({ ...prev, imageUrl: nextUrl }));
+        onNotify?.(
+          "success",
+          "Image Uploaded",
+          "Hero image updated in modal. Click Done, then Publish All."
+        );
+      }
     } catch (err) {
       onNotify?.(
         "warning",
@@ -91,8 +183,23 @@ export function HeroSection({
           : "Could not upload file. Check /api/upload configuration."
       );
     } finally {
-      setUploading(false);
+      if (target === "inline") setUploadingInline(false);
+      else setUploadingModal(false);
     }
+  }
+
+  async function handleInlineFileChange(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    if (!file) return;
+    await uploadHeroImage(file, "inline");
+  }
+
+  async function handleModalFileChange(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    if (!file) return;
+    await uploadHeroImage(file, "modal");
   }
 
   const cardPreviewUrl = normalizeStudioImageUrl(
@@ -150,15 +257,49 @@ export function HeroSection({
       <div>
         <label className={LABEL_CLASS}>Hero Image</label>
         <div className="flex flex-wrap items-center gap-3">
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img
-            src={cardPreviewUrl}
-            alt="Hero thumbnail"
-            onError={(e) => {
-              e.currentTarget.src = DEFAULT_ENROLLMENTS_CONTENT.hero.imageUrl;
-            }}
-            className="h-12 w-20 rounded-lg border border-[#dce6f2] object-cover"
+          <input
+            ref={inlineFileInputRef}
+            type="file"
+            accept="image/*"
+            className="hidden"
+            onChange={handleInlineFileChange}
           />
+          <button
+            type="button"
+            disabled={uploadingInline}
+            onClick={() => inlineFileInputRef.current?.click()}
+            className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-[#c6d8ec] bg-[#f4f8fd] px-3.5 py-2 text-xs font-semibold text-[#10243d] hover:bg-[#e8f0fa] disabled:opacity-50"
+          >
+            <Upload className="h-3.5 w-3.5" />
+            {uploadingInline ? "Uploading..." : "Choose File"}
+          </button>
+
+          <div className="group relative inline-flex h-12 w-20 overflow-hidden rounded-lg border border-[#dce6f2] bg-white">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              ref={cardImgRef}
+              src={cardPreviewUrl}
+              alt="Hero thumbnail"
+              onError={(e) => {
+                if (!e.currentTarget.dataset.fb) {
+                  e.currentTarget.dataset.fb = "1";
+                  e.currentTarget.src =
+                    DEFAULT_ENROLLMENTS_CONTENT.hero.imageUrl;
+                }
+              }}
+              className="h-full w-full object-cover"
+            />
+            <LightboxOverlayButton
+              label="View hero image full screen"
+              onClick={() =>
+                setLightbox({
+                  src: cardImgRef.current?.currentSrc || cardPreviewUrl,
+                  alt: "Hero thumbnail",
+                })
+              }
+            />
+          </div>
+
           <button
             type="button"
             onClick={() => {
@@ -284,32 +425,47 @@ export function HeroSection({
                 <label className={LABEL_CLASS}>Hero Image</label>
                 <div className="flex flex-wrap items-center gap-3">
                   <input
-                    ref={fileInputRef}
+                    ref={modalFileInputRef}
                     type="file"
                     accept="image/*"
                     className="hidden"
-                    onChange={handleFileChange}
+                    onChange={handleModalFileChange}
                   />
                   <button
                     type="button"
-                    disabled={uploading}
-                    onClick={() => fileInputRef.current?.click()}
+                    disabled={uploadingModal}
+                    onClick={() => modalFileInputRef.current?.click()}
                     className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-[#c6d8ec] bg-[#f4f8fd] px-3.5 py-2 text-xs font-semibold text-[#10243d] hover:bg-[#e8f0fa] disabled:opacity-50"
                   >
                     <Upload className="h-3.5 w-3.5" />
-                    {uploading ? "Uploading..." : "Choose File"}
+                    {uploadingModal ? "Uploading..." : "Choose File"}
                   </button>
 
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img
-                    src={draftPreviewUrl}
-                    alt="Hero modal thumbnail"
-                    onError={(e) => {
-                      e.currentTarget.src =
-                        DEFAULT_ENROLLMENTS_CONTENT.hero.imageUrl;
-                    }}
-                    className="h-12 w-20 rounded-xl border border-[#dce6f2] object-cover"
-                  />
+                  <div className="group relative inline-flex h-12 w-20 overflow-hidden rounded-xl border border-[#dce6f2] bg-white">
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img
+                      ref={draftImgRef}
+                      src={draftPreviewUrl}
+                      alt="Hero modal thumbnail"
+                      onError={(e) => {
+                        if (!e.currentTarget.dataset.fb) {
+                          e.currentTarget.dataset.fb = "1";
+                          e.currentTarget.src =
+                            DEFAULT_ENROLLMENTS_CONTENT.hero.imageUrl;
+                        }
+                      }}
+                      className="h-full w-full object-cover"
+                    />
+                    <LightboxOverlayButton
+                      label="View hero image full screen"
+                      onClick={() =>
+                        setLightbox({
+                          src: draftImgRef.current?.currentSrc || draftPreviewUrl,
+                          alt: "Hero modal thumbnail",
+                        })
+                      }
+                    />
+                  </div>
 
                   <button
                     type="button"
@@ -388,6 +544,12 @@ export function HeroSection({
           </div>
         </div>
       )}
+
+      <ImageLightboxModal
+        src={lightbox?.src ?? null}
+        alt={lightbox?.alt ?? ""}
+        onClose={() => setLightbox(null)}
+      />
     </div>
   );
 }

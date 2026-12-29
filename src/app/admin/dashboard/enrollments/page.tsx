@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useCallback, useEffect, useMemo, useState } from "react";
+import { useRouter } from "next/navigation";
 import {
   AlertCircle,
   AlertTriangle,
@@ -149,7 +150,7 @@ function extractEnrollments(payload: unknown): Array<Record<string, unknown>> {
 
 function cloneDefaultContent(): EnrollmentsPageContent {
   return hydrateStudioContent(
-    JSON.parse(JSON.stringify(DEFAULT_ENROLLMENTS_CONTENT)),
+    structuredClone(DEFAULT_ENROLLMENTS_CONTENT),
     DEFAULT_ENROLLMENTS_CONTENT
   );
 }
@@ -167,12 +168,17 @@ const SECONDARY_PILL_BTN =
   "inline-flex items-center gap-1.5 rounded-full border border-[#b9d0ea] bg-white px-4 py-2 text-sm font-semibold text-[#0f2238] shadow-[0_2px_8px_rgba(15,56,99,0.06)] transition hover:border-[#7ea6d4] hover:bg-[#eef4fc] disabled:opacity-60";
 
 function EnrollmentsPageStudioPanel() {
+  const router = useRouter();
   const [content, setContent] = useState<EnrollmentsPageContent>(
     cloneDefaultContent
   );
   const [activeTab, setActiveTab] = useState<StudioTab>("hero");
+  const [resetSignal, setResetSignal] = useState(0);
   const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [syncAction, setSyncAction] = useState<"reset" | "publish" | null>(
+    null
+  );
   const [showPreview, setShowPreview] = useState(true);
   const [toasts, setToasts] = useState<ToastItem[]>([]);
 
@@ -224,32 +230,97 @@ function EnrollmentsPageStudioPanel() {
     [pushToast]
   );
 
-  function handleReset() {
-    setContent(cloneDefaultContent());
-    pushToast(
-      "success",
-      "Reset Complete",
-      "All Enrollments changes were reset to defaults."
-    );
+  useEffect(() => {
+    void loadContent();
+  }, [loadContent]);
+
+  async function saveContentToMongo(
+    nextContent: EnrollmentsPageContent,
+    meta?: { action?: "reset" | "publish"; section?: StudioTab }
+  ) {
+    const payload = toPersistableEnrollmentsContent(nextContent);
+    const res = await fetch("/api/enrollments-page", {
+      method: "PUT",
+      credentials: "include",
+      headers: { "Content-Type": "application/json" },
+      cache: "no-store",
+      body: JSON.stringify({
+        content: payload,
+        action: meta?.action ?? "publish",
+        section: meta?.section,
+      }),
+    });
+    const json = await res.json().catch(() => ({}));
+    if (!res.ok || json?.success === false || json?.error) {
+      throw new Error(
+        json?.message || json?.error || `Failed (${res.status}).`
+      );
+    }
+    return mergeWithDefaults(json?.content ?? payload);
+  }
+
+  async function handleReset() {
+    const sectionLabel =
+      activeTab === "hero"
+        ? "Hero"
+        : activeTab === "studio"
+          ? "Learning Studio"
+          : activeTab === "programs"
+            ? "Programs"
+            : activeTab === "testimonials"
+              ? "Team Quotes"
+              : "Enrollments";
+
+    const defaults = cloneDefaultContent();
+    const nextContent: EnrollmentsPageContent =
+      activeTab === "hero"
+        ? { ...content, hero: defaults.hero }
+        : activeTab === "studio"
+          ? { ...content, learningStudio: defaults.learningStudio }
+          : activeTab === "programs"
+            ? { ...content, programsSection: defaults.programsSection }
+            : activeTab === "testimonials"
+              ? { ...content, testimonialsSection: defaults.testimonialsSection }
+              : defaults;
+
+    setContent(nextContent);
+    setResetSignal((n) => n + 1);
+    setSaving(true);
+    setSyncAction("reset");
+
+    try {
+      const saved = await saveContentToMongo(nextContent, {
+        action: "reset",
+        section: activeTab,
+      });
+      setContent(saved);
+      router.refresh();
+      pushToast(
+        "success",
+        "Reset & Published",
+        `${sectionLabel} reset in MongoDB and public site.`
+      );
+    } catch (err) {
+      pushToast(
+        "error",
+        "Reset Sync Failed",
+        err instanceof Error
+          ? err.message
+          : "Local draft reset, but MongoDB was not updated."
+      );
+    } finally {
+      setSaving(false);
+      setSyncAction(null);
+    }
   }
 
   async function handlePublishAll() {
     setSaving(true);
+    setSyncAction("publish");
     try {
-      const payload = toPersistableEnrollmentsContent(content);
-      const res = await fetch("/api/enrollments-page", {
-        method: "PUT",
-        credentials: "include",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ content: payload }),
-      });
-      const json = await res.json().catch(() => ({}));
-      if (!res.ok || json?.success === false || json?.error) {
-        throw new Error(
-          json?.message || json?.error || `Failed (${res.status}).`
-        );
-      }
-      setContent(mergeWithDefaults(json?.content ?? payload));
+      const saved = await saveContentToMongo(content, { action: "publish" });
+      setContent(saved);
+      router.refresh();
       pushToast(
         "success",
         "Success",
@@ -263,6 +334,7 @@ function EnrollmentsPageStudioPanel() {
       );
     } finally {
       setSaving(false);
+      setSyncAction(null);
     }
   }
 
@@ -366,6 +438,30 @@ function EnrollmentsPageStudioPanel() {
     }));
   }
 
+  const HeroSectionWithReset = HeroSection as React.ComponentType<{
+    hero: EnrollmentsPageContent["hero"];
+    onChange: (hero: EnrollmentsPageContent["hero"]) => void;
+    onNotify?: (
+      type: ToastType,
+      title: string,
+      message: string
+    ) => void;
+    resetSignal?: number;
+  }>;
+
+  const LearningStudioSectionWithReset =
+    LearningStudioSection as React.ComponentType<{
+      studio: EnrollmentsPageContent["learningStudio"];
+      onChange: (studio: EnrollmentsPageContent["learningStudio"]) => void;
+      onUpdateItem: (index: number, patch: Partial<LearningStudioItem>) => void;
+      onNotify?: (
+        type: ToastType,
+        title: string,
+        message: string
+      ) => void;
+      resetSignal?: number;
+    }>;
+
   return (
     <div className="space-y-4">
       <div className="flex flex-col gap-3 rounded-2xl border border-[#dce6f2] bg-[#f9fbfe] p-4 sm:flex-row sm:items-start sm:justify-between">
@@ -411,12 +507,12 @@ function EnrollmentsPageStudioPanel() {
           </a>
           <button
             type="button"
-            onClick={handleReset}
+            onClick={() => void handleReset()}
             disabled={loading || saving}
             className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-[#c6d8ec] bg-white px-3.5 py-2 text-xs font-semibold text-[#10243d] hover:bg-[#eef4fc] disabled:opacity-50"
           >
             <RotateCcw className="h-3.5 w-3.5" />
-            <span>Reset</span>
+            <span>{syncAction === "reset" ? "Resetting..." : "Reset"}</span>
           </button>
           <button
             type="button"
@@ -433,10 +529,12 @@ function EnrollmentsPageStudioPanel() {
             type="button"
             onClick={() => void handlePublishAll()}
             disabled={loading || saving}
-            className="inline-flex cursor-pointer items-center gap-1.5 rounded-full bg-[#10243d] px-4 py-2 text-xs font-semibold text-white disabled:opacity-50"
+            className="inline-flex cursor-pointer items-center gap-1.5 rounded-full bg-gradient-to-r from-[#082644] via-[#0f3d6b] to-[#276096] px-4 py-2 text-xs font-semibold text-white shadow-[0_8px_20px_rgba(15,61,107,0.28)] transition hover:brightness-110 disabled:opacity-50"
           >
             <Save className="h-3.5 w-3.5" />
-            <span>{saving ? "Publishing..." : "Publish All"}</span>
+            <span>
+              {syncAction === "publish" ? "Publishing..." : "Publish All"}
+            </span>
           </button>
         </div>
       </div>
@@ -459,19 +557,22 @@ function EnrollmentsPageStudioPanel() {
             }`}
           >
             {activeTab === "hero" && (
-              <HeroSection
+              <HeroSectionWithReset
                 hero={content.hero}
                 onChange={(hero) => setContent((p) => ({ ...p, hero }))}
                 onNotify={pushToast}
+                resetSignal={resetSignal}
               />
             )}
             {activeTab === "studio" && (
-              <LearningStudioSection
+              <LearningStudioSectionWithReset
                 studio={content.learningStudio}
                 onChange={(learningStudio) =>
                   setContent((p) => ({ ...p, learningStudio }))
                 }
                 onUpdateItem={updateStudioItem}
+                onNotify={pushToast}
+                resetSignal={resetSignal}
               />
             )}
             {activeTab === "programs" && (
@@ -483,6 +584,8 @@ function EnrollmentsPageStudioPanel() {
                 onAdd={addProgram}
                 onUpdate={updateProgram}
                 onRemove={removeProgram}
+                onNotify={pushToast}
+                resetSignal={resetSignal}
               />
             )}
             {activeTab === "testimonials" && (
@@ -494,13 +597,19 @@ function EnrollmentsPageStudioPanel() {
                 onAdd={addTestimonial}
                 onUpdate={updateTestimonial}
                 onRemove={removeTestimonial}
+                onNotify={pushToast}
+                resetSignal={resetSignal}
               />
             )}
           </div>
 
           {showPreview && (
             <div className="xl:col-span-5">
-              <StudioSidePreview content={content} activeTab={activeTab} />
+              <StudioSidePreview
+                content={content}
+                activeTab={activeTab}
+                resetSignal={resetSignal}
+              />
             </div>
           )}
         </div>
@@ -518,6 +627,7 @@ function EnrollmentsPageStudioPanel() {
 }
 
 export default function EnrollmentsRoutePage() {
+  const router = useRouter();
   const { submissions, searchQuery } = useAdmin();
   const [activeView, setActiveView] = useState<"table" | "studio">("table");
   const [internOnly, setInternOnly] = useState(false);
@@ -728,6 +838,7 @@ export default function EnrollmentsRoutePage() {
       if (selected?._id === id) {
         setSelected(null);
       }
+      router.refresh();
     } catch (err) {
       alert(
         err instanceof Error ? err.message : "Failed to delete enrollment."

@@ -42,7 +42,9 @@ export interface ProgramsSectionContent {
   badge: string;
   headingPrefix: string;
   headingHighlight: string;
+  headingSuffix?: string;
   subtitle: string;
+  description?: string;
   programs: TrainingProgramItem[];
 }
 
@@ -121,7 +123,9 @@ export const DEFAULT_ENROLLMENTS_CONTENT: EnrollmentsPageContent = {
     badge: "OUR PROGRAMS",
     headingPrefix: "Comprehensive",
     headingHighlight: "Training",
+    headingSuffix: "Programs",
     subtitle: "Industry-aligned courses designed to make you job-ready",
+    description: "Industry-aligned courses designed to make you job-ready",
     programs: [
       {
         id: "fullstack",
@@ -222,6 +226,13 @@ const LEGACY_IMAGE_MAP: Record<string, string> = {
   "/images/team-rohan.jpg": "/images/training/clb.jpg",
 };
 
+function cloneValue<T>(value: T): T {
+  if (typeof structuredClone === "function") {
+    return structuredClone(value);
+  }
+  return JSON.parse(JSON.stringify(value)) as T;
+}
+
 export function normalizeStudioImageUrl(
   rawUrl: string | undefined,
   fallback: string
@@ -251,13 +262,15 @@ export function hydrateStudioContent(
   incoming: Partial<EnrollmentsPageContent> | null | undefined,
   defaults: EnrollmentsPageContent = DEFAULT_ENROLLMENTS_CONTENT
 ): EnrollmentsPageContent {
+  const safeDefaults = cloneValue(defaults);
+
   const heroImage = normalizeStudioImageUrl(
     incoming?.hero?.imageUrl,
-    defaults.hero.imageUrl
+    safeDefaults.hero.imageUrl
   );
   const studioImage = normalizeStudioImageUrl(
     incoming?.learningStudio?.imageUrl,
-    defaults.learningStudio.imageUrl
+    safeDefaults.learningStudio.imageUrl
   );
 
   const rawPrograms = Array.isArray(incoming?.programsSection?.programs)
@@ -273,16 +286,19 @@ export function hydrateStudioContent(
     const idKey = (prog.id || "").trim().toLowerCase();
     const titleKey = (prog.title || "").trim().toLowerCase();
 
-    if ((idKey && seenIds.has(idKey)) || (titleKey && seenTitles.has(titleKey))) {
+    if (
+      (idKey && seenIds.has(idKey)) ||
+      (titleKey && seenTitles.has(titleKey))
+    ) {
       continue;
     }
 
     const fallback =
-      defaults.programsSection.programs.find(
+      safeDefaults.programsSection.programs.find(
         (d) =>
           (idKey && d.id.toLowerCase() === idKey) ||
           (titleKey && d.title.toLowerCase() === titleKey)
-      ) ?? defaults.programsSection.programs[idx];
+      ) ?? safeDefaults.programsSection.programs[idx];
 
     const fallbackUrl = fallback?.imageUrl || "/images/training/fullstack.jpg";
     const resolvedId = idKey || fallback?.id || `program-${idx + 1}`;
@@ -307,7 +323,7 @@ export function hydrateStudioContent(
     });
   }
 
-  for (const def of defaults.programsSection.programs) {
+  for (const def of safeDefaults.programsSection.programs) {
     const hasMatch =
       seenIds.has(def.id.toLowerCase()) ||
       seenTitles.has(def.title.toLowerCase());
@@ -330,8 +346,8 @@ export function hydrateStudioContent(
     rawItems.length > 0
       ? rawItems.map((item, idx) => {
           const fallback =
-            defaults.testimonialsSection.items[idx] ??
-            defaults.testimonialsSection.items[0];
+            safeDefaults.testimonialsSection.items[idx] ??
+            safeDefaults.testimonialsSection.items[0];
           const fallbackUrl = fallback?.imageUrl || "/images/training/clb.jpg";
           return {
             ...(fallback ?? {}),
@@ -339,33 +355,58 @@ export function hydrateStudioContent(
             imageUrl: normalizeStudioImageUrl(item.imageUrl, fallbackUrl),
           };
         })
-      : defaults.testimonialsSection.items.map((item) => ({ ...item }));
+      : safeDefaults.testimonialsSection.items.map((item) => ({ ...item }));
+
+  const resolvedSubtitle =
+    incoming?.programsSection?.subtitle ??
+    incoming?.programsSection?.description ??
+    safeDefaults.programsSection.subtitle;
+
+  const resolvedDescription =
+    incoming?.programsSection?.description ??
+    incoming?.programsSection?.subtitle ??
+    safeDefaults.programsSection.description ??
+    safeDefaults.programsSection.subtitle;
+
+  const resolvedHeadingSuffix =
+    incoming?.programsSection?.headingSuffix ??
+    safeDefaults.programsSection.headingSuffix ??
+    "Programs";
 
   return {
-    ...defaults,
+    ...safeDefaults,
     ...incoming,
-    key: incoming?.key || defaults.key,
+    key: incoming?.key || safeDefaults.key,
     hero: {
-      ...defaults.hero,
+      ...safeDefaults.hero,
       ...incoming?.hero,
       imageUrl: heroImage,
     },
     learningStudio: {
-      ...defaults.learningStudio,
+      ...safeDefaults.learningStudio,
       ...incoming?.learningStudio,
       eyebrow:
         incoming?.learningStudio?.eyebrow
           ?.replace(/^[\[\s✳]+|[\]\s]+$/g, "")
-          .trim() || defaults.learningStudio.eyebrow,
+          .trim() || safeDefaults.learningStudio.eyebrow,
       imageUrl: studioImage,
     },
     programsSection: {
-      ...defaults.programsSection,
+      ...safeDefaults.programsSection,
       ...incoming?.programsSection,
+      headingPrefix:
+        incoming?.programsSection?.headingPrefix ??
+        safeDefaults.programsSection.headingPrefix,
+      headingHighlight:
+        incoming?.programsSection?.headingHighlight ??
+        safeDefaults.programsSection.headingHighlight,
+      headingSuffix: resolvedHeadingSuffix,
+      subtitle: resolvedSubtitle,
+      description: resolvedDescription,
       programs: mergedPrograms,
     },
     testimonialsSection: {
-      ...defaults.testimonialsSection,
+      ...safeDefaults.testimonialsSection,
       ...incoming?.testimonialsSection,
       items: mergedItems,
     },

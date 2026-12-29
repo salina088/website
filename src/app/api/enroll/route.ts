@@ -1,9 +1,26 @@
 import { NextRequest, NextResponse } from "next/server";
+import { revalidatePath } from "next/cache";
 import mongoose from "mongoose";
 import { connectDB } from "../../../lib/mongodb";
 import Enrollment from "../../../models/Enrollment";
 
 export const dynamic = "force-dynamic";
+
+type EnrollmentStatus = "new" | "contacted" | "enrolled" | "archived";
+
+type EnrollmentRow = {
+  _id: unknown;
+  fullName?: string;
+  email?: string;
+  phone?: string;
+  address?: string;
+  course?: string;
+  status?: string;
+  createdAt?: Date | string;
+  updatedAt?: Date | string;
+};
+
+const NO_STORE_JSON = { "Cache-Control": "no-store" } as const;
 
 function escapeRegex(value: string): string {
   return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
@@ -17,10 +34,8 @@ function csvCell(value: unknown): string {
 
 function formatCsvDate(val: unknown): string {
   if (!val) return "Recent";
-
   const d = new Date(String(val));
   if (Number.isNaN(d.getTime())) return "Recent";
-
   return d.toLocaleDateString("en-US", {
     month: "short",
     day: "numeric",
@@ -28,7 +43,12 @@ function formatCsvDate(val: unknown): string {
   });
 }
 
-const VALID_STATUSES = new Set([
+function revalidateEnrollmentViews(): void {
+  revalidatePath("/enrollments", "page");
+  revalidatePath("/admin/enrollments", "page");
+}
+
+const VALID_STATUSES = new Set<EnrollmentStatus>([
   "new",
   "contacted",
   "enrolled",
@@ -39,19 +59,21 @@ export async function POST(req: Request) {
   try {
     await connectDB();
 
-    const body = await req.json();
+    const body = (await req.json().catch(() => ({}))) as Record<string, unknown>;
 
     const fullName = String(body.fullName ?? "").trim();
     const email = String(body.email ?? "").trim();
     const phone = String(body.phone ?? "").trim();
     const address = String(body.address ?? "").trim();
     const course = String(body.course ?? body.programTitle ?? "").trim();
-    const programId = body.programId
-      ? String(body.programId).trim()
-      : undefined;
-    const message = body.message
-      ? String(body.message).trim()
-      : undefined;
+    const programId =
+      typeof body.programId === "string" && body.programId.trim()
+        ? body.programId.trim()
+        : undefined;
+    const message =
+      typeof body.message === "string" && body.message.trim()
+        ? body.message.trim()
+        : undefined;
 
     if (!fullName || !email || !phone || !address || !course) {
       return NextResponse.json(
@@ -59,7 +81,7 @@ export async function POST(req: Request) {
           success: false,
           message: "Please fill in all required fields.",
         },
-        { status: 400 }
+        { status: 400, headers: NO_STORE_JSON }
       );
     }
 
@@ -74,6 +96,8 @@ export async function POST(req: Request) {
       status: "new",
     });
 
+    revalidateEnrollmentViews();
+
     return NextResponse.json(
       {
         success: true,
@@ -81,7 +105,7 @@ export async function POST(req: Request) {
         enrollmentId: String(enrollment._id),
         data: enrollment,
       },
-      { status: 201 }
+      { status: 201, headers: NO_STORE_JSON }
     );
   } catch (error) {
     console.error("POST /api/enroll error:", error);
@@ -96,7 +120,7 @@ export async function POST(req: Request) {
         success: false,
         message: `Enrollment failed: ${reason}`,
       },
-      { status: 500 }
+      { status: 500, headers: NO_STORE_JSON }
     );
   }
 }
@@ -116,23 +140,21 @@ export async function GET(req: NextRequest) {
       .trim()
       .toLowerCase();
 
-    // Fix: use a Mongoose query filter type instead of Record<string, unknown>.
-    const filter: any = {};
+    const filter: Record<string, unknown> = {};
 
     if (internOnly) {
-      filter.course = {
-        $regex: "intern",
-        $options: "i",
-      };
+      filter.course = { $regex: "intern", $options: "i" };
     }
 
-    if (statusParam !== "all" && VALID_STATUSES.has(statusParam)) {
+    if (
+      statusParam !== "all" &&
+      VALID_STATUSES.has(statusParam as EnrollmentStatus)
+    ) {
       filter.status = statusParam;
     }
 
     if (q) {
       const escaped = escapeRegex(q);
-
       filter.$or = [
         { fullName: { $regex: escaped, $options: "i" } },
         { email: { $regex: escaped, $options: "i" } },
@@ -142,9 +164,9 @@ export async function GET(req: NextRequest) {
       ];
     }
 
-    const rows = await Enrollment.find(filter)
+    const rows = (await Enrollment.find(filter)
       .sort({ createdAt: -1 })
-      .lean();
+      .lean()) as unknown as EnrollmentRow[];
 
     const enrollments = rows.map((r) => ({
       ...r,
@@ -181,7 +203,6 @@ export async function GET(req: NextRequest) {
       );
 
       const csv = [headers.map(csvCell).join(","), ...lines].join("\n");
-
       const filename = internOnly
         ? "synthbit-intern-enrollments.csv"
         : "synthbit-enrollments.csv";
@@ -198,7 +219,7 @@ export async function GET(req: NextRequest) {
 
     return NextResponse.json(
       { success: true, enrollments },
-      { status: 200 }
+      { status: 200, headers: NO_STORE_JSON }
     );
   } catch (error) {
     console.error("GET /api/enroll error:", error);
@@ -209,7 +230,54 @@ export async function GET(req: NextRequest) {
         message: "Failed to load enrollments",
         enrollments: [],
       },
-      { status: 500 }
+      { status: 500, headers: NO_STORE_JSON }
+    );
+  }
+}
+
+export async function PATCH(req: Request) {
+  try {
+    await connectDB();
+
+    const body = (await req.json().catch(() => ({}))) as {
+      action?: unknown;
+      clearEnrollments?: unknown;
+    };
+
+    if (body.action !== "reset") {
+      return NextResponse.json(
+        { success: false, message: "Unsupported action." },
+        { status: 400, headers: NO_STORE_JSON }
+      );
+    }
+
+    // Optional: only use if you explicitly want to wipe student Enrollment docs.
+    let deletedEnrollments = 0;
+    if (body.clearEnrollments === true) {
+      const res = await Enrollment.deleteMany({});
+      deletedEnrollments = res.deletedCount ?? 0;
+    }
+
+    // Wire your Enrollments page CMS model here so the public page actually resets:
+    // const db = mongoose.connection.db;
+    // await db?.collection("enrollments_page_content").deleteMany({});
+
+    revalidateEnrollmentViews();
+
+    return NextResponse.json(
+      {
+        success: true,
+        message: "Enrollments page revalidated.",
+        deletedEnrollments,
+      },
+      { status: 200, headers: NO_STORE_JSON }
+    );
+  } catch (error) {
+    console.error("PATCH /api/enroll error:", error);
+
+    return NextResponse.json(
+      { success: false, message: "Failed to reset enrollments page." },
+      { status: 500, headers: NO_STORE_JSON }
     );
   }
 }
@@ -222,14 +290,16 @@ export async function DELETE(req: NextRequest) {
     let id = searchParams.get("id")?.trim() || "";
 
     if (!id) {
-      const body = await req.json().catch(() => null);
+      const body = (await req.json().catch(() => null)) as {
+        id?: unknown;
+      } | null;
       id = typeof body?.id === "string" ? body.id.trim() : "";
     }
 
     if (!id || !mongoose.Types.ObjectId.isValid(id)) {
       return NextResponse.json(
         { success: false, message: "Valid enrollment ID is required." },
-        { status: 400 }
+        { status: 400, headers: NO_STORE_JSON }
       );
     }
 
@@ -237,20 +307,22 @@ export async function DELETE(req: NextRequest) {
     if (!deleted) {
       return NextResponse.json(
         { success: false, message: "Enrollment not found." },
-        { status: 404 }
+        { status: 404, headers: NO_STORE_JSON }
       );
     }
 
+    revalidateEnrollmentViews();
+
     return NextResponse.json(
       { success: true, deletedId: id },
-      { status: 200 }
+      { status: 200, headers: NO_STORE_JSON }
     );
   } catch (error) {
     console.error("DELETE /api/enroll error:", error);
 
     return NextResponse.json(
       { success: false, message: "Failed to delete enrollment." },
-      { status: 500 }
+      { status: 500, headers: NO_STORE_JSON }
     );
   }
 }

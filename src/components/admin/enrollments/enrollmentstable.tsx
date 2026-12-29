@@ -1,8 +1,11 @@
 "use client";
 
 import React from "react";
-import { Search, Trash2 } from "lucide-react";
-import type { EnrollItem, EnrollStatus } from "../../../lib/enrollmentsvalidators";
+import { Pencil, Search, Trash2 } from "lucide-react";
+import type {
+  EnrollItem,
+  EnrollStatus,
+} from "../../../lib/enrollmentsvalidators";
 
 interface EnrollmentsTableProps {
   items: EnrollItem[];
@@ -14,6 +17,7 @@ interface EnrollmentsTableProps {
   onStatusFilterChange: (value: "all" | EnrollStatus) => void;
   onQuickStatusChange: (id: string, status: EnrollStatus) => void;
   onSelectItem: (item: EnrollItem) => void;
+  onEditItem?: (item: EnrollItem) => void;
   onDeleteItem?: (id: string) => void | Promise<void>;
 }
 
@@ -67,6 +71,7 @@ export function EnrollmentsTable({
   onStatusFilterChange,
   onQuickStatusChange,
   onSelectItem,
+  onEditItem,
   onDeleteItem,
 }: EnrollmentsTableProps) {
   return (
@@ -119,13 +124,19 @@ export function EnrollmentsTable({
           <tbody className="divide-y divide-[#eef3f9] bg-white">
             {loading ? (
               <tr>
-                <td colSpan={6} className="px-5 py-10 text-center text-sm text-[#64758a]">
+                <td
+                  colSpan={6}
+                  className="px-5 py-10 text-center text-sm text-[#64758a]"
+                >
                   Loading enrollments...
                 </td>
               </tr>
             ) : items.length === 0 ? (
               <tr>
-                <td colSpan={6} className="px-5 py-10 text-center text-sm text-[#64758a]">
+                <td
+                  colSpan={6}
+                  className="px-5 py-10 text-center text-sm text-[#64758a]"
+                >
                   No enrollments found.
                 </td>
               </tr>
@@ -142,9 +153,7 @@ export function EnrollmentsTable({
                       <div className="text-sm font-bold text-[#10243d]">
                         {row.fullName}
                       </div>
-                      <div className="text-xs text-[#64758a]">
-                        {row.email}
-                      </div>
+                      <div className="text-xs text-[#64758a]">{row.email}</div>
                     </td>
                     <td className="px-5 py-4 text-sm font-semibold text-[#10243d]">
                       {row.course}
@@ -182,20 +191,32 @@ export function EnrollmentsTable({
                       className="px-5 py-4 text-right whitespace-nowrap"
                       onClick={(e) => e.stopPropagation()}
                     >
-                      {onDeleteItem ? (
+                      <div className="inline-flex items-center justify-end gap-2">
                         <button
                           type="button"
                           disabled={saving}
-                          onClick={() => void onDeleteItem(row._id)}
-                          title="Delete enrollment"
-                          aria-label={`Delete ${row.fullName || "enrollment"}`}
-                          className="inline-flex h-9 w-9 cursor-pointer items-center justify-center rounded-xl border border-rose-200 bg-rose-50/70 text-rose-500 transition hover:border-rose-300 hover:bg-rose-100 hover:text-rose-600 disabled:cursor-not-allowed disabled:opacity-50"
+                          onClick={() =>
+                            onEditItem ? onEditItem(row) : onSelectItem(row)
+                          }
+                          title="Edit enrollment"
+                          aria-label={`Edit ${row.fullName || "enrollment"}`}
+                          className="inline-flex h-9 w-9 cursor-pointer items-center justify-center rounded-xl border border-[#c6d8ec] bg-[#f4f8fd] text-[#3569a6] transition hover:border-[#9bc0e8] hover:bg-[#e6f0fa] disabled:cursor-not-allowed disabled:opacity-50"
                         >
-                          <Trash2 className="h-4 w-4" />
+                          <Pencil className="h-4 w-4" />
                         </button>
-                      ) : (
-                        <span className="text-xs text-[#64758a]">—</span>
-                      )}
+                        {onDeleteItem && (
+                          <button
+                            type="button"
+                            disabled={saving}
+                            onClick={() => void onDeleteItem(row._id)}
+                            title="Delete enrollment"
+                            aria-label={`Delete ${row.fullName || "enrollment"}`}
+                            className="inline-flex h-9 w-9 cursor-pointer items-center justify-center rounded-xl border border-rose-200 bg-rose-50/70 text-rose-500 transition hover:border-rose-300 hover:bg-rose-100 hover:text-rose-600 disabled:cursor-not-allowed disabled:opacity-50"
+                          >
+                            <Trash2 className="h-4 w-4" />
+                          </button>
+                        )}
+                      </div>
                     </td>
                   </tr>
                 );
