@@ -44,6 +44,10 @@ function isPlainObject(v: unknown): v is Record<string, unknown> {
   return typeof v === "object" && v !== null && !Array.isArray(v);
 }
 
+function nonEmptyStringOr(value: unknown, fallback: string): string {
+  return typeof value === "string" && value.trim().length > 0 ? value : fallback;
+}
+
 function stringOr(value: unknown, fallback: string): string {
   return typeof value === "string" ? value : fallback;
 }
@@ -53,57 +57,66 @@ export function normalizeCareersPayload(raw: unknown): CareersPageContentPayload
   const obj = isPlainObject(src) ? src : {};
   const heroObj = isPlainObject(obj.hero) ? obj.hero : {};
 
+  const cultureItems = Array.isArray(obj.culture)
+    ? obj.culture.filter(isPlainObject).map((item, index) => ({
+        id: nonEmptyStringOr(item.id, `culture-${index + 1}`),
+        title: stringOr(item.title, ""),
+        description: stringOr(item.description, ""),
+      }))
+    : [];
+
+  const roleItems = Array.isArray(obj.roles)
+    ? obj.roles.filter(isPlainObject).map((item, index) => ({
+        id: nonEmptyStringOr(item.id, `role-${index + 1}`),
+        code: stringOr(item.code, ""),
+        title: stringOr(item.title, ""),
+        department: stringOr(item.department, ""),
+        location: stringOr(item.location, ""),
+        type: stringOr(item.type, ""),
+        summary: stringOr(item.summary, ""),
+      }))
+    : [];
+
+  const hiringItems = Array.isArray(obj.hiring)
+    ? obj.hiring.filter(isPlainObject).map((item, index) => ({
+        id: nonEmptyStringOr(item.id, `step-${index + 1}`),
+        step: stringOr(item.step, ""),
+        title: stringOr(item.title, ""),
+        description: stringOr(item.description, ""),
+      }))
+    : [];
+
   return {
     hero: {
-      badge: stringOr(heroObj.badge, DEFAULT_CAREERS_CONTENT.hero.badge),
-      headline: stringOr(heroObj.headline, DEFAULT_CAREERS_CONTENT.hero.headline),
-      highlightText: stringOr(
+      badge: nonEmptyStringOr(heroObj.badge, DEFAULT_CAREERS_CONTENT.hero.badge),
+      headline: nonEmptyStringOr(
+        heroObj.headline,
+        DEFAULT_CAREERS_CONTENT.hero.headline
+      ),
+      highlightText: nonEmptyStringOr(
         heroObj.highlightText,
         DEFAULT_CAREERS_CONTENT.hero.highlightText
       ),
-      locationTag: stringOr(
+      locationTag: nonEmptyStringOr(
         heroObj.locationTag,
         DEFAULT_CAREERS_CONTENT.hero.locationTag
       ),
-      ctaLabel: stringOr(
+      ctaLabel: nonEmptyStringOr(
         heroObj.ctaLabel,
         DEFAULT_CAREERS_CONTENT.hero.ctaLabel
       ),
-      snapshotSummary: stringOr(
+      snapshotSummary: nonEmptyStringOr(
         heroObj.snapshotSummary,
         DEFAULT_CAREERS_CONTENT.hero.snapshotSummary
       ),
-      description: stringOr(
+      description: nonEmptyStringOr(
         heroObj.description,
         DEFAULT_CAREERS_CONTENT.hero.description
       ),
     },
-    culture: Array.isArray(obj.culture)
-      ? obj.culture.filter(isPlainObject).map((item, index) => ({
-          id: stringOr(item.id, `culture-${index + 1}`),
-          title: stringOr(item.title, ""),
-          description: stringOr(item.description, ""),
-        }))
-      : DEFAULT_CAREERS_CONTENT.culture,
-    roles: Array.isArray(obj.roles)
-      ? obj.roles.filter(isPlainObject).map((item, index) => ({
-          id: stringOr(item.id, `role-${index + 1}`),
-          code: stringOr(item.code, ""),
-          title: stringOr(item.title, ""),
-          department: stringOr(item.department, ""),
-          location: stringOr(item.location, ""),
-          type: stringOr(item.type, ""),
-          summary: stringOr(item.summary, ""),
-        }))
-      : DEFAULT_CAREERS_CONTENT.roles,
-    hiring: Array.isArray(obj.hiring)
-      ? obj.hiring.filter(isPlainObject).map((item, index) => ({
-          id: stringOr(item.id, `step-${index + 1}`),
-          step: stringOr(item.step, ""),
-          title: stringOr(item.title, ""),
-          description: stringOr(item.description, ""),
-        }))
-      : DEFAULT_CAREERS_CONTENT.hiring,
+    culture: cultureItems.length > 0 ? cultureItems : DEFAULT_CAREERS_CONTENT.culture,
+    roles: roleItems.length > 0 ? roleItems : DEFAULT_CAREERS_CONTENT.roles,
+    hiring: hiringItems.length > 0 ? hiringItems : DEFAULT_CAREERS_CONTENT.hiring,
   };
 }
 

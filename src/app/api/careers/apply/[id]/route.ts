@@ -1,6 +1,6 @@
-import { NextResponse } from "next/server";
-import mongoose from "mongoose";
-import CareerApplication from "@/models/CareerApplication";
+import { NextRequest, NextResponse } from "next/server";
+import mongoose, { Schema, type Document, type Model } from "mongoose";
+import { connectDB } from "../../../../../lib/mongodb";
 
 export const dynamic = "force-dynamic";
 
@@ -11,6 +11,52 @@ type ApplicationStatus =
   | "hired"
   | "rejected";
 
+interface ICareerApplication extends Document {
+  roleId: string;
+  roleCode: string;
+  roleTitle: string;
+  department: string;
+  appliedDate: string;
+  fullName: string;
+  email: string;
+  phone: string;
+  portfolioUrl?: string;
+  coverNote?: string;
+  status: ApplicationStatus;
+  adminNotes?: string;
+  createdAt: Date;
+  updatedAt: Date;
+}
+
+const CareerApplicationSchema = new Schema<ICareerApplication>(
+  {
+    roleId: { type: String, required: true, trim: true },
+    roleCode: { type: String, required: true, trim: true },
+    roleTitle: { type: String, required: true, trim: true },
+    department: { type: String, required: true, trim: true },
+    appliedDate: { type: String, required: true, trim: true },
+    fullName: { type: String, required: true, trim: true },
+    email: { type: String, required: true, trim: true, lowercase: true },
+    phone: { type: String, required: true, trim: true },
+    portfolioUrl: { type: String, trim: true, default: "" },
+    coverNote: { type: String, trim: true, default: "" },
+    status: {
+      type: String,
+      enum: ["new", "reviewing", "shortlisted", "hired", "rejected"],
+      default: "new",
+    },
+    adminNotes: { type: String, trim: true, default: "" },
+  },
+  { timestamps: true }
+);
+
+const CareerApplication: Model<ICareerApplication> =
+  mongoose.models.CareerApplication ||
+  mongoose.model<ICareerApplication>(
+    "CareerApplication",
+    CareerApplicationSchema
+  );
+
 const VALID_STATUSES = new Set<ApplicationStatus>([
   "new",
   "reviewing",
@@ -19,132 +65,163 @@ const VALID_STATUSES = new Set<ApplicationStatus>([
   "rejected",
 ]);
 
-const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-
-interface MongooseGlobal {
-  __careersMongooseConn?: Promise<typeof mongoose> | null;
+function serializeApplication(doc: Record<string, any>) {
+  return {
+    ...doc,
+    _id: String(doc._id),
+    status: (doc.status as ApplicationStatus) || "new",
+    adminNotes: typeof doc.adminNotes === "string" ? doc.adminNotes : "",
+    createdAt: doc.createdAt
+      ? new Date(String(doc.createdAt)).toISOString()
+      : undefined,
+    updatedAt: doc.updatedAt
+      ? new Date(String(doc.updatedAt)).toISOString()
+      : undefined,
+  };
 }
 
-const globalForMongoose = globalThis as typeof globalThis & MongooseGlobal;
-
-async function connectCareersDb(): Promise<typeof mongoose> {
-  const uri = process.env.MONGODB_URI;
-  if (!uri) {
-    throw new Error("MONGODB_URI is not defined.");
-  }
-
-  if (mongoose.connection.readyState === 1) {
-    return mongoose;
-  }
-
-  if (!globalForMongoose.__careersMongooseConn) {
-    globalForMongoose.__careersMongooseConn = mongoose
-      .connect(uri)
-      .catch((err: unknown) => {
-        globalForMongoose.__careersMongooseConn = null;
-        throw err;
-      });
-  }
-
-  return globalForMongoose.__careersMongooseConn;
-}
-
-function toOptionalTrimmedString(value: unknown): string | undefined {
-  if (typeof value !== "string") return undefined;
-  const trimmed = value.trim();
-  return trimmed.length > 0 ? trimmed : undefined;
-}
-
-export async function GET(req: Request) {
+export async function GET(
+  _req: NextRequest,
+  context: { params: Promise<{ id: string }> }
+) {
   try {
-    await connectCareersDb();
+    await connectDB();
+    const { id } = await context.params;
 
-    const { searchParams } = new URL(req.url);
-    const rawStatus = searchParams.get("status")?.trim().toLowerCase();
-
-    const query = CareerApplication.find();
-    if (rawStatus && VALID_STATUSES.has(rawStatus as ApplicationStatus)) {
-      query.where("status").equals(rawStatus);
+    if (!mongoose.Types.ObjectId.isValid(id)) {
+      return NextResponse.json(
+        { success: false, message: "Invalid application ID." },
+        { status: 400 }
+      );
     }
 
-    const applications = await query.sort({ createdAt: -1 }).lean();
+    const doc = await CareerApplication.findById(id)
+      .lean<ICareerApplication>()
+      .exec();
+    if (!doc) {
+      return NextResponse.json(
+        { success: false, message: "Application not found." },
+        { status: 404 }
+      );
+    }
 
-    return NextResponse.json({ success: true, applications }, { status: 200 });
-  } catch (err) {
-    console.error("GET /api/careers/apply error:", err);
     return NextResponse.json(
-      { success: false, message: "Failed to load applications." },
+      { success: true, application: serializeApplication(doc) },
+      { status: 200 }
+    );
+  } catch (error) {
+    console.error("GET /api/careers/apply/[id] error:", error);
+    return NextResponse.json(
+      { success: false, message: "Failed to load application." },
       { status: 500 }
     );
   }
 }
 
-export async function POST(req: Request) {
+export async function PATCH(
+  req: NextRequest,
+  context: { params: Promise<{ id: string }> }
+) {
   try {
-    const body: unknown = await req.json().catch(() => null);
-    if (!body || typeof body !== "object" || Array.isArray(body)) {
+    await connectDB();
+    const { id } = await context.params;
+
+    if (!mongoose.Types.ObjectId.isValid(id)) {
       return NextResponse.json(
-        { success: false, message: "Invalid JSON payload." },
+        { success: false, message: "Invalid application ID." },
         { status: 400 }
       );
     }
 
-    const raw = body as Record<string, unknown>;
-    const fullName = String(raw.fullName ?? "").trim();
-    const email = String(raw.email ?? "").trim().toLowerCase();
-    const phone = String(raw.phone ?? "").trim();
-    const roleTitle = String(raw.roleTitle ?? "").trim();
-
-    if (!fullName || !email || !roleTitle) {
+    const body = await req.json().catch(() => null);
+    if (!body || typeof body !== "object") {
       return NextResponse.json(
-        {
-          success: false,
-          message: "Full name, email, and role title are required.",
-        },
+        { success: false, message: "Invalid request payload." },
         { status: 400 }
       );
     }
 
-    if (!EMAIL_REGEX.test(email)) {
+    const update: Record<string, unknown> = {};
+
+    if ("status" in body) {
+      const nextStatus = String(body.status ?? "").trim().toLowerCase();
+      if (!VALID_STATUSES.has(nextStatus as ApplicationStatus)) {
+        return NextResponse.json(
+          { success: false, message: "Invalid status value." },
+          { status: 400 }
+        );
+      }
+      update.status = nextStatus;
+    }
+
+    if ("adminNotes" in body) {
+      update.adminNotes = String(body.adminNotes ?? "").trim().slice(0, 2000);
+    }
+
+    if (Object.keys(update).length === 0) {
       return NextResponse.json(
-        { success: false, message: "Please provide a valid email address." },
+        { success: false, message: "No valid fields to update." },
         { status: 400 }
       );
     }
 
-    await connectCareersDb();
+    const updated = await CareerApplication.findByIdAndUpdate(id, update, {
+      new: true,
+      runValidators: true,
+    })
+      .lean<ICareerApplication>()
+      .exec();
 
-    const application = await CareerApplication.create({
-      roleId: toOptionalTrimmedString(raw.roleId),
-      roleCode: toOptionalTrimmedString(raw.roleCode) ?? "ROLE",
-      roleTitle,
-      department: toOptionalTrimmedString(raw.department),
-      appliedDate: toOptionalTrimmedString(raw.appliedDate),
-      fullName,
-      email,
-      phone,
-      portfolioUrl: toOptionalTrimmedString(raw.portfolioUrl),
-      coverNote: toOptionalTrimmedString(raw.coverNote),
-      status: "new" satisfies ApplicationStatus,
-    });
-
-    return NextResponse.json({ success: true, application }, { status: 201 });
-  } catch (err) {
-    if (err instanceof mongoose.Error.ValidationError) {
+    if (!updated) {
       return NextResponse.json(
-        { success: false, message: err.message },
-        { status: 400 }
+        { success: false, message: "Application not found." },
+        { status: 404 }
       );
     }
-    if (err instanceof mongoose.Error.CastError) {
-      return NextResponse.json(
-        { success: false, message: "Invalid field format." },
-        { status: 400 }
-      );
-    }
-    console.error("POST /api/careers/apply error:", err);
+
     return NextResponse.json(
-      { success: false, message: "Failed to submit application." },
+      { success: true, application: serializeApplication(updated) },
+      { status: 200 }
+    );
+  } catch (error) {
+    console.error("PATCH /api/careers/apply/[id] error:", error);
+    return NextResponse.json(
+      { success: false, message: "Failed to update application." },
+      { status: 500 }
+    );
+  }
+}
+
+export async function DELETE(
+  _req: NextRequest,
+  context: { params: Promise<{ id: string }> }
+) {
+  try {
+    await connectDB();
+    const { id } = await context.params;
+
+    if (!mongoose.Types.ObjectId.isValid(id)) {
+      return NextResponse.json(
+        { success: false, message: "Invalid application ID." },
+        { status: 400 }
+      );
+    }
+
+    const deleted = await CareerApplication.findByIdAndDelete(id)
+      .lean<ICareerApplication>()
+      .exec();
+    if (!deleted) {
+      return NextResponse.json(
+        { success: false, message: "Application not found." },
+        { status: 404 }
+      );
+    }
+
+    return NextResponse.json({ success: true, deletedId: id }, { status: 200 });
+  } catch (error) {
+    console.error("DELETE /api/careers/apply/[id] error:", error);
+    return NextResponse.json(
+      { success: false, message: "Failed to delete application." },
       { status: 500 }
     );
   }
