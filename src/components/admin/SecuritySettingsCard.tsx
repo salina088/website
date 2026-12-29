@@ -15,16 +15,9 @@ import {
   Smartphone,
   X,
 } from "lucide-react";
-import type { AdminProfileState } from "./ProfileInformationCard";
+import type { AdminProfileState, SecurityActivityItem } from "@/types/admin";
 
-export interface SecurityActivityItem {
-  id: string;
-  type: "login" | "password" | "twofactor";
-  title: string;
-  subtitle: string;
-  timestamp: string;
-  badge: string;
-}
+export type { SecurityActivityItem };
 
 interface SecuritySettingsCardProps {
   profile: AdminProfileState;
@@ -136,7 +129,10 @@ export function SecuritySettingsCard({
           confirmPassword,
         }),
       });
-      const data = await res.json().catch(() => ({}));
+      const data = (await res.json().catch(() => ({}))) as {
+        error?: string;
+        message?: string;
+      };
       if (!res.ok) {
         setFeedback({
           type: "err",
@@ -208,9 +204,7 @@ export function SecuritySettingsCard({
       )}
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
-        {/* LEFT COLUMN: Change Password + 2FA */}
         <div className="space-y-6 lg:col-span-7">
-          {/* Change Password Card */}
           <form
             onSubmit={handlePasswordUpdate}
             className="rounded-2xl border border-slate-200 bg-white p-6 shadow-xs"
@@ -322,7 +316,6 @@ export function SecuritySettingsCard({
             </div>
           </form>
 
-          {/* Two-Factor Authentication Card */}
           <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-xs">
             <div className="flex items-center justify-between gap-4">
               <div className="flex items-start gap-3.5">
@@ -345,7 +338,7 @@ export function SecuritySettingsCard({
                   role="switch"
                   aria-checked={profile.twoFactorEnabled}
                   disabled={toggling2FA}
-                  onClick={handleToggle2FAClick}
+                  onClick={() => void handleToggle2FAClick()}
                   className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer items-center rounded-full transition ${
                     profile.twoFactorEnabled ? "bg-[#0f3b66]" : "bg-slate-200"
                   } disabled:opacity-60`}
@@ -390,9 +383,7 @@ export function SecuritySettingsCard({
           </div>
         </div>
 
-        {/* RIGHT COLUMN: Security Overview + Recent Security Activity */}
         <div className="space-y-6 lg:col-span-5">
-          {/* Security Overview */}
           <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-xs">
             <div className="flex items-start gap-3">
               <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-sky-50 text-[#0f3b66]">
@@ -426,7 +417,9 @@ export function SecuritySettingsCard({
                     isAccountActive ? "text-emerald-900" : "text-amber-900"
                   }`}
                 >
-                  {isAccountActive ? "Account Secure" : "Account Attention Needed"}
+                  {isAccountActive
+                    ? "Account Secure"
+                    : "Account Attention Needed"}
                 </p>
                 <p
                   className={`text-[11px] ${
@@ -499,7 +492,6 @@ export function SecuritySettingsCard({
             </dl>
           </div>
 
-          {/* Recent Security Activity */}
           <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-xs">
             <div className="flex items-start gap-3">
               <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-slate-100 text-slate-700">
@@ -556,7 +548,6 @@ export function SecuritySettingsCard({
         </div>
       </div>
 
-      {/* Manage 2FA Modal */}
       {manage2FAOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 p-4">
           <div className="w-full max-w-md rounded-2xl border border-slate-200 bg-white p-6 shadow-xl">
@@ -587,9 +578,8 @@ export function SecuritySettingsCard({
               <button
                 type="button"
                 disabled={toggling2FA}
-                onClick={async () => {
-                  await handleToggle2FAClick();
-                  setManage2FAOpen(false);
+                onClick={() => {
+                  void handleToggle2FAClick().then(() => setManage2FAOpen(false));
                 }}
                 className="rounded-lg bg-rose-600 px-3.5 py-2 text-xs font-semibold text-white hover:bg-rose-700 disabled:opacity-60"
               >

@@ -3,7 +3,7 @@ import { isAdminRequestAuthorized } from "@/lib/adminAuth";
 import { connectDB } from "@/lib/mongodb";
 import { Admin } from "@/models/Admin";
 import ProfileSecurityClient from "@/components/admin/ProfileSecurityClient";
-import type { AdminProfileState } from "@/components/admin/ProfileInformationCard";
+import type { AdminProfileState } from "@/types/admin";
 
 export const dynamic = "force-dynamic";
 
