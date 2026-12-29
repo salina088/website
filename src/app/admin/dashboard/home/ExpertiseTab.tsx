@@ -1,14 +1,17 @@
 "use client";
 
-import React, { useMemo, useState } from "react";
+import React, { useMemo, useRef, useState } from "react";
 import {
   ArrowDown,
   ArrowLeft,
   ArrowUp,
+  Image as ImageIcon,
   Pencil,
   Plus,
+  RotateCcw,
   Search,
   Trash2,
+  Upload,
 } from "lucide-react";
 import {
   cardCls,
@@ -75,9 +78,24 @@ function reindexTracks(tracks: ExpertiseTrackDraft[]): ExpertiseTrackDraft[] {
   });
 }
 
-export function ExpertiseTab({ data, onChange }: ExpertiseTabProps) {
+function readFileAsDataUrl(file: File): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result || ""));
+    reader.onerror = () => reject(new Error("Failed to read image file."));
+    reader.readAsDataURL(file);
+  });
+}
+
+export function ExpertiseTab({
+  data,
+  onChange,
+  setFeedback,
+  onInspectImage,
+}: ExpertiseTabProps) {
   const [query, setQuery] = useState("");
   const [editingIdx, setEditingIdx] = useState<number | null>(null);
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
 
   const tracks = Array.isArray(data.tracks) ? data.tracks : [];
   const activeTrack =
@@ -129,7 +147,7 @@ export function ExpertiseTab({ data, onChange }: ExpertiseTabProps) {
           "Describe how this capability helps client teams ship faster and maintain reliability.",
         pills: ["Strategy", "Execution", "Support"],
         highlights: ["Strategy", "Execution", "Support"],
-        image: tracks[0]?.image || "",
+        image: "",
         ctaLabel: data.trackCtaLabel || "EXPLORE TRACK",
       },
     ]);
@@ -182,12 +200,48 @@ export function ExpertiseTab({ data, onChange }: ExpertiseTabProps) {
     onChange({ ...data, tracks: nextTracks });
   }
 
+  async function handleTrackFileChange(
+    idx: number,
+    e: React.ChangeEvent<HTMLInputElement>
+  ) {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    if (!file) return;
+
+    if (!file.type.startsWith("image/")) {
+      setFeedback?.({
+        type: "err",
+        title: "Invalid file",
+        text: "Please choose an image file (PNG, JPG, WebP, or SVG).",
+      });
+      return;
+    }
+
+    try {
+      const dataUrl = await readFileAsDataUrl(file);
+      updateTrackAt(idx, { image: dataUrl });
+      setFeedback?.({
+        type: "ok",
+        title: "Track image updated",
+        text: "Click Publish All to save this expertise image to MongoDB.",
+      });
+    } catch {
+      setFeedback?.({
+        type: "err",
+        title: "Upload failed",
+        text: "Could not read the selected image.",
+      });
+    }
+  }
+
   if (editingIdx !== null && activeTrack) {
     const pillsText = (activeTrack.pills ?? []).join(", ");
     const trackNumber =
       activeTrack.code ||
       activeTrack.num ||
       String(editingIdx + 1).padStart(2, "0");
+    const previewImage =
+      typeof activeTrack.image === "string" ? activeTrack.image.trim() : "";
 
     return (
       <section className={`${cardCls} space-y-6`}>
@@ -244,6 +298,67 @@ export function ExpertiseTab({ data, onChange }: ExpertiseTabProps) {
           </div>
         </div>
 
+        <div className="flex flex-wrap items-end gap-4">
+          <div className="w-full max-w-xs">
+            <label className={labelCls}>Track Image Preview</label>
+            <div
+              onClick={() => {
+                if (!previewImage || !onInspectImage) return;
+                onInspectImage({
+                  src: previewImage,
+                  alt: activeTrack.title || "Expertise Track Image",
+                } as LightboxImage);
+              }}
+              className={`flex h-24 w-full items-center justify-center overflow-hidden rounded-xl border border-[#639CC5]/35 bg-white p-2 ${
+                previewImage && onInspectImage
+                  ? "cursor-pointer hover:border-[#03203D]"
+                  : ""
+              }`}
+            >
+              {previewImage ? (
+                <img
+                  src={previewImage}
+                  alt={activeTrack.title || "Expertise track image"}
+                  className="h-full w-full object-contain"
+                />
+              ) : (
+                <div className="flex items-center gap-1.5 text-xs font-semibold text-[#1B4F7C]/70">
+                  <ImageIcon className="h-4 w-4" />
+                  <span>No image</span>
+                </div>
+              )}
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2">
+            <input
+              ref={fileInputRef}
+              type="file"
+              accept="image/*"
+              className="hidden"
+              onChange={(e) => handleTrackFileChange(editingIdx, e)}
+            />
+            <button
+              type="button"
+              onClick={() => fileInputRef.current?.click()}
+              className={secondaryBtnCls}
+            >
+              <Upload className="h-4 w-4" />
+              <span>Change Image</span>
+            </button>
+            {previewImage ? (
+              <button
+                type="button"
+                onClick={() => updateTrackAt(editingIdx, { image: "" })}
+                className={secondaryBtnCls}
+              >
+                <RotateCcw className="h-4 w-4" />
+                <span>Remove Image</span>
+              </button>
+            ) : null}
+          </div>
+        </div>
+
         <div>
           <label className={labelCls}>Track CTA Label</label>
           <input
@@ -295,7 +410,8 @@ export function ExpertiseTab({ data, onChange }: ExpertiseTabProps) {
             Expertise ({tracks.length})
           </h2>
           <p className="text-xs font-medium text-[#1B4F7C]">
-            Click a row or Edit to manage details, reorder rows, or update section copy.
+            Click a row or Edit to manage details, reorder rows, or update
+            section copy.
           </p>
         </div>
 
@@ -391,74 +507,93 @@ export function ExpertiseTab({ data, onChange }: ExpertiseTabProps) {
               </tr>
             </thead>
             <tbody className="divide-y divide-[#639CC5]/20">
-              {filteredTracks.map(({ track, idx }) => (
-                <tr
-                  key={track.id || `${track.code ?? track.num ?? idx}-${idx}`}
-                  onClick={() => setEditingIdx(idx)}
-                  className="group relative cursor-pointer transition-all duration-200 hover:bg-gradient-to-r hover:from-[#EEF5FC] hover:via-[#F6FAFE] hover:to-[#EEF5FC] hover:shadow-[inset_4px_0_0_#03203D]"
-                >
-                  <td className="px-4 py-3.5 font-mono text-xs font-bold text-[#1B4F7C] transition-colors duration-200 group-hover:text-[#03203D]">
-                    {track.code || track.num || String(idx + 1).padStart(2, "0")}
-                  </td>
-                  <td className="px-4 py-3.5">
-                    <div className="font-extrabold text-[#03203D] transition-transform duration-200 group-hover:translate-x-0.5">
-                      {track.title}
-                    </div>
-                    <div className="text-xs text-[#1B4F7C] transition-colors duration-200 group-hover:text-[#03203D]">
-                      {track.shortSubtitle}
-                    </div>
-                  </td>
-                  <td className="px-4 py-3.5">
-                    <span className="inline-flex rounded-full border border-[#639CC5]/35 bg-[#EEF5FC] px-2.5 py-0.5 text-[10px] font-extrabold uppercase text-[#03203D] transition duration-200 group-hover:scale-105 group-hover:border-[#03203D]/35 group-hover:bg-[#03203D] group-hover:text-white">
-                      {track.badge || "TRACK"}
-                    </span>
-                  </td>
-                  <td className="min-w-[260px] max-w-xl px-4 py-3.5 text-sm font-medium leading-relaxed text-[#03203D]">
-                    <p className="whitespace-normal">{track.description}</p>
-                  </td>
-                  <td
-                    className="px-4 py-3.5 text-right"
-                    onClick={(e) => e.stopPropagation()}
+              {filteredTracks.map(({ track, idx }) => {
+                const trackImg =
+                  typeof track.image === "string" ? track.image.trim() : "";
+                return (
+                  <tr
+                    key={track.id || `${track.code ?? track.num ?? idx}-${idx}`}
+                    onClick={() => setEditingIdx(idx)}
+                    className="group relative cursor-pointer transition-all duration-200 hover:bg-gradient-to-r hover:from-[#EEF5FC] hover:via-[#F6FAFE] hover:to-[#EEF5FC] hover:shadow-[inset_4px_0_0_#03203D]"
                   >
-                    <div className="inline-flex items-center gap-1.5">
-                      <button
-                        type="button"
-                        onClick={() => handleMoveTrack(idx, -1)}
-                        disabled={idx === 0}
-                        aria-label={`Move ${track.title} up`}
-                        className="rounded-lg border border-[#639CC5]/30 bg-white p-1.5 text-[#03203D] transition duration-200 hover:-translate-y-0.5 hover:border-[#03203D]/35 hover:bg-[#EEF5FC] hover:shadow-xs active:translate-y-0 disabled:opacity-40 disabled:hover:translate-y-0 cursor-pointer"
-                      >
-                        <ArrowUp className="h-3.5 w-3.5" />
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => handleMoveTrack(idx, 1)}
-                        disabled={idx === tracks.length - 1}
-                        aria-label={`Move ${track.title} down`}
-                        className="rounded-lg border border-[#639CC5]/30 bg-white p-1.5 text-[#03203D] transition duration-200 hover:-translate-y-0.5 hover:border-[#03203D]/35 hover:bg-[#EEF5FC] hover:shadow-xs active:translate-y-0 disabled:opacity-40 disabled:hover:translate-y-0 cursor-pointer"
-                      >
-                        <ArrowDown className="h-3.5 w-3.5" />
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => setEditingIdx(idx)}
-                        className={secondaryBtnCls}
-                      >
-                        <Pencil className="h-3.5 w-3.5" />
-                        <span>Edit</span>
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => handleRemoveTrack(idx)}
-                        aria-label={`Delete ${track.title}`}
-                        className="rounded-xl border border-red-200 bg-red-50 p-2 text-red-700 transition duration-200 hover:-translate-y-0.5 hover:border-red-300 hover:bg-red-100 hover:shadow-xs active:translate-y-0 cursor-pointer"
-                      >
-                        <Trash2 className="h-3.5 w-3.5" />
-                      </button>
-                    </div>
-                  </td>
-                </tr>
-              ))}
+                    <td className="px-4 py-3.5 font-mono text-xs font-bold text-[#1B4F7C] transition-colors duration-200 group-hover:text-[#03203D]">
+                      {track.code ||
+                        track.num ||
+                        String(idx + 1).padStart(2, "0")}
+                    </td>
+                    <td className="px-4 py-3.5">
+                      <div className="flex items-center gap-2.5">
+                        {trackImg ? (
+                          <div className="flex h-9 w-12 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-[#639CC5]/35 bg-white p-1">
+                            <img
+                              src={trackImg}
+                              alt={`${track.title} preview`}
+                              className="h-full w-full object-contain"
+                            />
+                          </div>
+                        ) : null}
+                        <div>
+                          <div className="font-extrabold text-[#03203D] transition-transform duration-200 group-hover:translate-x-0.5">
+                            {track.title}
+                          </div>
+                          <div className="text-xs text-[#1B4F7C] transition-colors duration-200 group-hover:text-[#03203D]">
+                            {track.shortSubtitle}
+                          </div>
+                        </div>
+                      </div>
+                    </td>
+                    <td className="px-4 py-3.5">
+                      <span className="inline-flex rounded-full border border-[#639CC5]/35 bg-[#EEF5FC] px-2.5 py-0.5 text-[10px] font-extrabold uppercase text-[#03203D] transition duration-200 group-hover:scale-105 group-hover:border-[#03203D]/35 group-hover:bg-[#03203D] group-hover:text-white">
+                        {track.badge || "TRACK"}
+                      </span>
+                    </td>
+                    <td className="min-w-[260px] max-w-xl px-4 py-3.5 text-sm font-medium leading-relaxed text-[#03203D]">
+                      <p className="whitespace-normal">{track.description}</p>
+                    </td>
+                    <td
+                      className="px-4 py-3.5 text-right"
+                      onClick={(e) => e.stopPropagation()}
+                    >
+                      <div className="inline-flex items-center gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() => handleMoveTrack(idx, -1)}
+                          disabled={idx === 0}
+                          aria-label={`Move ${track.title} up`}
+                          className="rounded-lg border border-[#639CC5]/30 bg-white p-1.5 text-[#03203D] transition duration-200 hover:-translate-y-0.5 hover:border-[#03203D]/35 hover:bg-[#EEF5FC] hover:shadow-xs active:translate-y-0 disabled:opacity-40 disabled:hover:translate-y-0 cursor-pointer"
+                        >
+                          <ArrowUp className="h-3.5 w-3.5" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleMoveTrack(idx, 1)}
+                          disabled={idx === tracks.length - 1}
+                          aria-label={`Move ${track.title} down`}
+                          className="rounded-lg border border-[#639CC5]/30 bg-white p-1.5 text-[#03203D] transition duration-200 hover:-translate-y-0.5 hover:border-[#03203D]/35 hover:bg-[#EEF5FC] hover:shadow-xs active:translate-y-0 disabled:opacity-40 disabled:hover:translate-y-0 cursor-pointer"
+                        >
+                          <ArrowDown className="h-3.5 w-3.5" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setEditingIdx(idx)}
+                          className={secondaryBtnCls}
+                        >
+                          <Pencil className="h-3.5 w-3.5" />
+                          <span>Edit</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleRemoveTrack(idx)}
+                          aria-label={`Delete ${track.title}`}
+                          className="rounded-xl border border-red-200 bg-red-50 p-2 text-red-700 transition duration-200 hover:-translate-y-0.5 hover:border-red-300 hover:bg-red-100 hover:shadow-xs active:translate-y-0 cursor-pointer"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                        </button>
+                      </div>
+                    </td>
+                  </tr>
+                );
+              })}
             </tbody>
           </table>
         </div>
