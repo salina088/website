@@ -74,76 +74,46 @@ export async function POST(req: Request) {
         .string()
         .trim()
         .min(3, "Name must be at least 3 characters.")
-        .regex(
-          /^[a-zA-Z\s.'-]+$/,
-          "Name should contain only letters and spaces."
-        )
-        .refine(
-          (val) => /[aeiouyAEIOUY]/.test(val),
-          "Please enter a valid full name."
-        ),
+        .regex(/^[a-zA-Z\s.'-]+$/, "Name should contain only letters and spaces.")
+        .refine((val) => /[aeiouyAEIOUY]/.test(val), "Please enter a valid full name."),
       email: z.string().trim().email("Please enter a valid email address."),
       service: z
         .string()
         .trim()
-        .refine(
-          (val) => config.services.includes(val),
-          "Please select a valid service."
-        ),
+        .refine((val) => config.services.includes(val), "Please select a valid service."),
       budget: z
         .string()
         .trim()
-        .refine(
-          (val) => config.budgets.includes(val),
-          "Please select a valid budget range."
-        ),
+        .refine((val) => config.budgets.includes(val), "Please select a valid budget range."),
       details: z
         .string()
         .trim()
-        .min(
-          config.minDetailsChars,
-          `Project details must be at least ${config.minDetailsChars} characters.`
-        )
-        .refine(
-          isMeaningfulText,
-          "Please write a clear description of your project (at least 4 real words)."
-        ),
+        .min(config.minDetailsChars, `Project details must be at least ${config.minDetailsChars} characters.`)
+        .refine(isMeaningfulText, "Please write a clear description of your project (at least 4 real words)."),
     });
 
     const parsed = projectSchema.safeParse(body);
-
     if (!parsed.success) {
       const flattened = parsed.error.flatten().fieldErrors;
       const fieldErrors: Record<string, string> = {};
       for (const [key, msgs] of Object.entries(flattened)) {
         if (msgs && msgs.length > 0) fieldErrors[key] = msgs[0];
       }
-
       return NextResponse.json(
-        {
-          success: false,
-          message: "Please fix the validation errors.",
-          fieldErrors,
-        },
+        { success: false, message: "Please fix the validation errors.", fieldErrors },
         { status: 400 }
       );
     }
 
     if (!process.env.MONGODB_URI) {
       return NextResponse.json(
-        {
-          success: false,
-          message: "Database is not configured (MONGODB_URI missing).",
-        },
+        { success: false, message: "Database is not configured (MONGODB_URI missing)." },
         { status: 500 }
       );
     }
 
     await connectDB();
-    const inquiry = await ProjectInquiry.create({
-      ...parsed.data,
-      status: "new",
-    });
+    const inquiry = await ProjectInquiry.create({ ...parsed.data, status: "new" });
 
     return NextResponse.json(
       {

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import {
   Mail,
   Trash2,
@@ -13,8 +13,6 @@ import {
   Search,
   Inbox,
   Settings2,
-  CheckCircle2,
-  AlertCircle,
   Sparkles,
   MapPin,
   Clock,
@@ -23,6 +21,7 @@ import {
   X,
 } from "lucide-react";
 import { TablePagination } from "./TablePagination";
+import { useCmsToast } from "@/components/admin/CmsToastProvider";
 
 type Status = "unread" | "replied" | "archived";
 
@@ -135,6 +134,7 @@ const normalizeStatus = (s: unknown): Status =>
   s === "replied" || s === "archived" ? s : "unread";
 
 export default function AdminContactPage() {
+  const { notify } = useCmsToast();
   const [tab, setTab] = useState<"inbox" | "cms">("inbox");
   const [cms, setCms] = useState<CMS>(INIT);
   const [msgs, setMsgs] = useState<Msg[]>([]);
@@ -146,14 +146,6 @@ export default function AdminContactPage() {
   const [savingEdit, setSavingEdit] = useState(false);
   const [rowBusyId, setRowBusyId] = useState<string | null>(null);
   const [editing, setEditing] = useState<EditDraft | null>(null);
-  const [toast, setToast] = useState<{ ok: boolean; text: string } | null>(null);
-  const toastTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-
-  const note = (ok: boolean, text: string) => {
-    if (toastTimer.current) clearTimeout(toastTimer.current);
-    setToast({ ok, text });
-    toastTimer.current = setTimeout(() => setToast(null), 3200);
-  };
 
   const load = async (signal?: AbortSignal) => {
     setBusy(true);
@@ -202,11 +194,14 @@ export default function AdminContactPage() {
         setMsgs(normalized);
       } else {
         const err = await subRes.json().catch(() => ({}));
-        note(false, err?.message || `Failed to load inbox (${subRes.status}).`);
+        notify(
+          "error",
+          err?.message || `Failed to load inbox (${subRes.status}).`
+        );
       }
     } catch (error) {
       if ((error as { name?: string })?.name !== "AbortError") {
-        note(false, "Network error loading Contact Inbox.");
+        notify("error", "Network error loading Contact Inbox.");
       }
     } finally {
       setBusy(false);
@@ -216,10 +211,7 @@ export default function AdminContactPage() {
   useEffect(() => {
     const controller = new AbortController();
     load(controller.signal);
-    return () => {
-      controller.abort();
-      if (toastTimer.current) clearTimeout(toastTimer.current);
-    };
+    return () => controller.abort();
   }, []);
 
   const saveCms = async (e: React.FormEvent) => {
@@ -233,10 +225,11 @@ export default function AdminContactPage() {
         body: JSON.stringify({ key: "contact-page", payload: cms }),
       });
       const j = await r.json().catch(() => ({}));
-      note(
-        r.ok,
-        r.ok ? "Contact CMS saved & live!" : j?.message || "Failed to save CMS."
-      );
+      if (r.ok) {
+        notify("success", "Contact CMS saved & live!");
+      } else {
+        notify("error", j?.message || "Failed to save CMS.");
+      }
     } finally {
       setBusy(false);
     }
@@ -292,12 +285,12 @@ export default function AdminContactPage() {
           )
         );
         setEditing(null);
-        note(true, "Inquiry updated in database.");
+        notify("success", "Inquiry updated in database.");
       } else {
-        note(false, j?.message || "Failed to update inquiry.");
+        notify("error", j?.message || "Failed to update inquiry.");
       }
     } catch {
-      note(false, "Network error updating inquiry.");
+      notify("error", "Network error updating inquiry.");
     } finally {
       setSavingEdit(false);
     }
@@ -314,9 +307,9 @@ export default function AdminContactPage() {
       });
       if (r.ok) {
         setMsgs((p) => p.map((m) => (m._id === id ? { ...m, status } : m)));
-        note(true, `Marked ${status}.`);
+        notify("success", `Marked ${status}.`);
       } else {
-        note(false, "Failed to update message status.");
+        notify("error", "Failed to update message status.");
       }
     } finally {
       setRowBusyId(null);
@@ -335,9 +328,9 @@ export default function AdminContactPage() {
         document.execCommand("copy");
         document.body.removeChild(ta);
       }
-      note(true, `Copied ${email}`);
+      notify("info", `Copied ${email}`);
     } catch {
-      note(false, "Could not copy email.");
+      notify("error", "Could not copy email.");
     }
   };
 
@@ -351,9 +344,9 @@ export default function AdminContactPage() {
       });
       if (r.ok) {
         setMsgs((p) => p.filter((m) => m._id !== id));
-        note(true, "Message deleted.");
+        notify("success", "Message deleted.");
       } else {
-        note(false, "Failed to delete message.");
+        notify("error", "Failed to delete message.");
       }
     } finally {
       setRowBusyId(null);
@@ -426,24 +419,6 @@ export default function AdminContactPage() {
           </a>
         </div>
       </div>
-
-      {/* Toast */}
-      {toast && (
-        <div
-          className={`flex items-center gap-2.5 rounded-2xl border px-5 py-3.5 text-sm font-bold shadow-sm ${
-            toast.ok
-              ? "border-emerald-200 bg-emerald-50 text-emerald-900"
-              : "border-red-200 bg-red-50 text-red-800"
-          }`}
-        >
-          {toast.ok ? (
-            <CheckCircle2 className="h-4 w-4" />
-          ) : (
-            <AlertCircle className="h-4 w-4" />
-          )}
-          {toast.text}
-        </div>
-      )}
 
       {/* KPI Summary */}
       <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
@@ -876,7 +851,7 @@ export default function AdminContactPage() {
                   onChange={(e) =>
                     setEditing({
                       ...editing,
-                      status: e.target.value as Status,
+                      status: normalizeStatus(e.target.value),
                     })
                   }
                   className={inp}
@@ -919,14 +894,14 @@ export default function AdminContactPage() {
               <button
                 type="button"
                 onClick={() => setEditing(null)}
-                className="rounded-2xl border border-slate-300 bg-white px-5 py-2.5 text-sm font-bold text-[#03203D] hover:bg-slate-50"
+                className="rounded-2xl border border-slate-300 bg-white px-5 py-2.5 text-sm font-bold text-[#03203D] transition hover:bg-slate-50"
               >
                 Cancel
               </button>
               <button
                 type="submit"
                 disabled={savingEdit}
-                className="inline-flex items-center gap-2 rounded-2xl bg-[#03203D] px-5 py-2.5 text-sm font-extrabold text-white transition hover:bg-[#174673] disabled:opacity-60"
+                className="inline-flex items-center gap-2 rounded-2xl bg-[#03203D] px-5 py-2.5 text-sm font-bold text-white transition hover:bg-[#174673] disabled:opacity-60"
               >
                 <Save className="h-4 w-4" />
                 {savingEdit ? "Saving..." : "Save Changes"}

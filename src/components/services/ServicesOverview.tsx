@@ -31,6 +31,12 @@ export const ServicesOverview: React.FC<ServicesOverviewProps> = ({ data }) => {
   const sectionRef = useRef<HTMLElement>(null);
 
   useEffect(() => {
+    if (selectedStep >= cms.methodologySteps.length) {
+      setSelectedStep(0);
+    }
+  }, [cms.methodologySteps.length, selectedStep]);
+
+  useEffect(() => {
     const elements = sectionRef.current?.querySelectorAll(".sb-reveal");
     if (!elements || elements.length === 0) return;
 
@@ -328,7 +334,7 @@ export const ServicesOverview: React.FC<ServicesOverviewProps> = ({ data }) => {
 
               return (
                 <article
-                  key={item.id}
+                  key={`${item.id}-${index}`}
                   onMouseEnter={() => setActiveIndex(index)}
                   onMouseLeave={() => setActiveIndex(null)}
                   className="sb-service sb-reveal relative grid items-center gap-10 lg:grid-cols-12 lg:gap-16"
@@ -435,7 +441,7 @@ export const ServicesOverview: React.FC<ServicesOverviewProps> = ({ data }) => {
                 const isSelected = selectedStep === idx;
                 return (
                   <button
-                    key={step.step}
+                    key={`${step.step}-${idx}`}
                     type="button"
                     onClick={() => setSelectedStep(idx)}
                     onMouseEnter={() => setSelectedStep(idx)}
@@ -461,7 +467,7 @@ export const ServicesOverview: React.FC<ServicesOverviewProps> = ({ data }) => {
                             : "text-[#7a92ae] group-hover/tab:text-[#4778ae]"
                         }`}
                       >
-                        0{idx + 1}
+                        {String(idx + 1).padStart(2, "0")}
                       </span>
                     </div>
 
@@ -488,7 +494,7 @@ export const ServicesOverview: React.FC<ServicesOverviewProps> = ({ data }) => {
 
             {currentMethod && (
               <div
-                key={currentMethod.step}
+                key={`stage-${selectedStep}-${currentMethod.step}`}
                 className="sb-stage-enter mt-14 grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-14 items-center"
               >
                 <div className="lg:col-span-5 flex items-center gap-6">
@@ -523,7 +529,7 @@ export const ServicesOverview: React.FC<ServicesOverviewProps> = ({ data }) => {
                   <div className="mt-7 flex items-center gap-3">
                     {cms.methodologySteps.map((s, i) => (
                       <button
-                        key={s.step}
+                        key={`dot-${s.step}-${i}`}
                         type="button"
                         aria-label={`Select step ${i + 1}`}
                         onClick={() => setSelectedStep(i)}
@@ -568,7 +574,7 @@ export const ServicesOverview: React.FC<ServicesOverviewProps> = ({ data }) => {
                 const isHighlighted = activePillar === idx;
                 return (
                   <div
-                    key={pillar.code}
+                    key={`${pillar.code}-${idx}`}
                     onMouseEnter={() => setActivePillar(idx)}
                     onClick={() => setActivePillar(idx)}
                     style={{ animationDelay: `${idx * 420}ms` }}

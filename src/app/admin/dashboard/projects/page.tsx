@@ -1,12 +1,13 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
-import { Mail, Trash2, Save, RefreshCw, Copy, Reply, ExternalLink, FolderKanban, Settings2, Pencil, X, Phone, Layers } from "lucide-react";
+import { useEffect, useMemo, useState } from "react";
+import { Mail, Trash2, Save, RefreshCw, Copy, Reply, ExternalLink, FolderKanban, Settings2, Pencil, X, Layers } from "lucide-react";
 import { TablePagination } from "../contact/TablePagination";
+import { useCmsToast } from "@/components/admin/CmsToastProvider";
 
-type Inquiry = { _id: string; clientName: string; email: string; phone?: string; service: string; budget: string; brief: string; createdAt?: string };
+type Inquiry = { _id: string; clientName: string; email: string; service: string; budget: string; brief: string; createdAt?: string };
 type CMS = { heroBadge: string; heroTitle: string; heroSubtitle: string; submitLabel: string; successMessage: string; minDetailsChars: number; servicesCsv: string; budgetsCsv: string };
-type Draft = Omit<Inquiry, "createdAt"> & { phone: string };
+type Draft = Omit<Inquiry, "createdAt">;
 type Errs = Record<string, string>;
 
 const DEF_SERVICES = ["Web Development", "Mobile App Development", "UI/UX Design", "Digital Marketing", "Others"];
@@ -27,12 +28,17 @@ const parseList = (v: unknown, fb: string[]) => {
   return arr.length ? Array.from(new Set(arr)) : fb;
 };
 const withNotSure = (b: string[]) => (b.some((x) => x.toLowerCase() === "not sure yet") ? b : [...b, "Not Sure Yet"]);
-const reqInquiry = (id: string, init: RequestInit) =>
-  fetch(`/api/admin/project-inquiries/${id}`, init).then((r) => (r.status === 404 || r.status === 405 ? fetch(`/api/admin/submissions/projects/${id}`, init) : r));
+const reqInquiry = (id: string, init: RequestInit) => fetch(`/api/admin/submissions/projects/${id}`, init);
 const gmail = (to: string, svc: string) => `https://mail.google.com/mail/?${new URLSearchParams({ view: "cm", fs: "1", to, su: `Re: ${svc} Inquiry` })}`;
 const initials = (n: string) => n.trim().split(/\s+/).slice(0, 2).map((p) => p[0]?.toUpperCase() ?? "").join("") || "?";
 
+async function readError(r: Response, fallback: string): Promise<string> {
+  const j = await r.clone().json().catch(() => null);
+  return j?.message || j?.error || `${fallback} (${r.status})`;
+}
+
 export default function AdminProjectsPage() {
+  const { notify } = useCmsToast();
   const [tab, setTab] = useState<"inquiries" | "cms">("inquiries");
   const [cms, setCms] = useState<CMS>(INIT_CMS);
   const [cmsErr, setCmsErr] = useState<Errs>({});
@@ -43,14 +49,6 @@ export default function AdminProjectsPage() {
   const [busy, setBusy] = useState(false);
   const [draft, setDraft] = useState<Draft | null>(null);
   const [draftErr, setDraftErr] = useState<Errs>({});
-  const [toast, setToast] = useState<{ ok: boolean; text: string } | null>(null);
-  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
-
-  const notify = (ok: boolean, text: string) => {
-    if (timer.current) clearTimeout(timer.current);
-    setToast({ ok, text });
-    timer.current = setTimeout(() => setToast(null), 3000);
-  };
 
   const load = async () => {
     setBusy(true);
@@ -79,12 +77,11 @@ export default function AdminProjectsPage() {
         const raw = j?.data?.projectInquiries ?? j?.data?.projects ?? j?.data?.inquiries ?? [];
         setItems(Array.isArray(raw) ? raw.map((r: Record<string, unknown>) => ({
           _id: String(r._id ?? r.id ?? ""),
-          clientName: String(r.clientName ?? r.fullName ?? r.name ?? "Unnamed"),
+          clientName: String(r.fullName ?? r.clientName ?? r.name ?? "Unnamed"),
           email: String(r.email ?? ""),
-          phone: r.phone ? String(r.phone) : undefined,
           service: String(r.service ?? DEF_SERVICES[0]),
           budget: String(r.budget ?? "Not Sure Yet"),
-          brief: String(r.brief ?? r.details ?? r.message ?? ""),
+          brief: String(r.details ?? r.brief ?? r.message ?? ""),
           createdAt: r.createdAt ? String(r.createdAt) : undefined,
         })) : []);
       }
@@ -93,7 +90,6 @@ export default function AdminProjectsPage() {
 
   useEffect(() => {
     load();
-    return () => { if (timer.current) clearTimeout(timer.current); };
   }, []);
 
   const services = useMemo(() => parseList(cms.servicesCsv, DEF_SERVICES), [cms.servicesCsv]);
@@ -114,16 +110,24 @@ export default function AdminProjectsPage() {
     if (!services.length) errs.servicesCsv = "Add 1+ service";
     if (!budgets.length) errs.budgetsCsv = "Add 1+ budget";
     setCmsErr(errs);
-    if (Object.keys(errs).length) return notify(false, "Fix CMS fields.");
+    if (Object.keys(errs).length) {
+      notify("warning", "Fix CMS fields.");
+      return;
+    }
 
     setBusy(true);
-    const payload = { ...cms, badge: cms.heroBadge.trim(), title: cms.heroTitle.trim(), subtitle: cms.heroSubtitle.trim(), services, budgets };
-    const r = await fetch("/api/admin/content", {
-      method: "PUT", credentials: "include", headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ key: "start-project-page", payload }),
-    });
-    setBusy(false);
-    notify(r.ok, r.ok ? "CMS saved & synced!" : "Failed to save CMS.");
+    try {
+      const payload = { ...cms, badge: cms.heroBadge.trim(), title: cms.heroTitle.trim(), subtitle: cms.heroSubtitle.trim(), services, budgets };
+      const r = await fetch("/api/admin/content", {
+        method: "PUT", credentials: "include", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ key: "start-project-page", payload }),
+      });
+      if (!r.ok) {
+        notify("error", await readError(r, "Failed to save CMS"));
+        return;
+      }
+      notify("success", "CMS saved & synced!");
+    } finally { setBusy(false); }
   };
 
   const saveEdit = async (e: React.FormEvent) => {
@@ -132,35 +136,61 @@ export default function AdminProjectsPage() {
     const errs: Errs = {};
     if (draft.clientName.trim().length < 2) errs.clientName = "Min 2 chars";
     if (!EMAIL_RE.test(draft.email.trim())) errs.email = "Invalid email";
-    if (draft.phone.trim() && draft.phone.trim().length < 7) errs.phone = "Min 7 digits";
     if (!draft.service.trim()) errs.service = "Required";
     if (!draft.budget.trim()) errs.budget = "Required";
-    if (draft.brief.trim().length < Math.min(cms.minDetailsChars, 20)) errs.brief = "Brief too short";
+    if (!draft.brief.trim()) errs.brief = "Required";
     setDraftErr(errs);
     if (Object.keys(errs).length) return;
 
     setBusy(true);
-    const body = { ...draft, clientName: draft.clientName.trim(), fullName: draft.clientName.trim(), email: draft.email.trim(), brief: draft.brief.trim(), details: draft.brief.trim(), phone: draft.phone.trim() || undefined };
-    const r = await reqInquiry(draft._id, { method: "PATCH", credentials: "include", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
-    setBusy(false);
-    if (!r.ok) return notify(false, "Update failed.");
-    setItems((prev) => prev.map((x) => (x._id === draft._id ? { ...x, ...body } : x)));
-    setDraft(null);
-    notify(true, "Inquiry updated.");
+    try {
+      const body = {
+        fullName: draft.clientName.trim(),
+        email: draft.email.trim(),
+        service: draft.service.trim(),
+        budget: draft.budget.trim(),
+        details: draft.brief.trim(),
+      };
+      const r = await reqInquiry(draft._id, {
+        method: "PATCH",
+        credentials: "include",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body),
+      });
+      if (!r.ok) {
+        notify("error", await readError(r, "Update failed"));
+        return;
+      }
+      setItems((prev) => prev.map((x) => (x._id === draft._id ? {
+        ...x,
+        clientName: body.fullName,
+        email: body.email,
+        service: body.service,
+        budget: body.budget,
+        brief: body.details,
+      } : x)));
+      setDraft(null);
+      notify("success", "Inquiry updated.");
+    } finally { setBusy(false); }
   };
 
   const copyEmail = async (email: string) => {
-    try { await navigator.clipboard?.writeText(email); notify(true, `Copied ${email}`); }
-    catch { notify(false, "Copy failed."); }
+    try { await navigator.clipboard?.writeText(email); notify("info", `Copied ${email}`); }
+    catch { notify("error", "Copy failed."); }
   };
 
   const remove = async (id: string) => {
     if (!confirm("Delete permanently?")) return;
     setBusy(true);
-    const r = await reqInquiry(id, { method: "DELETE", credentials: "include" });
-    setBusy(false);
-    if (r.ok) { setItems((prev) => prev.filter((x) => x._id !== id)); notify(true, "Deleted."); }
-    else notify(false, "Delete failed.");
+    try {
+      const r = await reqInquiry(id, { method: "DELETE", credentials: "include" });
+      if (!r.ok) {
+        notify("error", await readError(r, "Delete failed"));
+        return;
+      }
+      setItems((prev) => prev.filter((x) => x._id !== id));
+      notify("success", "Deleted.");
+    } finally { setBusy(false); }
   };
 
   const errTxt = (k: string, map: Errs) => map[k] && <p className="mt-1 text-xs font-bold text-red-600">{map[k]}</p>;
@@ -181,8 +211,6 @@ export default function AdminProjectsPage() {
           </a>
         </div>
       </header>
-
-      {toast && <div className={`rounded-2xl border px-4 py-3 text-sm font-bold ${toast.ok ? "border-emerald-200 bg-emerald-50 text-emerald-900" : "border-red-200 bg-red-50 text-red-800"}`}>{toast.text}</div>}
 
       <div className="inline-flex gap-2 rounded-2xl border border-[#639CC5]/25 bg-white p-1.5">
         <button type="button" onClick={() => setTab("inquiries")} className={`inline-flex items-center gap-2 rounded-xl px-4 py-2.5 text-sm font-extrabold ${tab === "inquiries" ? "bg-[#03203D] text-white" : "text-[#03203D]"}`}><FolderKanban className="h-4 w-4" /> Inquiries ({items.length})</button>
@@ -212,7 +240,6 @@ export default function AdminProjectsPage() {
                         <div>
                           <div className="font-black text-[#03203D]">{row.clientName}</div>
                           <a href={`mailto:${row.email}`} className="flex items-center gap-1 text-xs text-slate-600 hover:text-[#03203D]"><Mail className="h-3 w-3 text-[#639CC5]" />{row.email}</a>
-                          {row.phone && <div className="flex items-center gap-1 text-xs text-slate-500"><Phone className="h-3 w-3 text-[#639CC5]" />{row.phone}</div>}
                         </div>
                       </div>
                     </td>
@@ -224,7 +251,7 @@ export default function AdminProjectsPage() {
                     <td className="whitespace-nowrap px-4 py-4 text-xs font-bold text-slate-500">{row.createdAt ? new Date(row.createdAt).toLocaleDateString() : "—"}</td>
                     <td className="whitespace-nowrap px-4 py-4 text-right">
                       <div className="inline-flex gap-1.5">
-                        <button type="button" disabled={busy} onClick={() => { setDraftErr({}); setDraft({ ...row, phone: row.phone ?? "" }); }} className="inline-flex items-center gap-1 rounded-lg bg-[#e6f0f8] px-2.5 py-1.5 text-xs font-extrabold text-[#03203D] hover:bg-[#03203D] hover:text-white disabled:opacity-60"><Pencil className="h-3.5 w-3.5" />Edit</button>
+                        <button type="button" disabled={busy} onClick={() => { setDraftErr({}); setDraft({ _id: row._id, clientName: row.clientName, email: row.email, service: row.service, budget: row.budget, brief: row.brief }); }} className="inline-flex items-center gap-1 rounded-lg bg-[#e6f0f8] px-2.5 py-1.5 text-xs font-extrabold text-[#03203D] hover:bg-[#03203D] hover:text-white disabled:opacity-60"><Pencil className="h-3.5 w-3.5" />Edit</button>
                         <a href={gmail(row.email, row.service)} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 rounded-lg border border-slate-200 px-2.5 py-1.5 text-xs font-bold text-[#03203D]"><Reply className="h-3.5 w-3.5" />Gmail</a>
                         <button type="button" onClick={() => copyEmail(row.email)} className="inline-flex items-center gap-1 rounded-lg border border-slate-200 px-2.5 py-1.5 text-xs font-bold text-[#03203D]"><Copy className="h-3.5 w-3.5" />Copy</button>
                         <button type="button" disabled={busy} onClick={() => remove(row._id)} className="inline-flex items-center gap-1 rounded-lg bg-red-50 px-2.5 py-1.5 text-xs font-bold text-red-700 hover:bg-red-600 hover:text-white disabled:opacity-60"><Trash2 className="h-3.5 w-3.5" />Delete</button>
@@ -272,9 +299,8 @@ export default function AdminProjectsPage() {
             <div className="grid gap-3 sm:grid-cols-2">
               <div><label className="text-xs font-bold uppercase">Client</label><input value={draft.clientName} onChange={(e) => setDraft({ ...draft, clientName: e.target.value })} className={inp} />{errTxt("clientName", draftErr)}</div>
               <div><label className="text-xs font-bold uppercase">Email</label><input value={draft.email} onChange={(e) => setDraft({ ...draft, email: e.target.value })} className={inp} />{errTxt("email", draftErr)}</div>
-              <div><label className="text-xs font-bold uppercase">Phone</label><input value={draft.phone} onChange={(e) => setDraft({ ...draft, phone: e.target.value })} className={inp} />{errTxt("phone", draftErr)}</div>
               <div><label className="text-xs font-bold uppercase">Service</label><select value={draft.service} onChange={(e) => setDraft({ ...draft, service: e.target.value })} className={inp}>{Array.from(new Set([...services, draft.service])).map((s) => <option key={s}>{s}</option>)}</select>{errTxt("service", draftErr)}</div>
-              <div className="sm:col-span-2"><label className="text-xs font-bold uppercase">Budget</label><select value={draft.budget} onChange={(e) => setDraft({ ...draft, budget: e.target.value })} className={inp}>{Array.from(new Set([...budgets, draft.budget])).map((b) => <option key={b}>{b}</option>)}</select>{errTxt("budget", draftErr)}</div>
+              <div><label className="text-xs font-bold uppercase">Budget</label><select value={draft.budget} onChange={(e) => setDraft({ ...draft, budget: e.target.value })} className={inp}>{Array.from(new Set([...budgets, draft.budget])).map((b) => <option key={b}>{b}</option>)}</select>{errTxt("budget", draftErr)}</div>
               <div className="sm:col-span-2"><label className="text-xs font-bold uppercase">Brief</label><textarea rows={4} value={draft.brief} onChange={(e) => setDraft({ ...draft, brief: e.target.value })} className={inp} />{errTxt("brief", draftErr)}</div>
             </div>
             <div className="flex justify-end gap-2 pt-1">
