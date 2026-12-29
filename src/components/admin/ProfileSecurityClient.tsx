@@ -1,13 +1,15 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import {
-  Eye,
-  EyeOff,
+  ArrowUpRight,
+  Bell,
+  CheckCircle2,
+  Clock,
   Home,
-  Info,
-  Lock,
+  Mail,
+  Phone,
   Shield,
   User,
 } from "lucide-react";
@@ -114,6 +116,11 @@ export default function ProfileSecurityClient({
     [loginAlertsEnabled]
   );
 
+  const openSecurityTab = useCallback(() => {
+    setActiveTab("security");
+    void loadSecurityData();
+  }, [loadSecurityData]);
+
   return (
     <div className="mx-auto max-w-7xl px-4 pt-6 pb-12 sm:px-6">
       <div className="mb-6">
@@ -153,10 +160,7 @@ export default function ProfileSecurityClient({
         </button>
         <button
           type="button"
-          onClick={() => {
-            setActiveTab("security");
-            void loadSecurityData();
-          }}
+          onClick={openSecurityTab}
           className={`flex items-center gap-2 rounded-lg px-4 py-2 text-sm font-medium transition ${
             activeTab === "security"
               ? "bg-[#0f3b66] text-white shadow-xs"
@@ -178,10 +182,11 @@ export default function ProfileSecurityClient({
             />
           </div>
           <div className="lg:col-span-5">
-            <CompactSecurityPanel
+            <ProfileSummaryPanel
               profile={profile}
-              onToggle2FA={handleToggle2FA}
-              onPasswordUpdated={loadSecurityData}
+              loginAlertsEnabled={loginAlertsEnabled}
+              recentActivity={activities[0]}
+              onOpenSecurity={openSecurityTab}
             />
           </div>
         </div>
@@ -198,207 +203,188 @@ export default function ProfileSecurityClient({
   );
 }
 
-function CompactSecurityPanel({
+function ProfileSummaryPanel({
   profile,
-  onToggle2FA,
-  onPasswordUpdated,
+  loginAlertsEnabled,
+  recentActivity,
+  onOpenSecurity,
 }: {
   profile: AdminProfileState;
-  onToggle2FA: (enabled: boolean) => Promise<void>;
-  onPasswordUpdated: () => Promise<void>;
+  loginAlertsEnabled: boolean;
+  recentActivity?: SecurityActivityItem;
+  onOpenSecurity: () => void;
 }) {
-  const [currentPassword, setCurrentPassword] = useState("");
-  const [newPassword, setNewPassword] = useState("");
-  const [confirmPassword, setConfirmPassword] = useState("");
-  const [showPw, setShowPw] = useState(false);
-  const [saving, setSaving] = useState(false);
-  const [message, setMessage] = useState<{
-    type: "ok" | "err";
-    text: string;
-  } | null>(null);
+  const initials = useMemo(() => {
+    const parts = profile.fullName.trim().split(/\s+/).filter(Boolean);
+    if (parts.length === 0) return "SA";
+    return parts
+      .slice(0, 2)
+      .map((p) => p[0]?.toUpperCase() ?? "")
+      .join("");
+  }, [profile.fullName]);
 
-  async function handleChangePassword(e: React.FormEvent) {
-    e.preventDefault();
-    setMessage(null);
-    if (newPassword.length < 8) {
-      setMessage({
-        type: "err",
-        text: "New password must be at least 8 characters.",
-      });
-      return;
-    }
-    if (newPassword !== confirmPassword) {
-      setMessage({ type: "err", text: "Passwords do not match." });
-      return;
-    }
-    setSaving(true);
-    try {
-      const res = await fetch("/api/admin/security/password", {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          currentPassword,
-          newPassword,
-          confirmPassword,
-        }),
-      });
-      const data = (await res.json().catch(() => ({}))) as {
-        error?: string;
-        message?: string;
-      };
-      if (!res.ok) {
-        setMessage({
-          type: "err",
-          text: data.error || "Failed to update password.",
-        });
-        return;
-      }
-      setCurrentPassword("");
-      setNewPassword("");
-      setConfirmPassword("");
-      setMessage({ type: "ok", text: data.message || "Password updated." });
-      await onPasswordUpdated();
-    } catch {
-      setMessage({
-        type: "err",
-        text: "Network error while updating password.",
-      });
-    } finally {
-      setSaving(false);
-    }
-  }
+  const completion = useMemo(() => {
+    const fields = [
+      profile.fullName.trim(),
+      profile.email.trim(),
+      profile.phoneNumber.trim(),
+      profile.role.trim(),
+      profile.bio.trim(),
+      profile.avatarUrl.trim(),
+    ];
+    const filled = fields.filter(Boolean).length;
+    return {
+      filled,
+      total: fields.length,
+      percent: Math.round((filled / fields.length) * 100),
+    };
+  }, [profile]);
 
   return (
-    <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-xs">
-      <h2 className="text-lg font-semibold text-slate-900">Security Settings</h2>
-      <p className="text-xs text-slate-500">
-        Manage your password and account security.
-      </p>
+    <aside className="space-y-5 rounded-2xl border border-slate-200 bg-white p-6 shadow-xs">
+      <div>
+        <h2 className="text-lg font-semibold text-slate-900">
+          Profile Overview
+        </h2>
+        <p className="text-xs text-slate-500">
+          Live snapshot of your admin identity and account readiness.
+        </p>
+      </div>
 
-      <form
-        onSubmit={handleChangePassword}
-        className="mt-5 rounded-xl border border-slate-200/80 p-4"
-      >
-        <div className="flex items-center gap-2.5">
-          <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#0f3b66] text-white">
-            <Lock className="h-4 w-4" />
-          </div>
-          <div>
-            <h3 className="text-sm font-semibold text-slate-900">
-              Change Password
-            </h3>
-            <p className="text-[11px] text-slate-500">
-              Keep your account secure with a strong password.
-            </p>
-          </div>
-        </div>
-
-        <div className="mt-4 space-y-3">
-          <input
-            type={showPw ? "text" : "password"}
-            value={currentPassword}
-            onChange={(e) => setCurrentPassword(e.target.value)}
-            placeholder="Enter current password"
-            className="w-full rounded-lg border border-slate-200 px-3 py-2 text-xs text-slate-900 outline-none focus:border-[#0f3b66]"
+      {/* Identity header */}
+      <div className="flex items-center gap-3.5 rounded-xl border border-slate-200/80 bg-slate-50/60 p-4">
+        {profile.avatarUrl ? (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img
+            src={profile.avatarUrl}
+            alt={profile.fullName}
+            className="h-12 w-12 rounded-full object-cover ring-2 ring-white"
           />
-          <input
-            type={showPw ? "text" : "password"}
-            value={newPassword}
-            onChange={(e) => setNewPassword(e.target.value)}
-            placeholder="Enter new password"
-            className="w-full rounded-lg border border-slate-200 px-3 py-2 text-xs text-slate-900 outline-none focus:border-[#0f3b66]"
-          />
-          <div className="relative">
-            <input
-              type={showPw ? "text" : "password"}
-              value={confirmPassword}
-              onChange={(e) => setConfirmPassword(e.target.value)}
-              placeholder="Confirm new password"
-              className="w-full rounded-lg border border-slate-200 py-2 pr-9 pl-3 text-xs text-slate-900 outline-none focus:border-[#0f3b66]"
-            />
-            <button
-              type="button"
-              onClick={() => setShowPw((v) => !v)}
-              aria-label="Toggle password visibility"
-              className="absolute top-1/2 right-2.5 -translate-y-1/2 text-slate-400"
-            >
-              {showPw ? (
-                <EyeOff className="h-3.5 w-3.5" />
-              ) : (
-                <Eye className="h-3.5 w-3.5" />
-              )}
-            </button>
+        ) : (
+          <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-[#0f3b66] text-sm font-semibold text-white">
+            {initials}
           </div>
-
-          {message && (
-            <p
-              className={`text-xs font-medium ${
-                message.type === "ok" ? "text-emerald-700" : "text-rose-600"
+        )}
+        <div className="min-w-0 flex-1">
+          <p className="truncate text-sm font-semibold text-slate-900">
+            {profile.fullName || "System Admin"}
+          </p>
+          <p className="truncate text-xs text-slate-500">{profile.email}</p>
+          <div className="mt-2 flex flex-wrap gap-1.5">
+            <span className="rounded-full bg-sky-50 px-2.5 py-0.5 text-[11px] font-medium text-sky-700">
+              {profile.role}
+            </span>
+            <span
+              className={`rounded-full px-2.5 py-0.5 text-[11px] font-medium ${
+                profile.accountStatus === "Active"
+                  ? "bg-emerald-50 text-emerald-700"
+                  : "bg-amber-50 text-amber-700"
               }`}
             >
-              {message.text}
-            </p>
-          )}
-
-          <button
-            type="submit"
-            disabled={saving}
-            className="inline-flex items-center gap-1.5 rounded-lg bg-[#0f3b66] px-3.5 py-2 text-xs font-semibold text-white hover:bg-[#0c2f52] disabled:opacity-60"
-          >
-            <Lock className="h-3.5 w-3.5" />
-            {saving ? "Updating..." : "Update Password"}
-          </button>
-        </div>
-      </form>
-
-      <div className="mt-4 flex items-center justify-between rounded-xl border border-slate-200/80 p-4">
-        <div className="flex items-center gap-2.5">
-          <Shield className="h-4 w-4 text-[#0f3b66]" />
-          <div>
-            <p className="text-xs font-semibold text-slate-900">
-              Two-Factor Authentication (2FA)
-            </p>
-            <p className="text-[11px] text-slate-500">
-              Add an extra layer of security to your account.
-            </p>
+              {profile.accountStatus}
+            </span>
           </div>
         </div>
-        <div className="flex items-center gap-2">
+      </div>
+
+      {/* Profile completion */}
+      <div className="rounded-xl border border-slate-200/80 p-4">
+        <div className="flex items-center justify-between text-xs">
+          <span className="font-semibold text-slate-800">
+            Profile Completeness
+          </span>
+          <span className="font-semibold text-[#0f3b66]">
+            {completion.percent}% ({completion.filled}/{completion.total})
+          </span>
+        </div>
+        <div className="mt-2.5 h-2 w-full overflow-hidden rounded-full bg-slate-100">
+          <div
+            className="h-full rounded-full bg-[#0f3b66] transition-all duration-300"
+            style={{ width: `${completion.percent}%` }}
+          />
+        </div>
+        <p className="mt-2 text-[11px] text-slate-500">
+          {completion.percent === 100
+            ? "All profile fields and avatar are configured."
+            : "Add any missing contact details, bio, or avatar photo."}
+        </p>
+      </div>
+
+      {/* Contact & session metadata */}
+      <div className="space-y-2.5 rounded-xl border border-slate-200/80 p-4 text-xs">
+        <div className="flex items-center justify-between gap-3">
+          <span className="flex items-center gap-2 text-slate-500">
+            <Mail className="h-3.5 w-3.5 text-slate-400" />
+            Email
+          </span>
+          <span className="truncate font-medium text-slate-800">
+            {profile.email || "Not set"}
+          </span>
+        </div>
+        <div className="flex items-center justify-between gap-3">
+          <span className="flex items-center gap-2 text-slate-500">
+            <Phone className="h-3.5 w-3.5 text-slate-400" />
+            Phone
+          </span>
+          <span className="font-medium text-slate-800">
+            {profile.phoneNumber || "Not set"}
+          </span>
+        </div>
+        <div className="flex items-center justify-between gap-3">
+          <span className="flex items-center gap-2 text-slate-500">
+            <Clock className="h-3.5 w-3.5 text-slate-400" />
+            Last Login
+          </span>
+          <span className="text-right font-medium text-slate-800">
+            {profile.lastLoginAt}
+          </span>
+        </div>
+      </div>
+
+      {/* Read-only security posture + jump link */}
+      <div className="rounded-xl border border-slate-200/80 bg-slate-50/70 p-4">
+        <div className="flex items-center justify-between text-xs">
+          <span className="flex items-center gap-1.5 font-semibold text-slate-800">
+            <CheckCircle2 className="h-4 w-4 text-emerald-600" />
+            Security Posture
+          </span>
           <button
             type="button"
-            role="switch"
-            aria-checked={profile.twoFactorEnabled}
-            onClick={() => void onToggle2FA(!profile.twoFactorEnabled)}
-            className={`relative inline-flex h-5 w-10 items-center rounded-full transition ${
-              profile.twoFactorEnabled ? "bg-[#0f3b66]" : "bg-slate-200"
-            }`}
+            onClick={onOpenSecurity}
+            className="inline-flex items-center gap-1 font-medium text-[#0f3b66] hover:underline"
           >
-            <span
-              className={`inline-block h-3.5 w-3.5 transform rounded-full bg-white transition ${
-                profile.twoFactorEnabled ? "translate-x-5" : "translate-x-1"
-              }`}
-            />
+            Security tab
+            <ArrowUpRight className="h-3.5 w-3.5" />
           </button>
-          <span className="text-[11px] text-slate-500">
-            {profile.twoFactorEnabled ? "Enabled" : "Enable 2FA"}
-          </span>
         </div>
-      </div>
 
-      <div className="mt-4 flex items-center justify-between rounded-xl border border-slate-200/80 bg-slate-50/70 px-4 py-3">
-        <div className="flex items-center gap-2 text-xs text-slate-600">
-          <Info className="h-4 w-4 text-slate-400" />
-          <span>
-            Your account is secure. Last login:{" "}
-            <strong className="font-semibold text-slate-800">
-              {profile.lastLoginAt}
-            </strong>
-          </span>
+        <div className="mt-3 grid grid-cols-2 gap-2 text-[11px]">
+          <div className="rounded-lg border border-slate-200/80 bg-white px-3 py-2">
+            <p className="text-slate-400">2FA Status</p>
+            <p className="mt-0.5 font-semibold text-slate-800">
+              {profile.twoFactorEnabled ? "Enabled" : "Disabled"}
+            </p>
+          </div>
+          <div className="rounded-lg border border-slate-200/80 bg-white px-3 py-2">
+            <p className="flex items-center gap-1 text-slate-400">
+              <Bell className="h-3 w-3" />
+              Login Alerts
+            </p>
+            <p className="mt-0.5 font-semibold text-slate-800">
+              {loginAlertsEnabled ? "Enabled" : "Disabled"}
+            </p>
+          </div>
         </div>
-        <span className="rounded-full bg-emerald-50 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-700">
-          {profile.accountStatus}
-        </span>
+
+        {recentActivity && (
+          <p className="mt-3 truncate text-[11px] text-slate-500">
+            Latest event:{" "}
+            <span className="font-medium text-slate-700">
+              {recentActivity.title}
+            </span>
+          </p>
+        )}
       </div>
-    </div>
+    </aside>
   );
 }

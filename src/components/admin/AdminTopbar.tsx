@@ -1,6 +1,6 @@
 "use client";
 
-import { Bell, Search, ChevronDown } from "lucide-react";
+import { Bell, CheckCircle2, Search } from "lucide-react";
 
 interface AdminTopbarProps {
   fullName: string;
@@ -8,6 +8,9 @@ interface AdminTopbarProps {
   avatarUrl: string;
   searchQuery: string;
   onSearchChange: (val: string) => void;
+  onProfileClick?: () => void;
+  onNotificationsClick?: () => void;
+  hasUnreadNotifications?: boolean;
 }
 
 export function AdminTopbar({
@@ -16,9 +19,13 @@ export function AdminTopbar({
   avatarUrl,
   searchQuery,
   onSearchChange,
+  onProfileClick,
+  onNotificationsClick,
+  hasUnreadNotifications = false,
 }: AdminTopbarProps) {
   const initials = fullName
     .split(" ")
+    .filter(Boolean)
     .map((p) => p[0])
     .join("")
     .slice(0, 2)
@@ -40,30 +47,46 @@ export function AdminTopbar({
       <div className="ml-4 flex items-center gap-4">
         <button
           type="button"
+          onClick={onNotificationsClick}
           aria-label="Notifications"
-          className="rounded-lg p-2 text-slate-600 transition hover:bg-slate-100"
+          className="relative rounded-lg p-2 text-slate-600 transition hover:bg-slate-100 hover:text-slate-900"
         >
-          <Bell className="h-4 w-4" />
+          <Bell className="h-5 w-5 stroke-[1.75]" />
+          {hasUnreadNotifications && (
+            <span className="absolute top-1.5 right-1.5 h-2 w-2 rounded-full bg-sky-500" />
+          )}
         </button>
 
-        <div className="flex items-center gap-2.5">
+        <div className="h-6 w-px bg-slate-200" />
+
+        <button
+          type="button"
+          onClick={onProfileClick}
+          title={role}
+          className="flex items-center gap-3 rounded-lg px-2 py-1 text-left transition hover:bg-slate-50"
+        >
           {avatarUrl ? (
             <img
               src={avatarUrl}
               alt={fullName}
-              className="h-9 w-9 rounded-full object-cover"
+              className="h-10 w-10 rounded-full object-cover"
             />
           ) : (
-            <div className="flex h-9 w-9 items-center justify-center rounded-full bg-[#0f3b66] text-xs font-semibold text-white">
-              {initials || "SA"}
+            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-[#0f3b66] to-[#3b6e9c] text-sm font-bold text-white">
+              {initials || "SB"}
             </div>
           )}
-          <div className="hidden text-left leading-tight sm:block">
-            <p className="text-sm font-semibold text-slate-900">{fullName}</p>
-            <p className="text-xs text-slate-500">{role}</p>
+
+          <div className="hidden leading-tight sm:block">
+            <p className="text-sm font-semibold text-slate-900">
+              {fullName || "SynthBit Admin"}
+            </p>
+            <p className="mt-0.5 flex items-center gap-1 text-xs font-medium text-emerald-600">
+              <CheckCircle2 className="h-3.5 w-3.5 shrink-0" />
+              Authenticated
+            </p>
           </div>
-          <ChevronDown className="h-4 w-4 text-slate-400" />
-        </div>
+        </button>
       </div>
     </header>
   );

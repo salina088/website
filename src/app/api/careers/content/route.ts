@@ -9,7 +9,10 @@ import {
   getCareersPageContent,
   normalizeCareersPayload,
 } from "../../../../lib/careerscontent.server";
-import type { CareersPageContentPayload } from "../../../../lib/careerscontent";
+import {
+  DEFAULT_CAREERS_CONTENT,
+  type CareersPageContentPayload,
+} from "../../../../lib/careerscontent";
 import { connectDB } from "../../../../lib/mongodb";
 
 export const runtime = "nodejs";
@@ -148,6 +151,58 @@ export async function PUT(req: NextRequest) {
     console.error("PUT /api/careers/content error:", error);
     return NextResponse.json(
       { success: false, message: "Failed to publish Careers CMS content." },
+      { status: 500 }
+    );
+  }
+}
+
+export async function DELETE(req: NextRequest) {
+  try {
+    if (!(await isAdminRequestAuthorized(req))) {
+      return NextResponse.json(
+        { success: false, message: "Unauthorized." },
+        { status: 401 }
+      );
+    }
+
+    await connectDB();
+
+    const updated = await CareersContentModel.findOneAndUpdate(
+      { key: { $in: CAREERS_LOOKUP_KEYS } },
+      {
+        $set: {
+          key: CAREERS_PAGE_KEY,
+          hero: DEFAULT_CAREERS_CONTENT.hero,
+          culture: DEFAULT_CAREERS_CONTENT.culture,
+          roles: DEFAULT_CAREERS_CONTENT.roles,
+          hiring: DEFAULT_CAREERS_CONTENT.hiring,
+        },
+      },
+      {
+        upsert: true,
+        returnDocument: "after",
+        setDefaultsOnInsert: true,
+        runValidators: true,
+      }
+    )
+      .lean<Record<string, unknown>>()
+      .exec();
+
+    revalidatePath("/careers");
+
+    return NextResponse.json(
+      {
+        success: true,
+        key: CAREERS_PAGE_KEY,
+        message: "Careers CMS content reset to defaults.",
+        content: normalizeCareersPayload(updated ?? DEFAULT_CAREERS_CONTENT),
+      },
+      { status: 200, headers: { "Cache-Control": "no-store" } }
+    );
+  } catch (error) {
+    console.error("DELETE /api/careers/content error:", error);
+    return NextResponse.json(
+      { success: false, message: "Failed to reset Careers CMS content." },
       { status: 500 }
     );
   }

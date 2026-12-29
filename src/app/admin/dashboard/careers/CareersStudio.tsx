@@ -55,8 +55,8 @@ export function CareersStudio({ initialContent }: CareersStudioProps) {
   const handleReset = async () => {
     setResetting(true);
     try {
-      const res = await fetch("/api/careers/content/reset", {
-        method: "POST",
+      const res = await fetch("/api/careers/content", {
+        method: "DELETE",
       });
       const data = await res.json();
       if (!res.ok || !data?.success) {

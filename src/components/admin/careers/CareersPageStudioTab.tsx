@@ -262,8 +262,8 @@ export function CareersPageStudioTab() {
   const handleReset = async () => {
     setResetting(true);
     try {
-      const res = await fetch("/api/careers/content/reset", {
-        method: "POST",
+      const res = await fetch("/api/careers/content", {
+        method: "DELETE",
         credentials: "include",
       });
       const data = await res.json().catch(() => ({}));
