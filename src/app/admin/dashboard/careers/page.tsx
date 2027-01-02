@@ -76,7 +76,11 @@ function isRecord(val: unknown): val is Record<string, unknown> {
   return typeof val === "object" && val !== null;
 }
 
-function readString(rec: Record<string, unknown>, key: string, fallback = ""): string {
+function readString(
+  rec: Record<string, unknown>,
+  key: string,
+  fallback = ""
+): string {
   const v = rec[key];
   return typeof v === "string" ? v : fallback;
 }
@@ -99,7 +103,10 @@ function normalizeStatus(raw: unknown): ApplicationStatus {
   return "new";
 }
 
-function parseApplication(raw: unknown, fallbackId = ""): CareerApplication | null {
+function parseApplication(
+  raw: unknown,
+  fallbackId = ""
+): CareerApplication | null {
   if (!isRecord(raw)) return null;
   const id = String(raw._id ?? raw.id ?? fallbackId).trim();
   return {

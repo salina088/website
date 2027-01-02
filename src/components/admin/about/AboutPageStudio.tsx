@@ -1,151 +1,184 @@
 "use client";
 
-import React, { useCallback, useEffect, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import {
+  ArrowRight,
   Award,
-  CheckCircle2,
-  Compass,
+  Check,
   ExternalLink,
+  Eye,
+  EyeOff,
   Flag,
   Layers,
+  Lightbulb,
   Megaphone,
+  Pencil,
+  Plus,
   RefreshCw,
   RotateCcw,
   Save,
+  Settings,
   Sparkles,
+  Trash2,
+  UserCheck,
   Users,
+  X,
 } from "lucide-react";
 
-type AboutTab =
+type AboutTabId =
   | "hero"
   | "overview"
-  | "goals"
   | "values"
   | "milestones"
   | "culture"
   | "cta";
 
-interface CardItem {
-  id?: string;
-  year?: string;
+export type CtaCardIcon = "lightbulb" | "user" | "settings";
+
+export interface AboutCtaCard {
+  id: string;
+  icon: CtaCardIcon;
   title: string;
   description: string;
-  imageUrl?: string;
 }
 
-interface AboutContent {
+export interface AboutHighlightCard {
+  id: string;
+  title: string;
+  description: string;
+}
+
+export interface AboutValueCard {
+  id: string;
+  title: string;
+  description: string;
+}
+
+export interface AboutMilestoneItem {
+  id: string;
+  year: string;
+  title: string;
+  description: string;
+}
+
+export interface AboutCulturePoint {
+  id: string;
+  emoji: string;
+  text: string;
+}
+
+export interface AboutPageContent {
   hero: {
     badge: string;
-    lineOne: string;
-    lineTwo: string;
-    highlightLine: string;
-    lineFour: string;
+    headline: string;
+    highlightText: string;
     description: string;
     images: [string, string, string];
+    highlights: AboutHighlightCard[];
   };
   overview: {
     badge: string;
-    title: string;
+    headline: string;
     description: string;
-    imageUrl: string;
+    image: string;
     visionTitle: string;
-    visionText: string;
+    visionDescription: string;
     missionTitle: string;
-    missionText: string;
-  };
-  goals: {
-    badge: string;
-    title: string;
-    items: CardItem[];
+    missionDescription: string;
   };
   values: {
     badge: string;
-    title: string;
+    headline: string;
     subtitle: string;
-    items: CardItem[];
+    items: AboutValueCard[];
   };
   milestones: {
     badge: string;
-    title: string;
+    headline: string;
     subtitle: string;
-    items: CardItem[];
+    items: AboutMilestoneItem[];
   };
   culture: {
     badge: string;
-    titleStart: string;
-    titleHighlight: string;
-    titleEnd: string;
+    headline: string;
+    highlightText: string;
     description: string;
-    tallImage: string;
-    topRightImage: string;
-    bottomRightImage: string;
-    highlights: string[];
+    images: [string, string, string];
+    points: AboutCulturePoint[];
   };
   cta: {
     badge: string;
-    title: string;
+    headline: string;
     description: string;
-    imageUrl: string;
-    primaryButtonLabel: string;
-    secondaryButtonLabel: string;
+    primaryLabel: string;
+    secondaryLabel: string;
+    cards: AboutCtaCard[];
   };
 }
 
-const DEFAULT_ABOUT_CONTENT: AboutContent = {
+const DEFAULT_CTA_CARDS: AboutCtaCard[] = [
+  {
+    id: "cta-c-1",
+    icon: "lightbulb",
+    title: "Innovation First",
+    description: "We turn bold ideas into scalable technology solutions.",
+  },
+  {
+    id: "cta-c-2",
+    icon: "user",
+    title: "Client Focused",
+    description: "Your goals, success and satisfaction are our priority.",
+  },
+  {
+    id: "cta-c-3",
+    icon: "settings",
+    title: "End-to-End Solutions",
+    description: "From strategy to deployment, we've got you covered.",
+  },
+];
+
+const DEFAULT_ABOUT_CONTENT: AboutPageContent = {
   hero: {
     badge: "ABOUT SYNTHBIT",
-    lineOne: "Our Innovation",
-    lineTwo: "Hub for",
-    highlightLine: "Digital",
-    lineFour: "Transformation.",
+    headline: "Our Innovation Hub for",
+    highlightText: "Digital Transformation.",
     description:
-      "Syntbit Technology Pvt. Ltd. is a technology company delivering innovative IT services, custom software development, AI integration, and digital solutions that help businesses improve efficiency, grow, and adapt.",
-    images: [
-      "/images/about/engineer.jpg",
-      "/images/about/product.jpg",
-      "/images/about/workspace.jpg",
+      "Syntbit Technology Pvt. Ltd. is a technology company delivering innovative IT services, custom software development, AI integration, and digital solutions.",
+    images: ["", "", ""],
+    highlights: [
+      {
+        id: "hl-1",
+        title: "Innovation First",
+        description: "We turn bold ideas into scalable technology solutions.",
+      },
+      {
+        id: "hl-2",
+        title: "Client Focused",
+        description: "Your goals, success and satisfaction are our priority.",
+      },
+      {
+        id: "hl-3",
+        title: "End-to-End Solutions",
+        description: "From strategy to deployment, we've got you covered.",
+      },
     ],
   },
   overview: {
     badge: "WHO WE ARE",
-    title: "Building Technology for a Smarter Tomorrow.",
+    headline: "Building Technology for a Smarter Tomorrow.",
     description:
-      "Syntbit Technology Pvt. Ltd. is a team of passionate engineers, designers and problem-solvers, committed to building innovative and reliable digital solutions.",
-    imageUrl: "/images/about/workspace.jpg",
+      "Syntbit Technology Pvt. Ltd. is a team of passionate engineers, designers, and problem-solvers committed to reliable digital solutions.",
+    image: "",
     visionTitle: "Our Vision",
-    visionText:
-      "To be a leading global technology partner, recognized for innovation, excellence and positive impact in the digital world.",
+    visionDescription:
+      "To be a leading global technology partner, recognized for innovation, excellence, and positive impact.",
     missionTitle: "Our Mission",
-    missionText:
-      "To deliver innovative, reliable and scalable technology solutions that create real value for our clients and communities.",
-  },
-  goals: {
-    badge: "STRATEGIC GOALS",
-    title: "Where We Are Headed",
-    items: [
-      {
-        id: "goal-1",
-        title: "Innovation First",
-        description: "We turn bold ideas into scalable technology solutions.",
-        imageUrl: "/images/about/workspace.jpg",
-      },
-      {
-        id: "goal-2",
-        title: "Client Focused",
-        description: "Your goals, success and satisfaction are our priority.",
-        imageUrl: "/images/about/product.jpg",
-      },
-      {
-        id: "goal-3",
-        title: "End-to-End Solutions",
-        description: "From strategy to deployment, we've got you covered.",
-        imageUrl: "/images/about/dashboard.jpg",
-      },
-    ],
+    missionDescription:
+      "To deliver innovative, reliable, and scalable technology solutions that create real value.",
   },
   values: {
     badge: "WHAT DRIVES US",
-    title: "Our Core Values",
+    headline: "Our Core Values",
     subtitle:
       "The principles that guide everything we do and every decision we make.",
     items: [
@@ -173,24 +206,20 @@ const DEFAULT_ABOUT_CONTENT: AboutContent = {
   },
   milestones: {
     badge: "OUR JOURNEY",
-    title: "Key Milestones",
-    subtitle: "A timeline of our growth and achievements",
+    headline: "Key Milestones",
+    subtitle: "A timeline of our growth and achievements.",
     items: [
       {
         id: "ms-1",
         year: "2024",
         title: "Company Founded",
-        description:
-          "Syntbit was established with a vision to transform digital experiences.",
-        imageUrl: "/images/about/workspace.jpg",
+        description: "Established to transform digital experiences.",
       },
       {
         id: "ms-2",
         year: "2025",
         title: "First Major Client",
-        description:
-          "Secured partnership with Fortune 500 company for digital transformation.",
-        imageUrl: "/images/about/product.jpg",
+        description: "Delivered end-to-end platform architecture.",
       },
       {
         id: "ms-3",
@@ -198,931 +227,1412 @@ const DEFAULT_ABOUT_CONTENT: AboutContent = {
         title: "Global Expansion",
         description:
           "Opened offices in Europe and Asia to serve international clients.",
-        imageUrl: "/images/about/dashboard.jpg",
+      },
+      {
+        id: "ms-4",
+        year: "2025",
+        title: "Industry Recognition",
+        description:
+          "Named 'Best Software Development Company' by Tech Weekly.",
       },
     ],
   },
   culture: {
     badge: "OUR CULTURE",
-    titleStart: "Crafted by",
-    titleHighlight: "Builders",
-    titleEnd: ", Built for What Comes Next",
+    headline: "Crafted by",
+    highlightText: "Builders, Built for What Comes Next",
     description:
-      "At Syntbit, great software starts with an environment where builders feel trusted, inspired, and challenged.",
-    tallImage: "/images/about/engineer.jpg",
-    topRightImage: "/images/about/product.jpg",
-    bottomRightImage: "/images/about/dashboard.jpg",
-    highlights: [
-      "Excellence in everything we do",
-      "Collaborative & supportive environment",
-      "Continuous learning & growth",
-      "Innovation-driven mindset",
+      "Great software starts with trust, open collaboration, and deep engineering discipline.",
+    images: ["", "", ""],
+    points: [
+      { id: "cp-1", emoji: "🏆", text: "Excellence in everything we do" },
+      {
+        id: "cp-2",
+        emoji: "🤝",
+        text: "Collaborative & supportive environment",
+      },
+      { id: "cp-3", emoji: "🚀", text: "Ownership & continuous learning" },
+      { id: "cp-4", emoji: "🔒", text: "Security & quality by default" },
     ],
   },
   cta: {
     badge: "READY TO BUILD?",
-    title: "Let's Transform Your Digital Presence Together.",
+    headline: "Let's Transform Your Digital Presence Together.",
     description:
-      "Partner with Syntbit Technology Pvt. Ltd. for custom software, AI integration, and scalable digital solutions tailored to your goals.",
-    imageUrl: "/images/about/workspace.jpg",
-    primaryButtonLabel: "Start a Project",
-    secondaryButtonLabel: "Explore Services",
+      "Partner with Syntbit Technology Pvt. Ltd. for custom software, AI integration, and scalable digital solutions.",
+    primaryLabel: "Start a Project",
+    secondaryLabel: "Explore Services",
+    cards: DEFAULT_CTA_CARDS,
   },
 };
 
-const TABS: Array<{
-  id: AboutTab;
-  label: string;
-  icon: React.ComponentType<{ className?: string }>;
-}> = [
-  { id: "hero", label: "Hero", icon: Sparkles },
-  { id: "overview", label: "Overview", icon: Layers },
-  { id: "goals", label: "Goals", icon: Compass },
-  { id: "values", label: "Values", icon: Award },
-  { id: "milestones", label: "Milestones", icon: Flag },
-  { id: "culture", label: "Culture", icon: Users },
-  { id: "cta", label: "CTA", icon: Megaphone },
-];
-
-const INPUT_CLASS =
-  "mt-1 w-full rounded-xl border border-[#dce6f2] bg-white px-3.5 py-2.5 text-sm text-[#10243d] outline-none transition focus:border-[#3569a6]";
-const LABEL_CLASS =
-  "block text-[11px] font-bold tracking-wider text-[#64758a] uppercase";
-
-function safeImg(src: string | undefined, fallback: string): string {
-  return src && src.trim() ? src.trim() : fallback;
+function normalizeCtaIcon(icon: unknown): CtaCardIcon {
+  if (icon === "user" || icon === "client") return "user";
+  if (icon === "settings" || icon === "gear" || icon === "cog") return "settings";
+  return "lightbulb";
 }
 
-function hydrateContent(raw: unknown): AboutContent {
-  const src = (raw && typeof raw === "object" ? raw : {}) as Record<string, any>;
-  const nested = (
-    src.content && typeof src.content === "object" ? src.content : src
-  ) as Record<string, any>;
+function CtaCardIconBadge({ icon }: { icon: CtaCardIcon }) {
+  const Icon =
+    icon === "user" ? UserCheck : icon === "settings" ? Settings : Lightbulb;
+  return (
+    <span className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-[#dce6f2] bg-[#eef4fc] text-[#3569a6]">
+      <Icon className="h-4 w-4" aria-hidden="true" />
+    </span>
+  );
+}
 
-  const heroImages = Array.isArray(nested.hero?.images)
-    ? nested.hero.images
-    : [];
+function normalizeAboutPayload(raw: unknown): AboutPageContent {
+  const r =
+    typeof raw === "object" && raw !== null
+      ? (raw as Record<string, unknown>)
+      : {};
+  const source =
+    r.content && typeof r.content === "object"
+      ? (r.content as Record<string, unknown>)
+      : r.about && typeof r.about === "object"
+      ? (r.about as Record<string, unknown>)
+      : r;
+
+  const hero = (source.hero ?? {}) as Partial<AboutPageContent["hero"]>;
+  const overview = (source.overview ?? {}) as Partial<
+    AboutPageContent["overview"]
+  >;
+  const values = (source.values ?? {}) as Partial<AboutPageContent["values"]>;
+  const milestones = (source.milestones ?? {}) as Partial<
+    AboutPageContent["milestones"]
+  >;
+  const culture = (source.culture ?? {}) as Partial<
+    AboutPageContent["culture"]
+  >;
+  const cta = (source.cta ?? {}) as Partial<AboutPageContent["cta"]> & {
+    title?: string;
+    primaryButton?: { label?: string };
+    secondaryButton?: { label?: string };
+    highlights?: Array<Partial<AboutCtaCard> & { _id?: string }>;
+  };
+
+  const heroImgs = Array.isArray(hero.images) ? hero.images : [];
+  const cultureImgs = Array.isArray(culture.images) ? culture.images : [];
+
+  const rawCards =
+    Array.isArray(cta.cards) && cta.cards.length > 0
+      ? cta.cards
+      : Array.isArray(cta.highlights) && cta.highlights.length > 0
+      ? cta.highlights
+      : DEFAULT_CTA_CARDS;
+
+  const ctaCards: AboutCtaCard[] = rawCards.map((c, idx) => ({
+    id: c?.id || c?._id || `cta-c-${idx + 1}`,
+    icon: normalizeCtaIcon(c?.icon),
+    title: typeof c?.title === "string" ? c.title : "",
+    description: typeof c?.description === "string" ? c.description : "",
+  }));
 
   return {
     hero: {
       ...DEFAULT_ABOUT_CONTENT.hero,
-      ...(nested.hero ?? {}),
+      ...hero,
       images: [
-        safeImg(heroImages[0] ?? nested.culture?.tallImage, DEFAULT_ABOUT_CONTENT.hero.images[0]),
-        safeImg(heroImages[1] ?? nested.culture?.topRightImage, DEFAULT_ABOUT_CONTENT.hero.images[1]),
-        safeImg(heroImages[2] ?? nested.hero?.imageUrl, DEFAULT_ABOUT_CONTENT.hero.images[2]),
+        String(heroImgs[0] ?? ""),
+        String(heroImgs[1] ?? ""),
+        String(heroImgs[2] ?? ""),
       ],
+      highlights:
+        Array.isArray(hero.highlights) && hero.highlights.length > 0
+          ? hero.highlights
+          : DEFAULT_ABOUT_CONTENT.hero.highlights,
     },
-    overview: {
-      ...DEFAULT_ABOUT_CONTENT.overview,
-      ...(nested.overview ?? {}),
-      imageUrl: safeImg(
-        nested.overview?.imageUrl ?? nested.overview?.image,
-        DEFAULT_ABOUT_CONTENT.overview.imageUrl
-      ),
-    },
-    goals: {
-      ...DEFAULT_ABOUT_CONTENT.goals,
-      ...(Array.isArray(nested.goals) ? { items: nested.goals } : nested.goals ?? {}),
-      items: Array.isArray(nested.goals?.items)
-        ? nested.goals.items
-        : Array.isArray(nested.goals)
-          ? nested.goals
-          : DEFAULT_ABOUT_CONTENT.goals.items,
-    },
+    overview: { ...DEFAULT_ABOUT_CONTENT.overview, ...overview },
     values: {
       ...DEFAULT_ABOUT_CONTENT.values,
-      ...(nested.values ?? {}),
-      items: Array.isArray(nested.values?.items)
-        ? nested.values.items
-        : DEFAULT_ABOUT_CONTENT.values.items,
+      ...values,
+      items:
+        Array.isArray(values.items) && values.items.length > 0
+          ? values.items
+          : DEFAULT_ABOUT_CONTENT.values.items,
     },
     milestones: {
       ...DEFAULT_ABOUT_CONTENT.milestones,
-      ...(nested.milestones ?? {}),
-      items: Array.isArray(nested.milestones?.items)
-        ? nested.milestones.items
-        : DEFAULT_ABOUT_CONTENT.milestones.items,
+      ...milestones,
+      items:
+        Array.isArray(milestones.items) && milestones.items.length > 0
+          ? milestones.items
+          : DEFAULT_ABOUT_CONTENT.milestones.items,
     },
     culture: {
       ...DEFAULT_ABOUT_CONTENT.culture,
-      ...(nested.culture ?? {}),
-      tallImage: safeImg(nested.culture?.tallImage, DEFAULT_ABOUT_CONTENT.culture.tallImage),
-      topRightImage: safeImg(nested.culture?.topRightImage, DEFAULT_ABOUT_CONTENT.culture.topRightImage),
-      bottomRightImage: safeImg(nested.culture?.bottomRightImage, DEFAULT_ABOUT_CONTENT.culture.bottomRightImage),
-      highlights: Array.isArray(nested.culture?.highlights)
-        ? nested.culture.highlights
-        : DEFAULT_ABOUT_CONTENT.culture.highlights,
+      ...culture,
+      images: [
+        String(cultureImgs[0] ?? ""),
+        String(cultureImgs[1] ?? ""),
+        String(cultureImgs[2] ?? ""),
+      ],
+      points:
+        Array.isArray(culture.points) && culture.points.length > 0
+          ? culture.points
+          : DEFAULT_ABOUT_CONTENT.culture.points,
     },
     cta: {
-      ...DEFAULT_ABOUT_CONTENT.cta,
-      ...(nested.cta ?? {}),
-      imageUrl: safeImg(nested.cta?.imageUrl, DEFAULT_ABOUT_CONTENT.cta.imageUrl),
+      badge: cta.badge ?? DEFAULT_ABOUT_CONTENT.cta.badge,
+      headline:
+        cta.headline ?? cta.title ?? DEFAULT_ABOUT_CONTENT.cta.headline,
+      description: cta.description ?? DEFAULT_ABOUT_CONTENT.cta.description,
+      primaryLabel:
+        cta.primaryLabel ??
+        cta.primaryButton?.label ??
+        DEFAULT_ABOUT_CONTENT.cta.primaryLabel,
+      secondaryLabel:
+        cta.secondaryLabel ??
+        cta.secondaryButton?.label ??
+        DEFAULT_ABOUT_CONTENT.cta.secondaryLabel,
+      cards: ctaCards,
     },
   };
 }
 
-function SectionImg({
-  src,
-  fallback,
-  alt,
-  className,
-}: {
-  src?: string;
-  fallback: string;
-  alt: string;
-  className: string;
-}) {
-  return (
-    <img
-      src={safeImg(src, fallback)}
-      alt={alt}
-      className={className}
-      onError={(e) => {
-        if (!e.currentTarget.dataset.fb) {
-          e.currentTarget.dataset.fb = "1";
-          e.currentTarget.src = fallback;
-        }
-      }}
-    />
-  );
+function buildApiAboutPayload(content: AboutPageContent) {
+  return {
+    key: "about-page",
+    content,
+    hero: content.hero,
+    overview: content.overview,
+    values: content.values,
+    milestones: content.milestones,
+    culture: content.culture,
+    cta: {
+      badge: content.cta.badge,
+      title: content.cta.headline,
+      headline: content.cta.headline,
+      description: content.cta.description,
+      primaryLabel: content.cta.primaryLabel,
+      secondaryLabel: content.cta.secondaryLabel,
+      primaryButton: { label: content.cta.primaryLabel, href: "/start-project" },
+      secondaryButton: { label: content.cta.secondaryLabel, href: "/services" },
+      cards: content.cta.cards,
+      highlights: content.cta.cards,
+    },
+  };
 }
 
-function SectionPreview({
-  tab,
-  content,
-}: {
-  tab: AboutTab;
-  content: AboutContent;
-}) {
-  switch (tab) {
-    case "hero":
-      return (
-        <div className="rounded-2xl border border-[#dce6f2] bg-[#f7fafe] p-5">
-          <div className="grid grid-cols-1 items-center gap-4 md:grid-cols-12">
-            <div className="space-y-2.5 md:col-span-7">
-              <span className="inline-block rounded-full border border-[#c6d8ec] bg-white px-3 py-1 text-[10px] font-bold tracking-wider text-[#3569a6] uppercase">
-                {content.hero.badge}
-              </span>
-              <h3 className="font-serif text-2xl leading-tight font-bold text-[#10243d]">
-                {content.hero.lineOne} {content.hero.lineTwo}{" "}
-                <span className="italic text-[#2b638e]">{content.hero.highlightLine}</span>{" "}
-                {content.hero.lineFour}
-              </h3>
-              <p className="text-xs text-[#64758a]">{content.hero.description}</p>
-            </div>
-            <div className="grid grid-cols-3 items-end gap-2 md:col-span-5">
-              <SectionImg
-                src={content.hero.images[0]}
-                fallback="/images/about/engineer.jpg"
-                alt="Hero 1"
-                className="h-32 w-full rounded-full border border-[#dce6f2] object-cover"
-              />
-              <SectionImg
-                src={content.hero.images[1]}
-                fallback="/images/about/product.jpg"
-                alt="Hero 2"
-                className="h-36 w-full rounded-full border border-[#dce6f2] object-cover"
-              />
-              <SectionImg
-                src={content.hero.images[2]}
-                fallback="/images/about/workspace.jpg"
-                alt="Hero 3"
-                className="h-40 w-full rounded-full border border-[#dce6f2] object-cover"
-              />
-            </div>
-          </div>
-        </div>
-      );
+type ToastItem = {
+  id: number;
+  tone: "success" | "error";
+  title: string;
+  message: string;
+};
 
-    case "overview":
-      return (
-        <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-          <div className="space-y-3 rounded-2xl border border-[#dce6f2] bg-white p-5">
-            <span className="inline-block rounded-full border border-[#c6d8ec] bg-[#f4f8fd] px-3 py-1 text-[10px] font-bold tracking-wider text-[#3569a6] uppercase">
-              {content.overview.badge}
-            </span>
-            <h3 className="font-serif text-xl font-bold text-[#10243d]">
-              {content.overview.title}
-            </h3>
-            <p className="text-xs text-[#64758a]">{content.overview.description}</p>
-            <SectionImg
-              src={content.overview.imageUrl}
-              fallback="/images/about/workspace.jpg"
-              alt="Overview"
-              className="h-40 w-full rounded-xl border border-[#dce6f2] object-cover"
-            />
-          </div>
-          <div className="space-y-3">
-            <div className="rounded-2xl border border-[#dce6f2] bg-white p-4">
-              <div className="text-sm font-bold text-[#10243d]">{content.overview.visionTitle}</div>
-              <p className="mt-1 text-xs text-[#64758a]">{content.overview.visionText}</p>
-            </div>
-            <div className="rounded-2xl border border-[#dce6f2] bg-white p-4">
-              <div className="text-sm font-bold text-[#10243d]">{content.overview.missionTitle}</div>
-              <p className="mt-1 text-xs text-[#64758a]">{content.overview.missionText}</p>
-            </div>
-          </div>
-        </div>
-      );
-
-    case "goals":
-      return (
-        <div className="space-y-3">
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-            {content.goals.items.map((item, idx) => (
-              <div
-                key={item.id || idx}
-                className="space-y-2 rounded-2xl border border-[#dce6f2] bg-white p-4"
-              >
-                <SectionImg
-                  src={item.imageUrl}
-                  fallback="/images/about/workspace.jpg"
-                  alt={item.title}
-                  className="h-24 w-full rounded-xl border border-[#dce6f2] object-cover"
-                />
-                <div className="text-sm font-bold text-[#10243d]">{item.title}</div>
-                <p className="text-xs text-[#64758a]">{item.description}</p>
-              </div>
-            ))}
-          </div>
-        </div>
-      );
-
-    case "values":
-      return (
-        <div className="space-y-3 rounded-2xl border border-[#dce6f2] bg-white p-5">
-          <div className="text-center">
-            <span className="inline-block rounded-full border border-[#c6d8ec] bg-[#f4f8fd] px-3 py-1 text-[10px] font-bold tracking-wider text-[#3569a6] uppercase">
-              {content.values.badge}
-            </span>
-            <h3 className="mt-1 font-serif text-xl font-bold text-[#10243d]">
-              {content.values.title}
-            </h3>
-            <p className="text-xs text-[#64758a]">{content.values.subtitle}</p>
-          </div>
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
-            {content.values.items.map((item, idx) => (
-              <div
-                key={item.id || idx}
-                className="rounded-2xl border border-[#dce6f2] bg-[#f9fbfe] p-4 text-center"
-              >
-                <div className="text-sm font-bold text-[#10243d]">{item.title}</div>
-                <p className="mt-1 text-xs text-[#64758a]">{item.description}</p>
-              </div>
-            ))}
-          </div>
-        </div>
-      );
-
-    case "milestones":
-      return (
-        <div className="space-y-3 rounded-2xl border border-[#dce6f2] bg-white p-5">
-          <div className="text-center">
-            <span className="inline-block rounded-full border border-[#c6d8ec] bg-[#f4f8fd] px-3 py-1 text-[10px] font-bold tracking-wider text-[#3569a6] uppercase">
-              {content.milestones.badge}
-            </span>
-            <h3 className="mt-1 font-serif text-xl font-bold text-[#10243d]">
-              {content.milestones.title}
-            </h3>
-          </div>
-          <div className="space-y-3 border-l-2 border-[#c6d8ec] pl-4">
-            {content.milestones.items.map((item, idx) => (
-              <div
-                key={item.id || idx}
-                className="grid grid-cols-1 items-center gap-3 rounded-2xl border border-[#dce6f2] bg-[#f9fbfe] p-4 sm:grid-cols-12"
-              >
-                <div className="sm:col-span-8">
-                  <span className="inline-block rounded-full bg-[#eef4fc] px-2.5 py-0.5 text-[10px] font-bold text-[#3569a6]">
-                    {item.year}
-                  </span>
-                  <div className="mt-1 text-sm font-bold text-[#10243d]">{item.title}</div>
-                  <p className="text-xs text-[#64758a]">{item.description}</p>
-                </div>
-                <div className="sm:col-span-4">
-                  <SectionImg
-                    src={item.imageUrl}
-                    fallback="/images/about/dashboard.jpg"
-                    alt={item.title}
-                    className="h-20 w-full rounded-xl border border-[#dce6f2] object-cover"
-                  />
-                </div>
-              </div>
-            ))}
-          </div>
-        </div>
-      );
-
-    case "culture":
-      return (
-        <div className="grid grid-cols-1 gap-4 rounded-2xl border border-[#dce6f2] bg-white p-5 md:grid-cols-12">
-          <div className="grid grid-cols-2 gap-2 md:col-span-6">
-            <SectionImg
-              src={content.culture.tallImage}
-              fallback="/images/about/engineer.jpg"
-              alt="Culture tall"
-              className="row-span-2 h-full min-h-44 w-full rounded-2xl border border-[#dce6f2] object-cover"
-            />
-            <SectionImg
-              src={content.culture.topRightImage}
-              fallback="/images/about/product.jpg"
-              alt="Culture top"
-              className="h-20 w-full rounded-2xl border border-[#dce6f2] object-cover"
-            />
-            <SectionImg
-              src={content.culture.bottomRightImage}
-              fallback="/images/about/dashboard.jpg"
-              alt="Culture bottom"
-              className="h-20 w-full rounded-2xl border border-[#dce6f2] object-cover"
-            />
-          </div>
-          <div className="space-y-2.5 md:col-span-6">
-            <span className="inline-block rounded-full border border-[#c6d8ec] bg-[#f4f8fd] px-3 py-1 text-[10px] font-bold tracking-wider text-[#3569a6] uppercase">
-              {content.culture.badge}
-            </span>
-            <h3 className="font-serif text-xl font-bold text-[#10243d]">
-              {content.culture.titleStart}{" "}
-              <span className="italic text-[#2b638e]">{content.culture.titleHighlight}</span>
-              {content.culture.titleEnd}
-            </h3>
-            <p className="text-xs text-[#64758a]">{content.culture.description}</p>
-            <div className="space-y-1.5">
-              {content.culture.highlights.map((h, idx) => (
-                <div
-                  key={idx}
-                  className="rounded-xl border border-[#dce6f2] bg-[#f9fbfe] px-3 py-2 text-xs text-[#10243d]"
-                >
-                  {h}
-                </div>
-              ))}
-            </div>
-          </div>
-        </div>
-      );
-
-    case "cta":
-      return (
-        <div className="space-y-3 rounded-2xl border border-[#dce6f2] bg-gradient-to-b from-[#f4f8fd] to-[#e9f1fb] p-6 text-center">
-          <span className="inline-block rounded-full border border-[#c6d8ec] bg-white px-3 py-1 text-[10px] font-bold tracking-wider text-[#3569a6] uppercase">
-            {content.cta.badge}
-          </span>
-          <h3 className="font-serif text-2xl font-bold text-[#10243d]">
-            {content.cta.title}
-          </h3>
-          <p className="mx-auto max-w-xl text-xs text-[#64758a]">
-            {content.cta.description}
-          </p>
-          <SectionImg
-            src={content.cta.imageUrl}
-            fallback="/images/about/workspace.jpg"
-            alt="CTA"
-            className="mx-auto h-28 w-full max-w-md rounded-xl border border-[#dce6f2] object-cover"
-          />
-          <div className="flex flex-wrap justify-center gap-2 pt-1">
-            <span className="rounded-full bg-[#10243d] px-4 py-2 text-xs font-semibold text-white">
-              {content.cta.primaryButtonLabel}
-            </span>
-            <span className="rounded-full border border-[#c6d8ec] bg-white px-4 py-2 text-xs font-semibold text-[#10243d]">
-              {content.cta.secondaryButtonLabel}
-            </span>
-          </div>
-        </div>
-      );
-  }
-}
-
-export function AboutPageStudio() {
-  const [content, setContent] = useState<AboutContent>(DEFAULT_ABOUT_CONTENT);
-  const [activeTab, setActiveTab] = useState<AboutTab>("hero");
+export function AboutPageStudioTab() {
+  const [tab, setTab] = useState<AboutTabId>("hero");
+  const [content, setContent] = useState<AboutPageContent>(DEFAULT_ABOUT_CONTENT);
+  const [showPreview, setShowPreview] = useState(true);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
-  const [status, setStatus] = useState<{
-    type: "success" | "error";
-    text: string;
-  } | null>(null);
+  const [resetting, setResetting] = useState(false);
+  const [modalOpen, setModalOpen] = useState(false);
+  const [editingCtaCardIndex, setEditingCtaCardIndex] = useState<number | null>(
+    null
+  );
+  const [toasts, setToasts] = useState<ToastItem[]>([]);
+  const toastSeq = useRef(1);
 
-  const loadContent = useCallback(async () => {
+  const pushToast = useCallback(
+    (tone: ToastItem["tone"], title: string, message: string) => {
+      const id = toastSeq.current++;
+      setToasts((prev) => [...prev, { id, tone, title, message }]);
+      window.setTimeout(() => {
+        setToasts((prev) => prev.filter((t) => t.id !== id));
+      }, 4000);
+    },
+    []
+  );
+
+  const loadAbout = useCallback(async () => {
     setLoading(true);
-    setStatus(null);
     try {
-      const res = await fetch("/api/about-page", { cache: "no-store" });
-      if (res.ok) {
-        const data = await res.json().catch(() => null);
-        if (data) setContent(hydrateContent(data));
+      const res = await fetch(`/api/about?t=${Date.now()}`, {
+        credentials: "include",
+        cache: "no-store",
+      });
+      const data = await res.json().catch(() => ({}));
+      if (res.ok && (data?.content || data?.about)) {
+        setContent(normalizeAboutPayload(data));
       }
     } catch {
-      setStatus({ type: "error", text: "Failed to load About page CMS." });
+      pushToast("error", "Load Failed", "Could not load About CMS content.");
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [pushToast]);
 
   useEffect(() => {
-    void loadContent();
-  }, [loadContent]);
+    void loadAbout();
+  }, [loadAbout]);
 
-  async function handlePublishAll() {
+  const handlePublishAll = async (e: React.FormEvent) => {
+    e.preventDefault();
     setSaving(true);
-    setStatus(null);
     try {
-      const res = await fetch("/api/about-page", {
+      const res = await fetch("/api/about", {
         method: "PUT",
+        credentials: "include",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ content }),
+        body: JSON.stringify(buildApiAboutPayload(content)),
       });
-      if (!res.ok) throw new Error(`Publish failed (${res.status})`);
-      setStatus({ type: "success", text: "About Page CMS published." });
-    } catch (err) {
-      setStatus({
-        type: "error",
-        text: err instanceof Error ? err.message : "Publish failed.",
-      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || data?.success === false) {
+        pushToast("error", "Publish Failed", data?.message || "Invalid content.");
+        return;
+      }
+      if (data?.content || data?.about) {
+        setContent(normalizeAboutPayload(data));
+      }
+      setModalOpen(false);
+      setEditingCtaCardIndex(null);
+      pushToast("success", "Published", "About page saved to MongoDB.");
+    } catch {
+      pushToast("error", "Network Error", "Could not publish About content.");
     } finally {
       setSaving(false);
     }
-  }
+  };
+
+  const handleReset = async () => {
+    setResetting(true);
+    try {
+      const res = await fetch("/api/about", {
+        method: "PUT",
+        credentials: "include",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(buildApiAboutPayload(DEFAULT_ABOUT_CONTENT)),
+      });
+      const data = await res.json().catch(() => ({}));
+      setContent(
+        data?.content || data?.about
+          ? normalizeAboutPayload(data)
+          : DEFAULT_ABOUT_CONTENT
+      );
+      setEditingCtaCardIndex(null);
+      pushToast("success", "Reset", "About CMS reset to defaults.");
+    } finally {
+      setResetting(false);
+    }
+  };
+
+  const addCtaCard = () => {
+    const newCard: AboutCtaCard = {
+      id: `cta-c-${Date.now()}`,
+      icon: "lightbulb",
+      title: "",
+      description: "",
+    };
+    setContent((c) => {
+      const nextCards = [...c.cta.cards, newCard];
+      setEditingCtaCardIndex(nextCards.length - 1);
+      return { ...c, cta: { ...c.cta, cards: nextCards } };
+    });
+  };
+
+  const deleteCtaCard = (index: number) => {
+    setContent((c) => ({
+      ...c,
+      cta: {
+        ...c.cta,
+        cards: c.cta.cards.filter((_, i) => i !== index),
+      },
+    }));
+    setEditingCtaCardIndex((curr) =>
+      curr === null ? null : curr === index ? null : curr > index ? curr - 1 : curr
+    );
+  };
+
+  const tabs: Array<{ id: AboutTabId; label: string; Icon: React.ElementType }> =
+    [
+      { id: "hero", label: "Hero", Icon: Sparkles },
+      { id: "overview", label: "Overview", Icon: Layers },
+      { id: "values", label: "Values", Icon: Award },
+      { id: "milestones", label: "Milestones", Icon: Flag },
+      { id: "culture", label: "Culture", Icon: Users },
+      { id: "cta", label: "CTA", Icon: Megaphone },
+    ];
+
+  const activeEditingCard =
+    editingCtaCardIndex !== null ? content.cta.cards[editingCtaCardIndex] : null;
 
   return (
-    <div className="space-y-4">
-      <div className="rounded-2xl border border-[#dce6f2] bg-white p-5">
-        <span className="inline-block rounded-full border border-[#c6d8ec] bg-[#f4f8fd] px-3 py-1 text-[11px] font-bold tracking-wider text-[#3569a6] uppercase">
-          CMS KEY: ABOUT-PAGE
-        </span>
-        <div className="mt-2 flex flex-wrap items-center justify-between gap-3">
-          <div>
-            <h2 className="text-2xl font-extrabold text-[#10243d]">
-              About Page{" "}
-              <span className="font-serif italic text-[#2b638e]">Studio</span>
-            </h2>
-            <p className="text-sm text-[#64758a]">
-              Section-aware editor &amp; preview for Hero, Overview, Goals,
-              Values, Milestones, Culture &amp; CTA.
-            </p>
-          </div>
-          <div className="flex flex-wrap items-center gap-2">
-            <a
-              href="/about"
-              target="_blank"
-              rel="noreferrer"
-              className="inline-flex items-center gap-1.5 rounded-full border border-[#c6d8ec] bg-white px-4 py-2 text-xs font-semibold text-[#10243d]"
-            >
-              <span>Preview</span>
-              <ExternalLink className="h-3.5 w-3.5" />
-            </a>
-            <button
-              type="button"
-              onClick={() => setContent(DEFAULT_ABOUT_CONTENT)}
-              className="inline-flex items-center gap-1.5 rounded-full border border-[#c6d8ec] bg-white px-4 py-2 text-xs font-semibold text-[#10243d]"
-            >
-              <RotateCcw className="h-3.5 w-3.5" />
-              <span>Reset</span>
-            </button>
-            <button
-              type="button"
-              onClick={loadContent}
-              aria-label="Reload"
-              className="inline-flex h-9 w-9 items-center justify-center rounded-full border border-[#c6d8ec] bg-white text-[#10243d]"
-            >
-              <RefreshCw className={`h-3.5 w-3.5 ${loading ? "animate-spin" : ""}`} />
-            </button>
-            <button
-              type="button"
-              onClick={handlePublishAll}
-              disabled={saving}
-              className="inline-flex items-center gap-1.5 rounded-full bg-[#10243d] px-5 py-2 text-xs font-semibold text-white disabled:opacity-50"
-            >
-              <Save className="h-3.5 w-3.5" />
-              <span>{saving ? "Publishing..." : "Publish All"}</span>
-            </button>
-          </div>
+    <form onSubmit={(e) => void handlePublishAll(e)} className="space-y-4">
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-3xl border border-[#83a9d7]/50 bg-white p-5">
+        <div>
+          <span className="rounded-full border border-[#c6d8ec] bg-[#f7fafe] px-2.5 py-0.5 font-mono text-[10px] font-semibold text-[#3569a6]">
+            ABOUT-PAGE
+          </span>
+          <h2 className="mt-1 text-xl font-extrabold text-[#10243d]">
+            About Page Studio
+          </h2>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={() => setShowPreview((p) => !p)}
+            className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-[#c6d8ec] bg-white px-3 py-2 text-xs font-semibold text-[#10243d]"
+          >
+            {showPreview ? (
+              <EyeOff className="h-3.5 w-3.5" />
+            ) : (
+              <Eye className="h-3.5 w-3.5" />
+            )}
+            <span>{showPreview ? "Hide Preview" : "Show Preview"}</span>
+          </button>
+          <a
+            href="/about"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex items-center gap-1.5 rounded-xl border border-[#c6d8ec] bg-white px-3 py-2 text-xs font-semibold text-[#10243d]"
+          >
+            <span>Preview</span>
+            <ExternalLink className="h-3.5 w-3.5" />
+          </a>
+          <button
+            type="button"
+            onClick={() => void handleReset()}
+            disabled={resetting || saving}
+            className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-[#c6d8ec] bg-white px-3 py-2 text-xs font-semibold text-[#10243d]"
+          >
+            <RotateCcw
+              className={`h-3.5 w-3.5 ${resetting ? "animate-spin" : ""}`}
+            />
+            <span>Reset</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => void loadAbout()}
+            disabled={loading}
+            className="cursor-pointer rounded-xl border border-[#c6d8ec] bg-white p-2 text-[#10243d]"
+            aria-label="Reload"
+          >
+            <RefreshCw className={`h-4 w-4 ${loading ? "animate-spin" : ""}`} />
+          </button>
+          <button
+            type="submit"
+            disabled={saving}
+            className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl bg-[#10243d] px-4 py-2 text-xs font-semibold text-white"
+          >
+            <Save className="h-3.5 w-3.5" />
+            <span>{saving ? "Publishing..." : "Publish All"}</span>
+          </button>
         </div>
       </div>
 
-      {status && (
-        <div
-          className={`flex items-center gap-2 rounded-xl border px-4 py-2.5 text-sm ${
-            status.type === "success"
-              ? "border-emerald-200 bg-emerald-50 text-emerald-800"
-              : "border-rose-200 bg-rose-50 text-rose-800"
-          }`}
-        >
-          <CheckCircle2 className="h-4 w-4 shrink-0" />
-          <span>{status.text}</span>
-        </div>
-      )}
-
-      <div className="flex flex-wrap gap-2 rounded-2xl border border-[#dce6f2] bg-white p-3">
-        {TABS.map((t) => {
-          const Icon = t.icon;
-          const active = activeTab === t.id;
-          return (
-            <button
-              key={t.id}
-              type="button"
-              onClick={() => setActiveTab(t.id)}
-              className={`inline-flex cursor-pointer items-center gap-1.5 rounded-full px-4 py-2 text-xs font-semibold transition ${
-                active
-                  ? "bg-[#10243d] text-white"
-                  : "text-[#10243d] hover:bg-[#eef4fc]"
-              }`}
-            >
-              <Icon className="h-3.5 w-3.5" />
-              <span>{t.label}</span>
-            </button>
-          );
-        })}
+      <div className="flex flex-wrap gap-2 rounded-2xl border border-[#dce6f2] bg-white p-2">
+        {tabs.map(({ id, label, Icon }) => (
+          <button
+            key={id}
+            type="button"
+            onClick={() => setTab(id)}
+            className={`inline-flex cursor-pointer items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-semibold ${
+              tab === id
+                ? "bg-[#10243d] text-white"
+                : "text-[#4c617a] hover:bg-[#eef4fc]"
+            }`}
+          >
+            <Icon className="h-3.5 w-3.5" />
+            <span>{label}</span>
+          </button>
+        ))}
       </div>
 
-      {/* Editor */}
-      <div className="rounded-2xl border border-[#dce6f2] bg-white p-5">
-        {activeTab === "hero" && (
-          <div className="space-y-4">
-            <h3 className="text-lg font-bold text-[#10243d]">Hero Content</h3>
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-              <label className={LABEL_CLASS}>
-                Badge
-                <input
-                  className={INPUT_CLASS}
+      <div
+        className={`grid gap-4 ${
+          showPreview
+            ? "xl:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)]"
+            : "grid-cols-1"
+        }`}
+      >
+        {/* INLINE EDITOR */}
+        <div className="space-y-4 rounded-3xl border border-[#83a9d7]/45 bg-white p-5">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h3 className="text-base font-bold text-[#10243d] capitalize">
+              {tab} Section (Inline)
+            </h3>
+            <div className="flex items-center gap-2">
+              {tab === "cta" && (
+                <button
+                  type="button"
+                  onClick={addCtaCard}
+                  className="inline-flex cursor-pointer items-center gap-1 rounded-xl bg-[#10243d] px-3 py-1.5 text-xs font-semibold text-white"
+                >
+                  <Plus className="h-3.5 w-3.5" />
+                  <span>Add Card</span>
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={() => setModalOpen(true)}
+                className="inline-flex cursor-pointer items-center gap-1 rounded-xl border border-[#c6d8ec] bg-[#f4f8fd] px-3 py-1.5 text-xs font-semibold text-[#10243d]"
+              >
+                <Pencil className="h-3.5 w-3.5 text-[#3569a6]" />
+                <span>Edit</span>
+              </button>
+            </div>
+          </div>
+
+          {tab === "hero" && (
+            <div className="space-y-3">
+              <div className="grid gap-3 sm:grid-cols-2">
+                <InputBox
+                  label="Badge"
                   value={content.hero.badge}
-                  onChange={(e) =>
-                    setContent((c) => ({ ...c, hero: { ...c.hero, badge: e.target.value } }))
+                  onChange={(v) =>
+                    setContent((c) => ({ ...c, hero: { ...c.hero, badge: v } }))
                   }
                 />
-              </label>
-              <label className={LABEL_CLASS}>
-                Line One
-                <input
-                  className={INPUT_CLASS}
-                  value={content.hero.lineOne}
-                  onChange={(e) =>
-                    setContent((c) => ({ ...c, hero: { ...c.hero, lineOne: e.target.value } }))
-                  }
-                />
-              </label>
-              <label className={LABEL_CLASS}>
-                Line Two
-                <input
-                  className={INPUT_CLASS}
-                  value={content.hero.lineTwo}
-                  onChange={(e) =>
-                    setContent((c) => ({ ...c, hero: { ...c.hero, lineTwo: e.target.value } }))
-                  }
-                />
-              </label>
-              <label className={LABEL_CLASS}>
-                Highlight Line
-                <input
-                  className={INPUT_CLASS}
-                  value={content.hero.highlightLine}
-                  onChange={(e) =>
+                <InputBox
+                  label="Highlight Text"
+                  value={content.hero.highlightText}
+                  onChange={(v) =>
                     setContent((c) => ({
                       ...c,
-                      hero: { ...c.hero, highlightLine: e.target.value },
+                      hero: { ...c.hero, highlightText: v },
                     }))
                   }
                 />
-              </label>
-              <label className={LABEL_CLASS}>
-                Line Four
-                <input
-                  className={INPUT_CLASS}
-                  value={content.hero.lineFour}
-                  onChange={(e) =>
-                    setContent((c) => ({ ...c, hero: { ...c.hero, lineFour: e.target.value } }))
-                  }
-                />
-              </label>
-              <label className={LABEL_CLASS}>
-                Hero Image 3 URL
-                <input
-                  className={INPUT_CLASS}
-                  value={content.hero.images[2]}
-                  onChange={(e) =>
+              </div>
+              <InputBox
+                label="Headline"
+                value={content.hero.headline}
+                onChange={(v) =>
+                  setContent((c) => ({ ...c, hero: { ...c.hero, headline: v } }))
+                }
+              />
+              <TextBox
+                label="Description"
+                value={content.hero.description}
+                onChange={(v) =>
+                  setContent((c) => ({
+                    ...c,
+                    hero: { ...c.hero, description: v },
+                  }))
+                }
+              />
+              <div className="space-y-2 pt-2">
+                <div className="text-xs font-bold text-[#10243d]">
+                  Hero Highlights (3 Cards)
+                </div>
+                <div className="grid gap-3 sm:grid-cols-3">
+                  {content.hero.highlights.map((h, i) => (
+                    <div
+                      key={h.id || i}
+                      className="space-y-2 rounded-2xl border border-[#e5edf6] bg-[#f9fbfe] p-3"
+                    >
+                      <input
+                        value={h.title}
+                        onChange={(e) =>
+                          setContent((c) => ({
+                            ...c,
+                            hero: {
+                              ...c.hero,
+                              highlights: c.hero.highlights.map((item, idx) =>
+                                idx === i
+                                  ? { ...item, title: e.target.value }
+                                  : item
+                              ),
+                            },
+                          }))
+                        }
+                        placeholder="Title"
+                        className="w-full rounded-lg border border-[#c6d8ec] bg-white px-2.5 py-1.5 text-xs font-semibold"
+                      />
+                      <textarea
+                        rows={2}
+                        value={h.description}
+                        onChange={(e) =>
+                          setContent((c) => ({
+                            ...c,
+                            hero: {
+                              ...c.hero,
+                              highlights: c.hero.highlights.map((item, idx) =>
+                                idx === i
+                                  ? { ...item, description: e.target.value }
+                                  : item
+                              ),
+                            },
+                          }))
+                        }
+                        placeholder="Description"
+                        className="w-full rounded-lg border border-[#c6d8ec] bg-white px-2.5 py-1.5 text-xs"
+                      />
+                    </div>
+                  ))}
+                </div>
+              </div>
+            </div>
+          )}
+
+          {tab === "overview" && (
+            <div className="space-y-3">
+              <div className="grid gap-3 sm:grid-cols-2">
+                <InputBox
+                  label="Badge"
+                  value={content.overview.badge}
+                  onChange={(v) =>
                     setContent((c) => ({
                       ...c,
-                      hero: {
-                        ...c.hero,
-                        images: [c.hero.images[0], c.hero.images[1], e.target.value],
+                      overview: { ...c.overview, badge: v },
+                    }))
+                  }
+                />
+                <InputBox
+                  label="Headline"
+                  value={content.overview.headline}
+                  onChange={(v) =>
+                    setContent((c) => ({
+                      ...c,
+                      overview: { ...c.overview, headline: v },
+                    }))
+                  }
+                />
+              </div>
+              <TextBox
+                label="Description"
+                value={content.overview.description}
+                onChange={(v) =>
+                  setContent((c) => ({
+                    ...c,
+                    overview: { ...c.overview, description: v },
+                  }))
+                }
+              />
+              <div className="grid gap-3 sm:grid-cols-2">
+                <div className="space-y-2 rounded-2xl border border-[#e5edf6] p-3">
+                  <InputBox
+                    label="Vision Title"
+                    value={content.overview.visionTitle}
+                    onChange={(v) =>
+                      setContent((c) => ({
+                        ...c,
+                        overview: { ...c.overview, visionTitle: v },
+                      }))
+                    }
+                  />
+                  <TextBox
+                    label="Vision Description"
+                    value={content.overview.visionDescription}
+                    onChange={(v) =>
+                      setContent((c) => ({
+                        ...c,
+                        overview: { ...c.overview, visionDescription: v },
+                      }))
+                    }
+                  />
+                </div>
+                <div className="space-y-2 rounded-2xl border border-[#e5edf6] p-3">
+                  <InputBox
+                    label="Mission Title"
+                    value={content.overview.missionTitle}
+                    onChange={(v) =>
+                      setContent((c) => ({
+                        ...c,
+                        overview: { ...c.overview, missionTitle: v },
+                      }))
+                    }
+                  />
+                  <TextBox
+                    label="Mission Description"
+                    value={content.overview.missionDescription}
+                    onChange={(v) =>
+                      setContent((c) => ({
+                        ...c,
+                        overview: { ...c.overview, missionDescription: v },
+                      }))
+                    }
+                  />
+                </div>
+              </div>
+            </div>
+          )}
+
+          {tab === "values" && (
+            <div className="space-y-3">
+              <div className="grid gap-3 sm:grid-cols-2">
+                <InputBox
+                  label="Badge"
+                  value={content.values.badge}
+                  onChange={(v) =>
+                    setContent((c) => ({
+                      ...c,
+                      values: { ...c.values, badge: v },
+                    }))
+                  }
+                />
+                <InputBox
+                  label="Heading"
+                  value={content.values.headline}
+                  onChange={(v) =>
+                    setContent((c) => ({
+                      ...c,
+                      values: { ...c.values, headline: v },
+                    }))
+                  }
+                />
+              </div>
+              <InputBox
+                label="Subtitle"
+                value={content.values.subtitle}
+                onChange={(v) =>
+                  setContent((c) => ({
+                    ...c,
+                    values: { ...c.values, subtitle: v },
+                  }))
+                }
+              />
+              <div className="grid gap-3 sm:grid-cols-2">
+                {content.values.items.map((item, i) => (
+                  <div
+                    key={item.id || i}
+                    className="space-y-2 rounded-2xl border border-[#e5edf6] bg-[#f9fbfe] p-3"
+                  >
+                    <input
+                      value={item.title}
+                      onChange={(e) =>
+                        setContent((c) => ({
+                          ...c,
+                          values: {
+                            ...c.values,
+                            items: c.values.items.map((v, idx) =>
+                              idx === i ? { ...v, title: e.target.value } : v
+                            ),
+                          },
+                        }))
+                      }
+                      className="w-full rounded-lg border border-[#c6d8ec] bg-white px-2.5 py-1.5 text-xs font-semibold"
+                    />
+                    <textarea
+                      rows={2}
+                      value={item.description}
+                      onChange={(e) =>
+                        setContent((c) => ({
+                          ...c,
+                          values: {
+                            ...c.values,
+                            items: c.values.items.map((v, idx) =>
+                              idx === i
+                                ? { ...v, description: e.target.value }
+                                : v
+                            ),
+                          },
+                        }))
+                      }
+                      className="w-full rounded-lg border border-[#c6d8ec] bg-white px-2.5 py-1.5 text-xs"
+                    />
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {tab === "milestones" && (
+            <div className="space-y-3">
+              <div className="flex items-center justify-between">
+                <span className="text-xs font-bold text-[#10243d]">
+                  Timeline Items
+                </span>
+                <button
+                  type="button"
+                  onClick={() =>
+                    setContent((c) => ({
+                      ...c,
+                      milestones: {
+                        ...c.milestones,
+                        items: [
+                          ...c.milestones.items,
+                          {
+                            id: `ms-${Date.now()}`,
+                            year: "2026",
+                            title: "New Milestone",
+                            description: "Milestone details.",
+                          },
+                        ],
+                      },
+                    }))
+                  }
+                  className="inline-flex cursor-pointer items-center gap-1 rounded-lg border border-[#c6d8ec] px-2.5 py-1 text-xs font-semibold"
+                >
+                  <Plus className="h-3.5 w-3.5" /> Add
+                </button>
+              </div>
+              {content.milestones.items.map((m, i) => (
+                <div
+                  key={m.id || i}
+                  className="grid gap-2 rounded-2xl border border-[#e5edf6] bg-[#f9fbfe] p-3 sm:grid-cols-[90px_1fr_auto]"
+                >
+                  <input
+                    value={m.year}
+                    onChange={(e) =>
+                      setContent((c) => ({
+                        ...c,
+                        milestones: {
+                          ...c.milestones,
+                          items: c.milestones.items.map((item, idx) =>
+                            idx === i ? { ...item, year: e.target.value } : item
+                          ),
+                        },
+                      }))
+                    }
+                    className="rounded-lg border border-[#c6d8ec] bg-white px-2.5 py-1.5 text-xs font-semibold"
+                  />
+                  <div className="space-y-1.5">
+                    <input
+                      value={m.title}
+                      onChange={(e) =>
+                        setContent((c) => ({
+                          ...c,
+                          milestones: {
+                            ...c.milestones,
+                            items: c.milestones.items.map((item, idx) =>
+                              idx === i
+                                ? { ...item, title: e.target.value }
+                                : item
+                            ),
+                          },
+                        }))
+                      }
+                      className="w-full rounded-lg border border-[#c6d8ec] bg-white px-2.5 py-1.5 text-xs font-semibold"
+                    />
+                    <input
+                      value={m.description}
+                      onChange={(e) =>
+                        setContent((c) => ({
+                          ...c,
+                          milestones: {
+                            ...c.milestones,
+                            items: c.milestones.items.map((item, idx) =>
+                              idx === i
+                                ? { ...item, description: e.target.value }
+                                : item
+                            ),
+                          },
+                        }))
+                      }
+                      className="w-full rounded-lg border border-[#c6d8ec] bg-white px-2.5 py-1.5 text-xs"
+                    />
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setContent((c) => ({
+                        ...c,
+                        milestones: {
+                          ...c.milestones,
+                          items: c.milestones.items.filter((_, idx) => idx !== i),
+                        },
+                      }))
+                    }
+                    className="cursor-pointer rounded-lg border border-rose-200 p-2 text-rose-600"
+                    aria-label="Delete milestone"
+                  >
+                    <Trash2 className="h-4 w-4" />
+                  </button>
+                </div>
+              ))}
+            </div>
+          )}
+
+          {tab === "culture" && (
+            <div className="space-y-3">
+              <div className="grid gap-3 sm:grid-cols-2">
+                <InputBox
+                  label="Badge"
+                  value={content.culture.badge}
+                  onChange={(v) =>
+                    setContent((c) => ({
+                      ...c,
+                      culture: { ...c.culture, badge: v },
+                    }))
+                  }
+                />
+                <InputBox
+                  label="Highlight Text"
+                  value={content.culture.highlightText}
+                  onChange={(v) =>
+                    setContent((c) => ({
+                      ...c,
+                      culture: { ...c.culture, highlightText: v },
+                    }))
+                  }
+                />
+              </div>
+              <InputBox
+                label="Headline"
+                value={content.culture.headline}
+                onChange={(v) =>
+                  setContent((c) => ({
+                    ...c,
+                    culture: { ...c.culture, headline: v },
+                  }))
+                }
+              />
+              <TextBox
+                label="Description"
+                value={content.culture.description}
+                onChange={(v) =>
+                  setContent((c) => ({
+                    ...c,
+                    culture: { ...c.culture, description: v },
+                  }))
+                }
+              />
+              <div className="space-y-2">
+                {content.culture.points.map((pt, i) => (
+                  <div key={pt.id || i} className="flex gap-2">
+                    <input
+                      value={pt.emoji}
+                      onChange={(e) =>
+                        setContent((c) => ({
+                          ...c,
+                          culture: {
+                            ...c.culture,
+                            points: c.culture.points.map((p, idx) =>
+                              idx === i ? { ...p, emoji: e.target.value } : p
+                            ),
+                          },
+                        }))
+                      }
+                      className="w-14 rounded-lg border border-[#c6d8ec] px-2 py-1.5 text-center text-xs"
+                    />
+                    <input
+                      value={pt.text}
+                      onChange={(e) =>
+                        setContent((c) => ({
+                          ...c,
+                          culture: {
+                            ...c.culture,
+                            points: c.culture.points.map((p, idx) =>
+                              idx === i ? { ...p, text: e.target.value } : p
+                            ),
+                          },
+                        }))
+                      }
+                      className="flex-1 rounded-lg border border-[#c6d8ec] px-2.5 py-1.5 text-xs"
+                    />
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {tab === "cta" && (
+            <div className="space-y-4">
+              <InputBox
+                label="Badge"
+                value={content.cta.badge}
+                onChange={(v) =>
+                  setContent((c) => ({ ...c, cta: { ...c.cta, badge: v } }))
+                }
+              />
+              <InputBox
+                label="Headline"
+                value={content.cta.headline}
+                onChange={(v) =>
+                  setContent((c) => ({ ...c, cta: { ...c.cta, headline: v } }))
+                }
+              />
+              <TextBox
+                label="Description"
+                value={content.cta.description}
+                onChange={(v) =>
+                  setContent((c) => ({
+                    ...c,
+                    cta: { ...c.cta, description: v },
+                  }))
+                }
+              />
+              <div className="grid gap-3 sm:grid-cols-2">
+                <InputBox
+                  label="Primary Button"
+                  value={content.cta.primaryLabel}
+                  onChange={(v) =>
+                    setContent((c) => ({
+                      ...c,
+                      cta: { ...c.cta, primaryLabel: v },
+                    }))
+                  }
+                />
+                <InputBox
+                  label="Secondary Button"
+                  value={content.cta.secondaryLabel}
+                  onChange={(v) =>
+                    setContent((c) => ({
+                      ...c,
+                      cta: { ...c.cta, secondaryLabel: v },
+                    }))
+                  }
+                />
+              </div>
+
+              <div className="space-y-2.5 pt-2">
+                <div className="flex items-center justify-between">
+                  <span className="text-xs font-bold text-[#10243d]">
+                    CTA Highlight Cards ({content.cta.cards.length})
+                  </span>
+                  <button
+                    type="button"
+                    onClick={addCtaCard}
+                    className="inline-flex cursor-pointer items-center gap-1 rounded-lg border border-[#c6d8ec] bg-[#f4f8fd] px-2.5 py-1 text-xs font-semibold text-[#10243d]"
+                  >
+                    <Plus className="h-3.5 w-3.5" /> Add Card
+                  </button>
+                </div>
+
+                <div className="space-y-2.5">
+                  {content.cta.cards.map((card, i) => (
+                    <div
+                      key={card.id || i}
+                      className="space-y-2 rounded-2xl border border-[#e5edf6] bg-[#f9fbfe] p-3"
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <div className="flex items-center gap-2">
+                          <CtaCardIconBadge icon={card.icon} />
+                          <select
+                            value={card.icon}
+                            onChange={(e) => {
+                              const nextIcon = normalizeCtaIcon(e.target.value);
+                              setContent((c) => ({
+                                ...c,
+                                cta: {
+                                  ...c.cta,
+                                  cards: c.cta.cards.map((item, idx) =>
+                                    idx === i ? { ...item, icon: nextIcon } : item
+                                  ),
+                                },
+                              }));
+                            }}
+                            className="rounded-lg border border-[#c6d8ec] bg-white px-2 py-1 text-xs font-semibold text-[#10243d]"
+                          >
+                            <option value="lightbulb">Lightbulb</option>
+                            <option value="user">User</option>
+                            <option value="settings">Settings</option>
+                          </select>
+                        </div>
+
+                        <div className="flex items-center gap-1.5">
+                          <button
+                            type="button"
+                            onClick={() => setEditingCtaCardIndex(i)}
+                            className="inline-flex cursor-pointer items-center gap-1 rounded-lg border border-[#c6d8ec] bg-white px-2.5 py-1 text-xs font-semibold text-[#10243d]"
+                          >
+                            <Pencil className="h-3 w-3" /> Edit
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => deleteCtaCard(i)}
+                            className="cursor-pointer rounded-lg border border-rose-200 bg-rose-50/70 p-1.5 text-rose-600"
+                            aria-label="Delete CTA card"
+                          >
+                            <Trash2 className="h-3.5 w-3.5" />
+                          </button>
+                        </div>
+                      </div>
+
+                      <input
+                        value={card.title}
+                        onChange={(e) =>
+                          setContent((c) => ({
+                            ...c,
+                            cta: {
+                              ...c.cta,
+                              cards: c.cta.cards.map((item, idx) =>
+                                idx === i
+                                  ? { ...item, title: e.target.value }
+                                  : item
+                              ),
+                            },
+                          }))
+                        }
+                        placeholder="Card title"
+                        className="w-full rounded-lg border border-[#c6d8ec] bg-white px-2.5 py-1.5 text-xs font-semibold text-[#10243d]"
+                      />
+                      <textarea
+                        rows={2}
+                        value={card.description}
+                        onChange={(e) =>
+                          setContent((c) => ({
+                            ...c,
+                            cta: {
+                              ...c.cta,
+                              cards: c.cta.cards.map((item, idx) =>
+                                idx === i
+                                  ? { ...item, description: e.target.value }
+                                  : item
+                              ),
+                            },
+                          }))
+                        }
+                        placeholder="Card description"
+                        className="w-full rounded-lg border border-[#c6d8ec] bg-white px-2.5 py-1.5 text-xs text-[#4c617a]"
+                      />
+                    </div>
+                  ))}
+                </div>
+              </div>
+            </div>
+          )}
+        </div>
+
+        {/* LIVE PREVIEW */}
+        {showPreview && (
+          <div className="space-y-4 rounded-3xl border border-[#83a9d7]/45 bg-[#f7fafe] p-5">
+            <div className="font-mono text-[11px] font-bold tracking-wider text-[#64758a] uppercase">
+              LIVE PREVIEW · {tab}
+            </div>
+
+            {tab === "hero" && (
+              <div className="space-y-4">
+                <div className="rounded-2xl border border-[#dce6f2] bg-white p-4">
+                  <span className="rounded-full border border-[#dce6f2] px-2.5 py-0.5 text-[10px] font-semibold text-[#4c617a]">
+                    {content.hero.badge}
+                  </span>
+                  <h4 className="mt-2 font-[Georgia,serif] text-xl font-bold text-[#10243d]">
+                    {content.hero.headline}{" "}
+                    <span className="text-[#295c96]">
+                      {content.hero.highlightText}
+                    </span>
+                  </h4>
+                  <p className="mt-1.5 text-xs text-[#64758a]">
+                    {content.hero.description}
+                  </p>
+                </div>
+                <div className="grid gap-2.5 sm:grid-cols-3">
+                  {content.hero.highlights.map((h) => (
+                    <div
+                      key={h.id}
+                      className="rounded-xl border border-[#dce6f2] bg-white p-3"
+                    >
+                      <div className="text-xs font-bold text-[#10243d]">
+                        {h.title}
+                      </div>
+                      <div className="mt-1 text-[11px] text-[#64758a]">
+                        {h.description}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {tab === "overview" && (
+              <div className="grid gap-3 sm:grid-cols-2">
+                <div className="rounded-2xl border border-[#dce6f2] bg-white p-4">
+                  <div className="text-[10px] font-bold text-[#3569a6]">
+                    {content.overview.badge}
+                  </div>
+                  <div className="mt-1 font-[Georgia,serif] text-base font-bold text-[#10243d]">
+                    {content.overview.headline}
+                  </div>
+                  <p className="mt-1 text-xs text-[#64758a]">
+                    {content.overview.description}
+                  </p>
+                </div>
+                <div className="space-y-2.5">
+                  <div className="rounded-2xl border border-[#dce6f2] bg-white p-3.5">
+                    <div className="text-xs font-bold text-[#10243d]">
+                      {content.overview.visionTitle}
+                    </div>
+                    <p className="mt-0.5 text-xs text-[#64758a]">
+                      {content.overview.visionDescription}
+                    </p>
+                  </div>
+                  <div className="rounded-2xl border border-[#dce6f2] bg-white p-3.5">
+                    <div className="text-xs font-bold text-[#10243d]">
+                      {content.overview.missionTitle}
+                    </div>
+                    <p className="mt-0.5 text-xs text-[#64758a]">
+                      {content.overview.missionDescription}
+                    </p>
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {tab === "values" && (
+              <div className="grid gap-2.5 sm:grid-cols-2">
+                {content.values.items.map((item) => (
+                  <div
+                    key={item.id}
+                    className="rounded-2xl border border-[#dce6f2] bg-white p-3.5"
+                  >
+                    <div className="text-xs font-bold text-[#10243d]">
+                      {item.title}
+                    </div>
+                    <p className="mt-1 text-xs text-[#64758a]">
+                      {item.description}
+                    </p>
+                  </div>
+                ))}
+              </div>
+            )}
+
+            {tab === "milestones" && (
+              <div className="space-y-2.5">
+                {content.milestones.items.map((m) => (
+                  <div
+                    key={m.id}
+                    className="rounded-2xl border border-[#dce6f2] bg-white p-3.5"
+                  >
+                    <span className="rounded-full bg-[#eef4fc] px-2 py-0.5 font-mono text-[10px] font-bold text-[#3569a6]">
+                      {m.year}
+                    </span>
+                    <div className="mt-1 text-xs font-bold text-[#10243d]">
+                      {m.title}
+                    </div>
+                    <p className="text-xs text-[#64758a]">{m.description}</p>
+                  </div>
+                ))}
+              </div>
+            )}
+
+            {tab === "culture" && (
+              <div className="space-y-3 rounded-2xl border border-[#dce6f2] bg-white p-4">
+                <h4 className="font-[Georgia,serif] text-lg font-bold text-[#10243d]">
+                  {content.culture.headline}{" "}
+                  <span className="text-[#295c96]">
+                    {content.culture.highlightText}
+                  </span>
+                </h4>
+                <div className="space-y-2">
+                  {content.culture.points.map((p) => (
+                    <div
+                      key={p.id}
+                      className="flex items-center gap-2 rounded-xl border border-[#e5edf6] px-3 py-2 text-xs font-medium text-[#10243d]"
+                    >
+                      <Check className="h-3.5 w-3.5 text-[#3569a6]" />
+                      <span>{p.emoji}</span>
+                      <span>{p.text}</span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {tab === "cta" && (
+              <div className="space-y-3">
+                {content.cta.cards.length > 0 && (
+                  <div className="grid gap-2.5 sm:grid-cols-3">
+                    {content.cta.cards.map((card, i) => (
+                      <div
+                        key={card.id || i}
+                        className="rounded-2xl border border-[#dce6f2] bg-white p-3.5 shadow-[0_4px_14px_rgba(16,36,61,0.04)]"
+                      >
+                        <CtaCardIconBadge icon={card.icon} />
+                        <div className="mt-2 text-xs font-bold text-[#10243d]">
+                          {card.title || "Untitled Card"}
+                        </div>
+                        <p className="mt-1 text-[11px] leading-relaxed text-[#64758a]">
+                          {card.description}
+                        </p>
+                      </div>
+                    ))}
+                  </div>
+                )}
+
+                <div className="rounded-2xl border border-[#dce6f2] bg-white p-5 text-center">
+                  <span className="rounded-full border border-[#dce6f2] px-2.5 py-0.5 text-[10px] font-semibold text-[#4c617a]">
+                    {content.cta.badge}
+                  </span>
+                  <h4 className="mt-2 font-[Georgia,serif] text-lg font-bold text-[#10243d]">
+                    {content.cta.headline}
+                  </h4>
+                  <p className="mt-1 text-xs text-[#64758a]">
+                    {content.cta.description}
+                  </p>
+                  <div className="mt-3 flex justify-center gap-2">
+                    <span className="inline-flex items-center gap-1 rounded-xl bg-[#10243d] px-3.5 py-1.5 text-xs font-semibold text-white">
+                      {content.cta.primaryLabel}
+                      <ArrowRight className="h-3.5 w-3.5" />
+                    </span>
+                    <span className="rounded-xl border border-[#c6d8ec] bg-white px-3.5 py-1.5 text-xs font-semibold text-[#10243d]">
+                      {content.cta.secondaryLabel}
+                    </span>
+                  </div>
+                </div>
+              </div>
+            )}
+          </div>
+        )}
+      </div>
+
+      {(modalOpen || activeEditingCard) && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#10243d]/45 p-4">
+          <div className="w-full max-w-lg rounded-3xl border border-[#dce6f2] bg-white p-6 shadow-2xl">
+            <div className="flex items-center justify-between border-b border-[#e5edf6] pb-3">
+              <h3 className="text-base font-extrabold text-[#10243d] capitalize">
+                {activeEditingCard
+                  ? `Edit CTA Card #${(editingCtaCardIndex ?? 0) + 1}`
+                  : `Edit ${tab}`}
+              </h3>
+              <button
+                type="button"
+                onClick={() => {
+                  setModalOpen(false);
+                  setEditingCtaCardIndex(null);
+                }}
+                className="cursor-pointer rounded-xl p-1 text-[#64758a]"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            {activeEditingCard && editingCtaCardIndex !== null ? (
+              <div className="mt-4 space-y-3">
+                <label className="block">
+                  <span className="text-[10px] font-bold tracking-wider text-[#64758a] uppercase">
+                    Icon
+                  </span>
+                  <select
+                    value={activeEditingCard.icon}
+                    onChange={(e) => {
+                      const nextIcon = normalizeCtaIcon(e.target.value);
+                      setContent((c) => ({
+                        ...c,
+                        cta: {
+                          ...c.cta,
+                          cards: c.cta.cards.map((item, idx) =>
+                            idx === editingCtaCardIndex
+                              ? { ...item, icon: nextIcon }
+                              : item
+                          ),
+                        },
+                      }));
+                    }}
+                    className="mt-1 w-full rounded-xl border border-[#c6d8ec] bg-[#f9fbfe] px-3 py-2 text-sm text-[#10243d]"
+                  >
+                    <option value="lightbulb">Lightbulb</option>
+                    <option value="user">User</option>
+                    <option value="settings">Settings</option>
+                  </select>
+                </label>
+                <InputBox
+                  label="Card Title"
+                  value={activeEditingCard.title}
+                  onChange={(v) =>
+                    setContent((c) => ({
+                      ...c,
+                      cta: {
+                        ...c.cta,
+                        cards: c.cta.cards.map((item, idx) =>
+                          idx === editingCtaCardIndex
+                            ? { ...item, title: v }
+                            : item
+                        ),
                       },
                     }))
                   }
                 />
-              </label>
-            </div>
-            <label className={LABEL_CLASS}>
-              Description
-              <textarea
-                rows={3}
-                className={INPUT_CLASS}
-                value={content.hero.description}
-                onChange={(e) =>
-                  setContent((c) => ({ ...c, hero: { ...c.hero, description: e.target.value } }))
-                }
-              />
-            </label>
-          </div>
-        )}
-
-        {activeTab === "overview" && (
-          <div className="space-y-4">
-            <h3 className="text-lg font-bold text-[#10243d]">Overview Content</h3>
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-              <label className={LABEL_CLASS}>
-                Badge
-                <input
-                  className={INPUT_CLASS}
-                  value={content.overview.badge}
-                  onChange={(e) =>
+                <TextBox
+                  label="Description"
+                  value={activeEditingCard.description}
+                  onChange={(v) =>
                     setContent((c) => ({
                       ...c,
-                      overview: { ...c.overview, badge: e.target.value },
+                      cta: {
+                        ...c.cta,
+                        cards: c.cta.cards.map((item, idx) =>
+                          idx === editingCtaCardIndex
+                            ? { ...item, description: v }
+                            : item
+                        ),
+                      },
                     }))
                   }
                 />
-              </label>
-              <label className={LABEL_CLASS}>
-                Title
-                <input
-                  className={INPUT_CLASS}
-                  value={content.overview.title}
-                  onChange={(e) =>
-                    setContent((c) => ({
-                      ...c,
-                      overview: { ...c.overview, title: e.target.value },
-                    }))
-                  }
-                />
-              </label>
+              </div>
+            ) : (
+              <p className="mt-3 text-xs text-[#64758a]">
+                Inline fields on the studio card are already live-synced. Click
+                Done to close or Publish All to save to MongoDB.
+              </p>
+            )}
+
+            <div className="mt-5 flex justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  setModalOpen(false);
+                  setEditingCtaCardIndex(null);
+                }}
+                className="cursor-pointer rounded-xl bg-[#10243d] px-4 py-2 text-xs font-semibold text-white"
+              >
+                Done
+              </button>
             </div>
-            <label className={LABEL_CLASS}>
-              Image URL
-              <input
-                className={INPUT_CLASS}
-                value={content.overview.imageUrl}
-                onChange={(e) =>
-                  setContent((c) => ({
-                    ...c,
-                    overview: { ...c.overview, imageUrl: e.target.value },
-                  }))
-                }
-              />
-            </label>
-            <label className={LABEL_CLASS}>
-              Description
-              <textarea
-                rows={3}
-                className={INPUT_CLASS}
-                value={content.overview.description}
-                onChange={(e) =>
-                  setContent((c) => ({
-                    ...c,
-                    overview: { ...c.overview, description: e.target.value },
-                  }))
-                }
-              />
-            </label>
           </div>
-        )}
+        </div>
+      )}
 
-        {activeTab === "goals" && (
-          <div className="space-y-3">
-            <h3 className="text-lg font-bold text-[#10243d]">Goals Content</h3>
-            {content.goals.items.map((item, idx) => (
-              <div
-                key={item.id || idx}
-                className="grid grid-cols-1 gap-3 rounded-xl border border-[#dce6f2] bg-[#f9fbfe] p-4 sm:grid-cols-3"
-              >
-                <label className={LABEL_CLASS}>
-                  Goal #{idx + 1} Title
-                  <input
-                    className={INPUT_CLASS}
-                    value={item.title}
-                    onChange={(e) =>
-                      setContent((c) => {
-                        const items = [...c.goals.items];
-                        items[idx] = { ...items[idx], title: e.target.value };
-                        return { ...c, goals: { ...c.goals, items } };
-                      })
-                    }
-                  />
-                </label>
-                <label className={LABEL_CLASS}>
-                  Image URL
-                  <input
-                    className={INPUT_CLASS}
-                    value={item.imageUrl ?? ""}
-                    onChange={(e) =>
-                      setContent((c) => {
-                        const items = [...c.goals.items];
-                        items[idx] = { ...items[idx], imageUrl: e.target.value };
-                        return { ...c, goals: { ...c.goals, items } };
-                      })
-                    }
-                  />
-                </label>
-                <label className={LABEL_CLASS}>
-                  Description
-                  <input
-                    className={INPUT_CLASS}
-                    value={item.description}
-                    onChange={(e) =>
-                      setContent((c) => {
-                        const items = [...c.goals.items];
-                        items[idx] = { ...items[idx], description: e.target.value };
-                        return { ...c, goals: { ...c.goals, items } };
-                      })
-                    }
-                  />
-                </label>
-              </div>
-            ))}
-          </div>
-        )}
-
-        {activeTab === "values" && (
-          <div className="space-y-3">
-            <h3 className="text-lg font-bold text-[#10243d]">Values Content</h3>
-            {content.values.items.map((item, idx) => (
-              <div
-                key={item.id || idx}
-                className="grid grid-cols-1 gap-3 rounded-xl border border-[#dce6f2] bg-[#f9fbfe] p-4 sm:grid-cols-2"
-              >
-                <label className={LABEL_CLASS}>
-                  Value #{idx + 1} Title
-                  <input
-                    className={INPUT_CLASS}
-                    value={item.title}
-                    onChange={(e) =>
-                      setContent((c) => {
-                        const items = [...c.values.items];
-                        items[idx] = { ...items[idx], title: e.target.value };
-                        return { ...c, values: { ...c.values, items } };
-                      })
-                    }
-                  />
-                </label>
-                <label className={LABEL_CLASS}>
-                  Description
-                  <input
-                    className={INPUT_CLASS}
-                    value={item.description}
-                    onChange={(e) =>
-                      setContent((c) => {
-                        const items = [...c.values.items];
-                        items[idx] = { ...items[idx], description: e.target.value };
-                        return { ...c, values: { ...c.values, items } };
-                      })
-                    }
-                  />
-                </label>
-              </div>
-            ))}
-          </div>
-        )}
-
-        {activeTab === "milestones" && (
-          <div className="space-y-3">
-            <h3 className="text-lg font-bold text-[#10243d]">Milestones Content</h3>
-            {content.milestones.items.map((item, idx) => (
-              <div
-                key={item.id || idx}
-                className="grid grid-cols-1 gap-3 rounded-xl border border-[#dce6f2] bg-[#f9fbfe] p-4 sm:grid-cols-4"
-              >
-                <label className={LABEL_CLASS}>
-                  Year
-                  <input
-                    className={INPUT_CLASS}
-                    value={item.year ?? ""}
-                    onChange={(e) =>
-                      setContent((c) => {
-                        const items = [...c.milestones.items];
-                        items[idx] = { ...items[idx], year: e.target.value };
-                        return { ...c, milestones: { ...c.milestones, items } };
-                      })
-                    }
-                  />
-                </label>
-                <label className={LABEL_CLASS}>
-                  Title
-                  <input
-                    className={INPUT_CLASS}
-                    value={item.title}
-                    onChange={(e) =>
-                      setContent((c) => {
-                        const items = [...c.milestones.items];
-                        items[idx] = { ...items[idx], title: e.target.value };
-                        return { ...c, milestones: { ...c.milestones, items } };
-                      })
-                    }
-                  />
-                </label>
-                <label className={LABEL_CLASS}>
-                  Image URL
-                  <input
-                    className={INPUT_CLASS}
-                    value={item.imageUrl ?? ""}
-                    onChange={(e) =>
-                      setContent((c) => {
-                        const items = [...c.milestones.items];
-                        items[idx] = { ...items[idx], imageUrl: e.target.value };
-                        return { ...c, milestones: { ...c.milestones, items } };
-                      })
-                    }
-                  />
-                </label>
-                <label className={LABEL_CLASS}>
-                  Description
-                  <input
-                    className={INPUT_CLASS}
-                    value={item.description}
-                    onChange={(e) =>
-                      setContent((c) => {
-                        const items = [...c.milestones.items];
-                        items[idx] = { ...items[idx], description: e.target.value };
-                        return { ...c, milestones: { ...c.milestones, items } };
-                      })
-                    }
-                  />
-                </label>
-              </div>
-            ))}
-          </div>
-        )}
-
-        {activeTab === "culture" && (
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-            <label className={LABEL_CLASS}>
-              Tall Image
-              <input
-                className={INPUT_CLASS}
-                value={content.culture.tallImage}
-                onChange={(e) =>
-                  setContent((c) => ({
-                    ...c,
-                    culture: { ...c.culture, tallImage: e.target.value },
-                  }))
-                }
-              />
-            </label>
-            <label className={LABEL_CLASS}>
-              Top-Right Image
-              <input
-                className={INPUT_CLASS}
-                value={content.culture.topRightImage}
-                onChange={(e) =>
-                  setContent((c) => ({
-                    ...c,
-                    culture: { ...c.culture, topRightImage: e.target.value },
-                  }))
-                }
-              />
-            </label>
-            <label className={LABEL_CLASS}>
-              Bottom-Right Image
-              <input
-                className={INPUT_CLASS}
-                value={content.culture.bottomRightImage}
-                onChange={(e) =>
-                  setContent((c) => ({
-                    ...c,
-                    culture: { ...c.culture, bottomRightImage: e.target.value },
-                  }))
-                }
-              />
-            </label>
-          </div>
-        )}
-
-        {activeTab === "cta" && (
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-            <label className={LABEL_CLASS}>
-              Title
-              <input
-                className={INPUT_CLASS}
-                value={content.cta.title}
-                onChange={(e) =>
-                  setContent((c) => ({ ...c, cta: { ...c.cta, title: e.target.value } }))
-                }
-              />
-            </label>
-            <label className={LABEL_CLASS}>
-              Image URL
-              <input
-                className={INPUT_CLASS}
-                value={content.cta.imageUrl}
-                onChange={(e) =>
-                  setContent((c) => ({ ...c, cta: { ...c.cta, imageUrl: e.target.value } }))
-                }
-              />
-            </label>
-          </div>
-        )}
-      </div>
-
-      {/* Section-specific preview (replaces the single Hero box) */}
-      <SectionPreview key={activeTab} tab={activeTab} content={content} />
-    </div>
+      {toasts.length > 0 && (
+        <div className="fixed top-5 right-5 z-[60] flex w-full max-w-sm flex-col gap-2">
+          {toasts.map((t) => (
+            <div
+              key={t.id}
+              className={`rounded-2xl border px-4 py-3 text-xs shadow-lg ${
+                t.tone === "error"
+                  ? "border-rose-300 bg-rose-50 text-rose-900"
+                  : "border-emerald-300 bg-emerald-50 text-emerald-900"
+              }`}
+            >
+              <div className="font-bold">{t.title}</div>
+              <div className="mt-0.5 opacity-85">{t.message}</div>
+            </div>
+          ))}
+        </div>
+      )}
+    </form>
   );
 }
 
-export default AboutPageStudio;
+function InputBox({
+  label,
+  value,
+  onChange,
+}: {
+  label: string;
+  value: string;
+  onChange: (v: string) => void;
+}) {
+  return (
+    <label className="block">
+      <span className="text-[10px] font-bold tracking-wider text-[#64758a] uppercase">
+        {label}
+      </span>
+      <input
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+        className="mt-1 w-full rounded-xl border border-[#c6d8ec] bg-[#f9fbfe] px-3 py-2 text-sm text-[#10243d] outline-none focus:border-[#3569a6]"
+      />
+    </label>
+  );
+}
+
+function TextBox({
+  label,
+  value,
+  onChange,
+}: {
+  label: string;
+  value: string;
+  onChange: (v: string) => void;
+}) {
+  return (
+    <label className="block">
+      <span className="text-[10px] font-bold tracking-wider text-[#64758a] uppercase">
+        {label}
+      </span>
+      <textarea
+        rows={3}
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+        className="mt-1 w-full rounded-xl border border-[#c6d8ec] bg-[#f9fbfe] px-3 py-2 text-sm text-[#10243d] outline-none focus:border-[#3569a6]"
+      />
+    </label>
+  );
+}

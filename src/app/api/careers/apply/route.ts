@@ -30,24 +30,6 @@ interface ICareerApplication extends Document {
   updatedAt: Date;
 }
 
-interface SerializedCareerApplication {
-  _id: string;
-  roleId: string;
-  roleCode: string;
-  roleTitle: string;
-  department: string;
-  appliedDate: string;
-  fullName: string;
-  email: string;
-  phone: string;
-  portfolioUrl: string;
-  coverNote: string;
-  status: ApplicationStatus;
-  adminNotes: string;
-  createdAt?: string;
-  updatedAt?: string;
-}
-
 const CareerApplicationSchema = new Schema<ICareerApplication>(
   {
     roleId: { type: String, required: true, trim: true },
@@ -95,8 +77,6 @@ const CareerApplication: Model<ICareerApplication> =
     CareerApplicationSchema
   );
 
-const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-const PHONE_FORMAT_REGEX = /^[+\d][\d\s()-]{8,24}$/;
 const VALID_STATUSES = new Set<ApplicationStatus>([
   "new",
   "reviewing",
@@ -104,14 +84,11 @@ const VALID_STATUSES = new Set<ApplicationStatus>([
   "hired",
   "rejected",
 ]);
+const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const PHONE_FORMAT_REGEX = /^[+\d][\d\s()-]{8,24}$/;
 
 function isRecord(val: unknown): val is Record<string, unknown> {
   return typeof val === "object" && val !== null;
-}
-
-function hasMinPhoneDigits(phone: string, minDigits = 10): boolean {
-  const digitsOnly = phone.replace(/\D/g, "");
-  return digitsOnly.length >= minDigits && PHONE_FORMAT_REGEX.test(phone);
 }
 
 function isValidHttpUrl(value: string): boolean {
@@ -124,25 +101,13 @@ function isValidHttpUrl(value: string): boolean {
   }
 }
 
-function escapeRegex(value: string): string {
-  return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-}
-
-function csvCell(value: unknown): string {
-  const str = String(value ?? "");
-  const safe = /^[=+\-@\t\r]/.test(str) ? `'${str}` : str;
-  return `"${safe.replaceAll('"', '""')}"`;
-}
-
-function toIsoOrUndefined(value: unknown): string | undefined {
-  if (!value) return undefined;
-  const date = value instanceof Date ? value : new Date(String(value));
+function toIsoString(val: unknown): string | undefined {
+  if (!val) return undefined;
+  const date = val instanceof Date ? val : new Date(String(val));
   return Number.isNaN(date.getTime()) ? undefined : date.toISOString();
 }
 
-function serializeApplication(
-  r: Record<string, unknown>
-): SerializedCareerApplication {
+function serializeApplication(r: Record<string, unknown>) {
   const rawStatus = String(r.status ?? "new").toLowerCase();
   const status: ApplicationStatus = VALID_STATUSES.has(
     rawStatus as ApplicationStatus
@@ -164,9 +129,33 @@ function serializeApplication(
     coverNote: typeof r.coverNote === "string" ? r.coverNote : "",
     status,
     adminNotes: typeof r.adminNotes === "string" ? r.adminNotes : "",
-    createdAt: toIsoOrUndefined(r.createdAt),
-    updatedAt: toIsoOrUndefined(r.updatedAt),
+    createdAt: toIsoString(r.createdAt),
+    updatedAt: toIsoString(r.updatedAt),
   };
+}
+
+export async function GET() {
+  try {
+    await connectDB();
+    const docs = await CareerApplication.find({})
+      .sort({ createdAt: -1 })
+      .lean();
+
+    const applications = docs.map((doc) =>
+      serializeApplication(doc as unknown as Record<string, unknown>)
+    );
+
+    return NextResponse.json(
+      { success: true, applications },
+      { status: 200, headers: NO_STORE_JSON }
+    );
+  } catch (err) {
+    const reason = err instanceof Error ? err.message : "Database error";
+    return NextResponse.json(
+      { success: false, message: `Failed to load applications: ${reason}` },
+      { status: 500, headers: NO_STORE_JSON }
+    );
+  }
 }
 
 export async function POST(req: NextRequest) {
@@ -179,37 +168,50 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    const roleId = String(rawBody.roleId ?? "").trim();
-    const roleCode = String(rawBody.roleCode ?? "").trim();
-    const roleTitle = String(rawBody.roleTitle ?? "").trim();
-    const department = String(rawBody.department ?? "").trim();
-    const appliedDate = String(rawBody.appliedDate ?? "").trim();
-    const fullName = String(rawBody.fullName ?? "").trim();
-    const email = String(rawBody.email ?? "").trim().toLowerCase();
-    const phone = String(rawBody.phone ?? "").trim();
-    const portfolioUrl = String(rawBody.portfolioUrl ?? "").trim();
-    const coverNote = String(rawBody.coverNote ?? "").trim();
-
-    if (!roleId || !roleCode || !roleTitle || !department) {
-      return NextResponse.json(
-        { success: false, message: "Role details are missing." },
-        { status: 400, headers: NO_STORE_JSON }
-      );
-    }
-
-    if (!appliedDate) {
-      return NextResponse.json(
-        { success: false, message: "Application date is missing." },
-        { status: 400, headers: NO_STORE_JSON }
-      );
-    }
+    const fullName =
+      typeof rawBody.fullName === "string" ? rawBody.fullName.trim() : "";
+    const email =
+      typeof rawBody.email === "string"
+        ? rawBody.email.trim().toLowerCase()
+        : "";
+    const phone =
+      typeof rawBody.phone === "string" ? rawBody.phone.trim() : "";
+    const roleTitle =
+      typeof rawBody.roleTitle === "string" ? rawBody.roleTitle.trim() : "";
+    const roleCode =
+      typeof rawBody.roleCode === "string" && rawBody.roleCode.trim()
+        ? rawBody.roleCode.trim()
+        : "ROLE";
+    const roleId =
+      typeof rawBody.roleId === "string" && rawBody.roleId.trim()
+        ? rawBody.roleId.trim()
+        : roleCode;
+    const department =
+      typeof rawBody.department === "string" && rawBody.department.trim()
+        ? rawBody.department.trim()
+        : "General";
+    const portfolioUrl =
+      typeof rawBody.portfolioUrl === "string"
+        ? rawBody.portfolioUrl.trim()
+        : "";
+    const coverNote =
+      typeof rawBody.coverNote === "string"
+        ? rawBody.coverNote.trim()
+        : typeof rawBody.whyGreatFit === "string"
+          ? rawBody.whyGreatFit.trim()
+          : "";
+    const appliedDate =
+      typeof rawBody.appliedDate === "string" && rawBody.appliedDate.trim()
+        ? rawBody.appliedDate.trim()
+        : new Date().toLocaleDateString("en-US", {
+            month: "short",
+            day: "numeric",
+            year: "numeric",
+          });
 
     if (fullName.length < 2) {
       return NextResponse.json(
-        {
-          success: false,
-          message: "Please enter your full name (at least 2 characters).",
-        },
+        { success: false, message: "Please enter your full name." },
         { status: 400, headers: NO_STORE_JSON }
       );
     }
@@ -221,12 +223,17 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    if (!hasMinPhoneDigits(phone, 10)) {
+    const digits = phone.replace(/\D/g, "");
+    if (digits.length < 10 || !PHONE_FORMAT_REGEX.test(phone)) {
       return NextResponse.json(
-        {
-          success: false,
-          message: "Please enter a valid phone number (at least 10 digits).",
-        },
+        { success: false, message: "Please enter a valid phone number." },
+        { status: 400, headers: NO_STORE_JSON }
+      );
+    }
+
+    if (!roleTitle) {
+      return NextResponse.json(
+        { success: false, message: "Role title is required." },
         { status: 400, headers: NO_STORE_JSON }
       );
     }
@@ -242,7 +249,6 @@ export async function POST(req: NextRequest) {
     }
 
     await connectDB();
-
     const created = await CareerApplication.create({
       roleId,
       roleCode,
@@ -258,156 +264,19 @@ export async function POST(req: NextRequest) {
       adminNotes: "",
     });
 
-    const application = serializeApplication(
-      created.toObject() as unknown as Record<string, unknown>
-    );
-
     return NextResponse.json(
       {
         success: true,
-        message: "Application submitted successfully.",
-        applicationId: created._id.toString(),
-        application,
+        application: serializeApplication(
+          created.toObject() as unknown as Record<string, unknown>
+        ),
       },
       { status: 201, headers: NO_STORE_JSON }
     );
   } catch (err) {
     const reason = err instanceof Error ? err.message : "Database error";
     return NextResponse.json(
-      { success: false, message: `Failed to save application: ${reason}` },
-      { status: 500, headers: NO_STORE_JSON }
-    );
-  }
-}
-
-export async function GET(req: NextRequest) {
-  try {
-    await connectDB();
-
-    const { searchParams } = new URL(req.url);
-    const internOnly = searchParams.get("internOnly") === "true";
-    const statusParam = (searchParams.get("status") || "all")
-      .trim()
-      .toLowerCase();
-    const roleCode = (searchParams.get("roleCode") || "all")
-      .trim()
-      .toUpperCase();
-    const q = (searchParams.get("q") || "").trim();
-    const format = (searchParams.get("format") || "json").trim().toLowerCase();
-
-    const filter: Record<string, unknown> = {};
-    const orConditions: Array<Record<string, unknown>> = [];
-
-    if (internOnly) {
-      orConditions.push(
-        { roleCode: "SB-04" },
-        { department: { $regex: "intern", $options: "i" } },
-        { roleTitle: { $regex: "intern", $options: "i" } }
-      );
-    }
-
-    if (
-      statusParam !== "all" &&
-      VALID_STATUSES.has(statusParam as ApplicationStatus)
-    ) {
-      filter.status = statusParam;
-    }
-
-    if (roleCode !== "ALL" && roleCode) {
-      filter.roleCode = roleCode;
-    }
-
-    if (q) {
-      const escaped = escapeRegex(q);
-      const searchClauses: Array<Record<string, unknown>> = [
-        { fullName: { $regex: escaped, $options: "i" } },
-        { email: { $regex: escaped, $options: "i" } },
-        { phone: { $regex: escaped, $options: "i" } },
-        { roleCode: { $regex: escaped, $options: "i" } },
-        { roleTitle: { $regex: escaped, $options: "i" } },
-      ];
-      if (orConditions.length > 0) {
-        filter.$and = [{ $or: orConditions }, { $or: searchClauses }];
-      } else {
-        filter.$or = searchClauses;
-      }
-    } else if (orConditions.length > 0) {
-      filter.$or = orConditions;
-    }
-
-    const rows = await CareerApplication.find(filter)
-      .sort({ createdAt: -1 })
-      .lean();
-    const applications: SerializedCareerApplication[] = rows.map((r) =>
-      serializeApplication(r as unknown as Record<string, unknown>)
-    );
-
-    if (format === "csv") {
-      const headers = [
-        "Role Code",
-        "Role Title",
-        "Department",
-        "Applicant Name",
-        "Email",
-        "Phone",
-        "Portfolio / GitHub",
-        "Why Great Fit",
-        "Status",
-        "Admin Notes",
-        "Applied Date",
-      ];
-      const lines = applications.map((r) =>
-        [
-          csvCell(r.roleCode),
-          csvCell(r.roleTitle),
-          csvCell(r.department || ""),
-          csvCell(r.fullName),
-          csvCell(r.email),
-          csvCell(r.phone),
-          csvCell(r.portfolioUrl || ""),
-          csvCell(r.coverNote || ""),
-          csvCell(r.status),
-          csvCell(r.adminNotes || ""),
-          csvCell(
-            r.appliedDate ||
-              (r.createdAt
-                ? new Date(r.createdAt).toLocaleDateString("en-US", {
-                    month: "short",
-                    day: "numeric",
-                    year: "numeric",
-                  })
-                : "Recent")
-          ),
-        ].join(",")
-      );
-
-      const csv = [headers.map(csvCell).join(","), ...lines].join("\n");
-      const filename = internOnly
-        ? "synthbit-intern-applications.csv"
-        : "synthbit-career-applications.csv";
-
-      return new NextResponse(csv, {
-        status: 200,
-        headers: {
-          "Content-Type": "text/csv; charset=utf-8",
-          "Content-Disposition": `attachment; filename="${filename}"`,
-          "Cache-Control": "no-store",
-        },
-      });
-    }
-
-    return NextResponse.json(
-      { success: true, applications },
-      { status: 200, headers: NO_STORE_JSON }
-    );
-  } catch (error) {
-    console.error("GET /api/careers/apply error:", error);
-    return NextResponse.json(
-      {
-        success: false,
-        message: "Failed to load career applications",
-        applications: [],
-      },
+      { success: false, message: `Failed to submit application: ${reason}` },
       { status: 500, headers: NO_STORE_JSON }
     );
   }

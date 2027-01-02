@@ -74,6 +74,88 @@ const careersPayloadSchema = z
   })
   .strict();
 
+function toRecord(value: unknown): Record<string, unknown> {
+  return typeof value === "object" && value !== null
+    ? (value as Record<string, unknown>)
+    : {};
+}
+
+function nonEmpty(val: unknown, fallback: string): string {
+  const s = String(val ?? "").trim();
+  return s.length > 0 ? s : fallback;
+}
+
+function sanitizeCareersInput(raw: unknown): unknown {
+  if (typeof raw !== "object" || raw === null) return raw;
+  const obj = raw as Record<string, unknown>;
+  const heroRaw = toRecord(obj.hero);
+
+  const hero = {
+    badge: nonEmpty(heroRaw.badge, DEFAULT_CAREERS_CONTENT.hero.badge),
+    headline: nonEmpty(heroRaw.headline, DEFAULT_CAREERS_CONTENT.hero.headline),
+    highlightText: nonEmpty(
+      heroRaw.highlightText,
+      DEFAULT_CAREERS_CONTENT.hero.highlightText
+    ),
+    locationTag: nonEmpty(
+      heroRaw.locationTag,
+      DEFAULT_CAREERS_CONTENT.hero.locationTag
+    ),
+    ctaLabel: nonEmpty(
+      heroRaw.ctaLabel,
+      DEFAULT_CAREERS_CONTENT.hero.ctaLabel
+    ),
+    snapshotSummary: nonEmpty(
+      heroRaw.snapshotSummary,
+      DEFAULT_CAREERS_CONTENT.hero.snapshotSummary
+    ),
+    description: nonEmpty(
+      heroRaw.description,
+      DEFAULT_CAREERS_CONTENT.hero.description
+    ),
+  };
+
+  const culture = Array.isArray(obj.culture)
+    ? obj.culture.map((item, i) => {
+        const r = toRecord(item);
+        return {
+          id: nonEmpty(r.id, `culture-${i + 1}`),
+          title: nonEmpty(r.title, `Culture Item ${i + 1}`),
+          description: nonEmpty(r.description, "Details coming soon."),
+        };
+      })
+    : obj.culture;
+
+  const roles = Array.isArray(obj.roles)
+    ? obj.roles.map((item, i) => {
+        const r = toRecord(item);
+        return {
+          id: nonEmpty(r.id, `role-${i + 1}`),
+          code: nonEmpty(r.code, `SB-${String(i + 1).padStart(2, "0")}`),
+          title: nonEmpty(r.title, `Role ${i + 1}`),
+          department: nonEmpty(r.department, "General"),
+          location: nonEmpty(r.location, "Remote / Hybrid"),
+          type: nonEmpty(r.type, "Full-Time"),
+          summary: nonEmpty(r.summary, "Role summary coming soon."),
+        };
+      })
+    : obj.roles;
+
+  const hiring = Array.isArray(obj.hiring)
+    ? obj.hiring.map((item, i) => {
+        const r = toRecord(item);
+        return {
+          id: nonEmpty(r.id, `step-${i + 1}`),
+          step: nonEmpty(r.step, String(i + 1).padStart(2, "0")),
+          title: nonEmpty(r.title, `Step ${i + 1}`),
+          description: nonEmpty(r.description, "Step details coming soon."),
+        };
+      })
+    : obj.hiring;
+
+  return { hero, culture, roles, hiring };
+}
+
 export async function GET() {
   try {
     const content = await getCareersPageContent();
@@ -104,13 +186,20 @@ export async function PUT(req: NextRequest) {
       typeof body === "object" && body !== null && "content" in body
         ? body.content
         : body;
-    const parsed = careersPayloadSchema.safeParse(rawContent);
+
+    const normalizedInput = sanitizeCareersInput(rawContent);
+    const parsed = careersPayloadSchema.safeParse(normalizedInput);
 
     if (!parsed.success) {
+      const details = parsed.error.issues.map(
+        (issue) => `${issue.path.join(".") || "root"}: ${issue.message}`
+      );
+      console.error("PUT /api/careers/content validation failed:", details);
       return NextResponse.json(
         {
           success: false,
-          message: "Invalid Careers CMS content.",
+          message: `Invalid Careers CMS content: ${details.slice(0, 3).join(" | ")}`,
+          details,
           issues: parsed.error.issues,
         },
         { status: 400 }

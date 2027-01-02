@@ -13,6 +13,7 @@ import { aboutData } from "../../data/about";
 import { getAboutContent } from "../../lib/aboutcontent";
 
 export const dynamic = "force-dynamic";
+export const revalidate = 0;
 
 type AnyProps = Record<string, unknown>;
 
@@ -25,12 +26,44 @@ const Milestones = KeyMilestones as ComponentType<AnyProps>;
 const Culture = CompanyCulture as ComponentType<AnyProps>;
 const Cta = AboutCta as ComponentType<AnyProps>;
 
+function isRecord(value: unknown): value is AnyProps {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+function mergeSection(
+  dbValue: unknown,
+  fallbackValue: unknown
+): unknown {
+  if (Array.isArray(dbValue)) {
+    return dbValue.length > 0 ? dbValue : fallbackValue;
+  }
+  if (isRecord(dbValue) && isRecord(fallbackValue)) {
+    const merged: AnyProps = { ...fallbackValue };
+    for (const [k, v] of Object.entries(dbValue)) {
+      if (v !== undefined && v !== null) {
+        merged[k] = v;
+      }
+    }
+    return merged;
+  }
+  return dbValue ?? fallbackValue;
+}
+
 export default async function AboutPage() {
-  const rawAbout = (await getAboutContent().catch(() => null)) as Record<string, unknown> | null;
-  const fallback = aboutData as Record<string, unknown>;
+  let rawAbout: AnyProps | null = null;
+  try {
+    const fetched = await getAboutContent();
+    if (isRecord(fetched)) {
+      rawAbout = fetched;
+    }
+  } catch (err) {
+    console.error("[AboutPage] getAboutContent failed:", err);
+  }
+
+  const fallback = aboutData as AnyProps;
   const about = rawAbout ?? fallback;
 
-  const pick = (key: string) => about[key] ?? fallback[key];
+  const pick = (key: string) => mergeSection(about[key], fallback[key]);
 
   return (
     <main className="theme-periwinkle min-h-screen bg-[#f8f9ff] text-[#182033] transition-colors duration-300">

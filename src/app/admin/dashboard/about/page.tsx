@@ -10,6 +10,7 @@ import {
   ExternalLink,
   Flag,
   Layers,
+  Lightbulb,
   Maximize2,
   Megaphone,
   Pencil,
@@ -17,8 +18,10 @@ import {
   RefreshCw,
   RotateCcw,
   Save,
+  Settings,
   Sparkles,
   Trash2,
+  UserCheck,
   Users,
   X,
 } from "lucide-react";
@@ -31,6 +34,8 @@ type SectionTab =
   | "culture"
   | "cta";
 
+type CtaCardIcon = "lightbulb" | "user" | "settings";
+
 interface PublishToastState {
   id: number;
   title: string;
@@ -42,6 +47,13 @@ interface LightboxMedia {
   src: string;
   alt: string;
   title?: string;
+}
+
+interface CtaHighlightCard {
+  id: string;
+  icon: CtaCardIcon;
+  title: string;
+  description: string;
 }
 
 interface GoalItem {
@@ -132,6 +144,8 @@ interface AboutPayload {
     description: string;
     primaryButton: CtaButtonConfig;
     secondaryButton: CtaButtonConfig;
+    cards: CtaHighlightCard[];
+    highlights: CtaHighlightCard[];
   };
 }
 
@@ -148,7 +162,29 @@ type EditTarget =
   | { kind: "cultureImage"; slot: "tall" | "topRight" | "bottomRight" }
   | { kind: "cultureHighlight"; index: number; isNew?: boolean }
   | { kind: "cta" }
+  | { kind: "ctaCard"; index: number; isNew?: boolean }
   | null;
+
+const DEFAULT_CTA_CARDS: CtaHighlightCard[] = [
+  {
+    id: "cta-c-1",
+    icon: "lightbulb",
+    title: "Innovation First",
+    description: "We turn bold ideas into scalable technology solutions.",
+  },
+  {
+    id: "cta-c-2",
+    icon: "user",
+    title: "Client Focused",
+    description: "Your goals, success and satisfaction are our priority.",
+  },
+  {
+    id: "cta-c-3",
+    icon: "settings",
+    title: "End-to-End Solutions",
+    description: "From strategy to deployment, we've got you covered.",
+  },
+];
 
 const DEFAULT_MILESTONES: MilestoneItem[] = [
   {
@@ -262,6 +298,8 @@ const DEFAULT_ABOUT: AboutPayload = {
       "Partner with Syntbit Technology Pvt. Ltd. for custom software, AI integration, and scalable digital solutions.",
     primaryButton: { label: "Start a Project", href: "/start-project" },
     secondaryButton: { label: "Explore Services", href: "/services" },
+    cards: DEFAULT_CTA_CARDS,
+    highlights: DEFAULT_CTA_CARDS,
   },
 };
 
@@ -289,11 +327,30 @@ const CULTURE_SLOTS: Array<{
 ];
 
 function clonePayload(payload: AboutPayload): AboutPayload {
+  if (typeof structuredClone === "function") {
+    return structuredClone(payload);
+  }
   return JSON.parse(JSON.stringify(payload)) as AboutPayload;
 }
 
 function stripTrailingArrow(label: string): string {
   return label.replace(/\s*(?:->|→|⟶|➔)\s*$/u, "").trim();
+}
+
+function normalizeCtaIcon(icon: unknown): CtaCardIcon {
+  if (icon === "user" || icon === "client") return "user";
+  if (icon === "settings" || icon === "gear" || icon === "cog") return "settings";
+  return "lightbulb";
+}
+
+function CtaCardIconBadge({ icon }: { icon: CtaCardIcon }) {
+  const Icon =
+    icon === "user" ? UserCheck : icon === "settings" ? Settings : Lightbulb;
+  return (
+    <span className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-[#DCE8F2] bg-[#EEF5FC] text-[#2B638E]">
+      <Icon className="h-4 w-4" aria-hidden="true" />
+    </span>
+  );
 }
 
 function topUpMilestones(items?: MilestoneItem[]): MilestoneItem[] {
@@ -323,82 +380,169 @@ function topUpHighlights(items?: CultureHighlight[]): CultureHighlight[] {
   return list;
 }
 
+function isRecord(val: unknown): val is Record<string, unknown> {
+  return typeof val === "object" && val !== null && !Array.isArray(val);
+}
+
+function readString(rec: Record<string, unknown>, key: string, fallback: string): string {
+  const val = rec[key];
+  return typeof val === "string" ? val : fallback;
+}
+
+function readImageSlot(source: unknown, fallback: ImageSlot): ImageSlot {
+  if (!isRecord(source)) return { ...fallback };
+  return {
+    src: readString(source, "src", fallback.src),
+    alt: readString(source, "alt", fallback.alt),
+  };
+}
+
 function normalizePayload(raw: Record<string, unknown>): AboutPayload {
-  const hero = (raw.hero as Partial<AboutPayload["hero"]>) ?? {};
-  const overview = (raw.overview as Partial<AboutPayload["overview"]>) ?? {};
-  const goalsSection = (raw.goalsSection as Partial<ImageSlot>) ?? {};
-  const values = (raw.values as Partial<AboutPayload["values"]>) ?? {};
-  const milestones = (raw.milestones as Partial<AboutPayload["milestones"]>) ?? {};
-  const culture = (raw.culture as Partial<AboutPayload["culture"]>) ?? {};
-  const cta = (raw.cta as Partial<AboutPayload["cta"] & { image?: string }>) ?? {};
+  const heroRec = isRecord(raw.hero) ? raw.hero : {};
+  const overviewRec = isRecord(raw.overview) ? raw.overview : {};
+  const goalsSectionRec = isRecord(raw.goalsSection) ? raw.goalsSection : {};
+  const valuesRec = isRecord(raw.values) ? raw.values : {};
+  const milestonesRec = isRecord(raw.milestones) ? raw.milestones : {};
+  const cultureRec = isRecord(raw.culture) ? raw.culture : {};
+  const ctaRec = isRecord(raw.cta) ? raw.cta : {};
 
   const goals: GoalItem[] =
     Array.isArray(raw.goals) && raw.goals.length > 0
       ? raw.goals.map((g, idx) => {
-          const rec = (g as Partial<GoalItem> & { _id?: string }) ?? {};
+          const rec = isRecord(g) ? g : {};
+          const rawId = rec.id ?? rec._id;
           return {
-            id: rec.id || rec._id || `goal-${idx + 1}`,
+            id: typeof rawId === "string" && rawId ? rawId : `goal-${idx + 1}`,
             icon: rec.icon === "eye" ? "eye" : "target",
-            title: typeof rec.title === "string" ? rec.title : "",
-            description: typeof rec.description === "string" ? rec.description : "",
-            image: typeof rec.image === "string" ? rec.image : "",
+            title: readString(rec, "title", ""),
+            description: readString(rec, "description", ""),
+            image: readString(rec, "image", ""),
           };
         })
       : DEFAULT_ABOUT.goals;
 
+  const rawCards = Array.isArray(ctaRec.cards)
+    ? ctaRec.cards
+    : Array.isArray(ctaRec.highlights)
+    ? ctaRec.highlights
+    : DEFAULT_CTA_CARDS;
+
+  const ctaCards: CtaHighlightCard[] = rawCards.map((c, idx) => {
+    const rec = isRecord(c) ? c : {};
+    const rawId = rec.id ?? rec._id;
+    return {
+      id: typeof rawId === "string" && rawId ? rawId : `cta-c-${idx + 1}`,
+      icon: normalizeCtaIcon(rec.icon),
+      title: readString(rec, "title", ""),
+      description: readString(rec, "description", ""),
+    };
+  });
+
+  const cultureImages = isRecord(cultureRec.images) ? cultureRec.images : {};
+  const primaryBtnRec = isRecord(ctaRec.primaryButton) ? ctaRec.primaryButton : {};
+  const secondaryBtnRec = isRecord(ctaRec.secondaryButton) ? ctaRec.secondaryButton : {};
+
+  const valueItems =
+    Array.isArray(valuesRec.items) && valuesRec.items.length > 0
+      ? valuesRec.items.filter(isRecord).map((it, idx) => ({
+          id: typeof it.id === "string" && it.id ? it.id : `val-${idx + 1}`,
+          title: readString(it, "title", ""),
+          description: readString(it, "description", ""),
+          icon: typeof it.icon === "string" ? it.icon : undefined,
+        }))
+      : DEFAULT_ABOUT.values.items;
+
+  const milestoneItems = Array.isArray(milestonesRec.items)
+    ? milestonesRec.items.filter(isRecord).map((it, idx) => ({
+        id: typeof it.id === "string" && it.id ? it.id : `m-${idx + 1}`,
+        year: readString(it, "year", ""),
+        title: readString(it, "title", ""),
+        description: readString(it, "description", ""),
+        image: typeof it.image === "string" ? it.image : undefined,
+      }))
+    : undefined;
+
+  const highlightItems = Array.isArray(cultureRec.highlights)
+    ? cultureRec.highlights.filter(isRecord).map((it, idx) => ({
+        id: typeof it.id === "string" && it.id ? it.id : `h-${idx + 1}`,
+        emoji: readString(it, "emoji", "✨"),
+        label: readString(it, "label", ""),
+      }))
+    : undefined;
+
   return {
     hero: {
-      ...DEFAULT_ABOUT.hero,
-      ...hero,
-      image: typeof hero.image === "string" ? hero.image : DEFAULT_ABOUT.hero.image,
+      badge: readString(heroRec, "badge", DEFAULT_ABOUT.hero.badge),
+      lineOne: readString(heroRec, "lineOne", DEFAULT_ABOUT.hero.lineOne),
+      lineTwo: readString(heroRec, "lineTwo", DEFAULT_ABOUT.hero.lineTwo),
+      highlightLine: readString(heroRec, "highlightLine", DEFAULT_ABOUT.hero.highlightLine),
+      lineFour: readString(heroRec, "lineFour", DEFAULT_ABOUT.hero.lineFour),
+      description: readString(heroRec, "description", DEFAULT_ABOUT.hero.description),
+      image: readString(heroRec, "image", DEFAULT_ABOUT.hero.image ?? ""),
     },
-    overview: { ...DEFAULT_ABOUT.overview, ...overview },
+    overview: {
+      badge: readString(overviewRec, "badge", DEFAULT_ABOUT.overview.badge),
+      title: readString(overviewRec, "title", DEFAULT_ABOUT.overview.title),
+      description: readString(overviewRec, "description", DEFAULT_ABOUT.overview.description),
+      image: readString(overviewRec, "image", DEFAULT_ABOUT.overview.image),
+    },
     goalsSection: {
-      src: typeof goalsSection.src === "string" ? goalsSection.src : DEFAULT_ABOUT.goalsSection.src,
-      alt: typeof goalsSection.alt === "string" ? goalsSection.alt : DEFAULT_ABOUT.goalsSection.alt,
+      src: readString(goalsSectionRec, "src", DEFAULT_ABOUT.goalsSection.src),
+      alt: readString(goalsSectionRec, "alt", DEFAULT_ABOUT.goalsSection.alt),
     },
     goals,
     values: {
-      ...DEFAULT_ABOUT.values,
-      ...values,
-      items:
-        Array.isArray(values.items) && values.items.length > 0
-          ? (values.items as ValueItem[])
-          : DEFAULT_ABOUT.values.items,
+      badge: readString(valuesRec, "badge", DEFAULT_ABOUT.values.badge),
+      title: readString(valuesRec, "title", DEFAULT_ABOUT.values.title),
+      subtitle: readString(valuesRec, "subtitle", DEFAULT_ABOUT.values.subtitle),
+      items: valueItems,
     },
     milestones: {
-      ...DEFAULT_ABOUT.milestones,
-      ...milestones,
-      items: topUpMilestones(milestones.items),
+      badge: readString(milestonesRec, "badge", DEFAULT_ABOUT.milestones.badge),
+      title: readString(milestonesRec, "title", DEFAULT_ABOUT.milestones.title),
+      subtitle: readString(milestonesRec, "subtitle", DEFAULT_ABOUT.milestones.subtitle),
+      items: topUpMilestones(milestoneItems),
     },
     culture: {
-      ...DEFAULT_ABOUT.culture,
-      ...culture,
-      highlights: topUpHighlights(culture.highlights),
+      badge: readString(cultureRec, "badge", DEFAULT_ABOUT.culture.badge),
+      titleStart: readString(cultureRec, "titleStart", DEFAULT_ABOUT.culture.titleStart),
+      titleHighlight: readString(
+        cultureRec,
+        "titleHighlight",
+        DEFAULT_ABOUT.culture.titleHighlight
+      ),
+      titleEnd: readString(cultureRec, "titleEnd", DEFAULT_ABOUT.culture.titleEnd),
+      description: readString(cultureRec, "description", DEFAULT_ABOUT.culture.description),
+      highlights: topUpHighlights(highlightItems),
       images: {
-        tall: { ...DEFAULT_ABOUT.culture.images.tall, ...(culture.images?.tall ?? {}) },
-        topRight: { ...DEFAULT_ABOUT.culture.images.topRight, ...(culture.images?.topRight ?? {}) },
-        bottomRight: {
-          ...DEFAULT_ABOUT.culture.images.bottomRight,
-          ...(culture.images?.bottomRight ?? {}),
-        },
+        tall: readImageSlot(cultureImages.tall, DEFAULT_ABOUT.culture.images.tall),
+        topRight: readImageSlot(cultureImages.topRight, DEFAULT_ABOUT.culture.images.topRight),
+        bottomRight: readImageSlot(
+          cultureImages.bottomRight,
+          DEFAULT_ABOUT.culture.images.bottomRight
+        ),
       },
     },
     cta: {
-      badge: typeof cta.badge === "string" ? cta.badge : DEFAULT_ABOUT.cta.badge,
-      title: typeof cta.title === "string" ? cta.title : DEFAULT_ABOUT.cta.title,
-      description:
-        typeof cta.description === "string" ? cta.description : DEFAULT_ABOUT.cta.description,
+      badge: readString(ctaRec, "badge", DEFAULT_ABOUT.cta.badge),
+      title: readString(ctaRec, "title", DEFAULT_ABOUT.cta.title),
+      description: readString(ctaRec, "description", DEFAULT_ABOUT.cta.description),
       primaryButton: {
         label: stripTrailingArrow(
-          cta.primaryButton?.label || DEFAULT_ABOUT.cta.primaryButton.label
+          readString(primaryBtnRec, "label", DEFAULT_ABOUT.cta.primaryButton.label)
         ),
         href: "/start-project",
       },
       secondaryButton: {
-        ...DEFAULT_ABOUT.cta.secondaryButton,
-        ...(cta.secondaryButton ?? {}),
+        label: readString(
+          secondaryBtnRec,
+          "label",
+          DEFAULT_ABOUT.cta.secondaryButton.label
+        ),
+        href: readString(secondaryBtnRec, "href", DEFAULT_ABOUT.cta.secondaryButton.href),
       },
+      cards: ctaCards,
+      highlights: ctaCards,
     },
   };
 }
@@ -414,15 +558,14 @@ async function uploadViaApiRoute(file: File, folder = "synthbit/about"): Promise
     body,
   });
   const data = (await res.json().catch(() => ({}))) as Record<string, unknown>;
-  const nested = (data?.data as Record<string, unknown> | undefined) ?? undefined;
-  const uploadedUrl =
-    data?.url || data?.secure_url || nested?.url || nested?.secure_url;
-  if (!res.ok || !uploadedUrl) {
+  const nested = isRecord(data.data) ? data.data : undefined;
+  const uploadedUrl = data.url ?? data.secure_url ?? nested?.url ?? nested?.secure_url;
+  if (!res.ok || typeof uploadedUrl !== "string" || !uploadedUrl) {
     throw new Error(
-      typeof data?.message === "string" ? data.message : `Upload failed (${res.status}).`
+      typeof data.message === "string" ? data.message : `Upload failed (${res.status}).`
     );
   }
-  return String(uploadedUrl);
+  return uploadedUrl;
 }
 
 function PublishButtonToast({
@@ -958,21 +1101,43 @@ function SectionLivePreview({
       );
     case "cta":
       return (
-        <div className="space-y-2.5 rounded-2xl border border-[#639CC5]/30 bg-[#EEF5FC] p-4">
-          <div className="font-mono text-[10px] font-bold tracking-wider text-[#2B638E] uppercase">
-            {form.cta.badge}
-          </div>
-          <h3 className="text-lg font-extrabold leading-snug text-[#03203D]">
-            {form.cta.title}
-          </h3>
-          <p className="text-xs leading-relaxed text-[#4C617A]">{form.cta.description}</p>
-          <div className="flex flex-wrap gap-2 pt-1">
-            <span className="rounded-full bg-[#03203D] px-3.5 py-1.5 text-xs font-semibold text-white">
-              {form.cta.primaryButton.label}
+        <div className="space-y-3">
+          {form.cta.cards.length > 0 && (
+            <div className="grid grid-cols-1 gap-2">
+              {form.cta.cards.map((card, i) => (
+                <div
+                  key={card.id || i}
+                  className="space-y-1 rounded-2xl border border-[#DCE8F2] bg-white p-3 shadow-[0_4px_14px_rgba(3,32,61,0.04)]"
+                >
+                  <div className="flex items-center gap-2">
+                    <CtaCardIconBadge icon={card.icon} />
+                    <div className="text-xs font-bold text-[#03203D]">{card.title}</div>
+                  </div>
+                  <p className="text-[11px] leading-relaxed text-[#4C617A]">
+                    {card.description}
+                  </p>
+                </div>
+              ))}
+            </div>
+          )}
+
+          <div className="space-y-2.5 rounded-2xl border border-[#DCE8F2] bg-gradient-to-b from-[#F4F9FF] to-[#EBF4FF] p-4 text-center">
+            <span className="inline-flex items-center gap-1 rounded-full border border-[#DCE8F2] bg-white px-3 py-0.5 font-mono text-[10px] font-semibold tracking-wider text-[#2B638E] uppercase">
+              <span>✦</span>
+              <span>{form.cta.badge}</span>
             </span>
-            <span className="rounded-full border border-[#639CC5]/40 bg-white px-3.5 py-1.5 text-xs font-semibold text-[#0F2942]">
-              {form.cta.secondaryButton.label}
-            </span>
+            <h3 className="font-serif text-base font-bold leading-snug text-[#03203D]">
+              {form.cta.title}
+            </h3>
+            <p className="text-xs leading-relaxed text-[#4C617A]">{form.cta.description}</p>
+            <div className="flex flex-wrap items-center justify-center gap-2 pt-1">
+              <span className="rounded-lg bg-[#091A2C] px-3.5 py-1.5 text-xs font-semibold text-white">
+                {form.cta.primaryButton.label}
+              </span>
+              <span className="rounded-lg border border-[#DCE8F2] bg-white px-3.5 py-1.5 text-xs font-semibold text-[#0F2942]">
+                {form.cta.secondaryButton.label}
+              </span>
+            </div>
           </div>
         </div>
       );
@@ -1053,12 +1218,15 @@ export default function AdminAboutDashboardPage() {
   const loadAbout = useCallback(async () => {
     setLoading(true);
     try {
-      const res = await fetch("/api/about", { credentials: "include", cache: "no-store" });
+      const res = await fetch(`/api/about?t=${Date.now()}`, {
+        credentials: "include",
+        cache: "no-store",
+      });
       const data = (await res.json().catch(() => ({}))) as Record<string, unknown>;
-      if (!res.ok || data?.success === false) return;
-      const source = data?.about ?? data?.data;
-      if (source && typeof source === "object") {
-        setForm(normalizePayload(source as Record<string, unknown>));
+      if (!res.ok || data.success === false) return;
+      const source = data.about ?? data.data;
+      if (isRecord(source)) {
+        setForm(normalizePayload(source));
       }
     } finally {
       setLoading(false);
@@ -1069,71 +1237,97 @@ export default function AdminAboutDashboardPage() {
     void loadAbout();
   }, [loadAbout]);
 
-  const openEditor = (target: NonNullable<EditTarget>) => {
-    const nextDraft = clonePayload(form);
+  const openEditor = useCallback(
+    (target: NonNullable<EditTarget>) => {
+      const nextDraft = clonePayload(form);
 
-    if (target.kind === "goal" && target.isNew) {
-      nextDraft.goals.push({
-        id: `goal-${Date.now()}`,
-        icon: "target",
-        title: "",
-        description: "",
-        image: "",
-      });
+      if (target.kind === "goal" && target.isNew) {
+        nextDraft.goals.push({
+          id: `goal-${Date.now()}`,
+          icon: "target",
+          title: "",
+          description: "",
+          image: "",
+        });
+        setDraft(nextDraft);
+        setEditTarget({ kind: "goal", index: nextDraft.goals.length - 1, isNew: true });
+        return;
+      }
+
+      if (target.kind === "valueItem" && target.isNew) {
+        nextDraft.values.items.push({
+          id: `val-${Date.now()}`,
+          title: "",
+          description: "",
+          icon: "sparkles",
+        });
+        setDraft(nextDraft);
+        setEditTarget({
+          kind: "valueItem",
+          index: nextDraft.values.items.length - 1,
+          isNew: true,
+        });
+        return;
+      }
+
+      if (target.kind === "milestoneItem" && target.isNew) {
+        nextDraft.milestones.items.push({
+          id: `m-${Date.now()}`,
+          year: String(new Date().getFullYear()),
+          title: "",
+          description: "",
+        });
+        setDraft(nextDraft);
+        setEditTarget({
+          kind: "milestoneItem",
+          index: nextDraft.milestones.items.length - 1,
+          isNew: true,
+        });
+        return;
+      }
+
+      if (target.kind === "cultureHighlight" && target.isNew) {
+        nextDraft.culture.highlights.push({
+          id: `h-${Date.now()}`,
+          emoji: "✨",
+          label: "",
+        });
+        setDraft(nextDraft);
+        setEditTarget({
+          kind: "cultureHighlight",
+          index: nextDraft.culture.highlights.length - 1,
+          isNew: true,
+        });
+        return;
+      }
+
+      if (target.kind === "ctaCard" && target.isNew) {
+        nextDraft.cta.cards.push({
+          id: `cta-c-${Date.now()}`,
+          icon: "lightbulb",
+          title: "",
+          description: "",
+        });
+        nextDraft.cta.highlights = nextDraft.cta.cards;
+        setDraft(nextDraft);
+        setEditTarget({
+          kind: "ctaCard",
+          index: nextDraft.cta.cards.length - 1,
+          isNew: true,
+        });
+        return;
+      }
+
       setDraft(nextDraft);
-      setEditTarget({ kind: "goal", index: nextDraft.goals.length - 1, isNew: true });
-      return;
-    }
-
-    if (target.kind === "valueItem" && target.isNew) {
-      nextDraft.values.items.push({
-        id: `val-${Date.now()}`,
-        title: "",
-        description: "",
-        icon: "sparkles",
-      });
-      setDraft(nextDraft);
-      setEditTarget({ kind: "valueItem", index: nextDraft.values.items.length - 1, isNew: true });
-      return;
-    }
-
-    if (target.kind === "milestoneItem" && target.isNew) {
-      nextDraft.milestones.items.push({
-        id: `m-${Date.now()}`,
-        year: String(new Date().getFullYear()),
-        title: "",
-        description: "",
-      });
-      setDraft(nextDraft);
-      setEditTarget({
-        kind: "milestoneItem",
-        index: nextDraft.milestones.items.length - 1,
-        isNew: true,
-      });
-      return;
-    }
-
-    if (target.kind === "cultureHighlight" && target.isNew) {
-      nextDraft.culture.highlights.push({
-        id: `h-${Date.now()}`,
-        emoji: "✨",
-        label: "",
-      });
-      setDraft(nextDraft);
-      setEditTarget({
-        kind: "cultureHighlight",
-        index: nextDraft.culture.highlights.length - 1,
-        isNew: true,
-      });
-      return;
-    }
-
-    setDraft(nextDraft);
-    setEditTarget(target);
-  };
+      setEditTarget(target);
+    },
+    [form]
+  );
 
   const applyModalChanges = () => {
-    setForm(clonePayload(draft));
+    const nextForm = clonePayload(draft);
+    nextForm.cta.highlights = nextForm.cta.cards;
+    setForm(nextForm);
     setEditTarget(null);
   };
 
@@ -1153,6 +1347,7 @@ export default function AdminAboutDashboardPage() {
   ) => {
     const showSuccessToast = options?.showSuccessToast ?? false;
     setSaving(true);
+    const cards = Array.isArray(payload.cta.cards) ? payload.cta.cards : [];
     const payloadToSave: AboutPayload = {
       ...payload,
       goals: payload.goals.map((g) => ({ ...g, image: "" })),
@@ -1165,6 +1360,8 @@ export default function AdminAboutDashboardPage() {
           href: "/start-project",
         },
         secondaryButton: payload.cta.secondaryButton,
+        cards,
+        highlights: cards,
       },
     };
 
@@ -1176,12 +1373,12 @@ export default function AdminAboutDashboardPage() {
         body: JSON.stringify(payloadToSave),
       });
       const data = (await res.json().catch(() => ({}))) as Record<string, unknown>;
-      if (!res.ok || data?.success === false) {
+      if (!res.ok || data.success === false) {
         if (showSuccessToast) {
           showPublishToast(
             "error",
             "Save Failed",
-            typeof data?.message === "string"
+            typeof data.message === "string"
               ? data.message
               : `Failed to save About content (${res.status}).`
           );
@@ -1189,11 +1386,10 @@ export default function AdminAboutDashboardPage() {
         return;
       }
 
-      const updated = data?.about ?? data?.data;
-      const finalDoc =
-        updated && typeof updated === "object"
-          ? normalizePayload(updated as Record<string, unknown>)
-          : payloadToSave;
+      const updated = data.about ?? data.data;
+      const finalDoc = isRecord(updated)
+        ? normalizePayload(updated)
+        : normalizePayload(payloadToSave as unknown as Record<string, unknown>);
 
       setForm(finalDoc);
 
@@ -1202,7 +1398,7 @@ export default function AdminAboutDashboardPage() {
           "success",
           options?.toastTitle ?? "Success",
           options?.toastMessage ??
-            (typeof data?.message === "string"
+            (typeof data.message === "string"
               ? data.message
               : "About Us changes published to MongoDB.")
         );
@@ -1238,7 +1434,7 @@ export default function AdminAboutDashboardPage() {
   };
 
   const deleteRepeaterRow = async (
-    type: "goal" | "value" | "milestone" | "highlight",
+    type: "goal" | "value" | "milestone" | "highlight" | "ctaCard",
     index: number
   ) => {
     const next = clonePayload(form);
@@ -1248,6 +1444,10 @@ export default function AdminAboutDashboardPage() {
       next.milestones.items = next.milestones.items.filter((_, i) => i !== index);
     if (type === "highlight")
       next.culture.highlights = next.culture.highlights.filter((_, i) => i !== index);
+    if (type === "ctaCard") {
+      next.cta.cards = next.cta.cards.filter((_, i) => i !== index);
+      next.cta.highlights = next.cta.cards;
+    }
     setForm(next);
     await persistPayload(next, { showSuccessToast: false });
   };
@@ -1268,9 +1468,14 @@ export default function AdminAboutDashboardPage() {
     [activeTab]
   );
 
+  const activeCtaCard =
+    editTarget?.kind === "ctaCard" && editTarget.index >= 0
+      ? draft.cta.cards[editTarget.index]
+      : undefined;
+
   return (
     <div className="w-full overflow-x-clip text-[#03203D]">
-      <form onSubmit={handlePublishAll} className="w-full space-y-4">
+      <form onSubmit={(e) => void handlePublishAll(e)} className="w-full space-y-4">
         <header className="flex flex-col gap-4 rounded-3xl border border-[#639CC5]/35 bg-white p-5 shadow-[0_12px_32px_rgba(3,32,61,0.06)] lg:flex-row lg:items-center lg:justify-between lg:p-6">
           <div className="min-w-0">
             <span className="inline-flex items-center gap-2 rounded-full border border-[#639CC5]/35 bg-[#EEF5FC] px-4 py-1.5 font-mono text-[11px] font-semibold tracking-[0.22em] text-[#2B638E] uppercase">
@@ -1440,6 +1645,16 @@ export default function AdminAboutDashboardPage() {
                       <span>Add Highlight</span>
                     </button>
                   </>
+                )}
+                {activeTab === "cta" && (
+                  <button
+                    type="button"
+                    onClick={() => openEditor({ kind: "ctaCard", index: -1, isNew: true })}
+                    className="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-[#03203D] to-[#2B638E] px-3.5 py-2 text-xs font-bold text-white hover:opacity-95"
+                  >
+                    <Plus className="h-3.5 w-3.5" />
+                    <span>Add Card</span>
+                  </button>
                 )}
               </div>
             </div>
@@ -1752,36 +1967,73 @@ export default function AdminAboutDashboardPage() {
             )}
 
             {activeTab === "cta" && (
-              <TableWrapper>
-                <thead>
-                  <TableHeadRow cols={["Section", "Title & Buttons", "Description", "Actions"]} />
-                </thead>
-                <tbody className="divide-y divide-[#E6EFF6] bg-white">
-                  <tr className="align-middle hover:bg-[#F9FCFF]">
-                    <td className="px-4 py-3.5 text-xs font-extrabold text-[#0F2942]">CTA</td>
-                    <td className="px-4 py-3.5 text-xs">
-                      <div className="font-mono text-[10px] font-bold text-[#2B638E] uppercase">
-                        {form.cta.badge}
-                      </div>
-                      <div className="mt-1 font-bold text-[#0F2942]">{form.cta.title}</div>
-                      <div className="mt-2 flex flex-wrap gap-1.5">
-                        <span className="rounded-full bg-[#03203D] px-2.5 py-0.5 text-[10px] font-semibold text-white">
-                          {form.cta.primaryButton.label}
-                        </span>
-                        <span className="rounded-full border border-[#639CC5]/35 bg-[#EEF5FC] px-2.5 py-0.5 text-[10px] font-semibold text-[#0F2942]">
-                          {form.cta.secondaryButton.label}
-                        </span>
-                      </div>
-                    </td>
-                    <td className="max-w-xs px-4 py-3.5 text-xs text-slate-600">
-                      {form.cta.description}
-                    </td>
-                    <td className="px-4 py-3.5">
-                      <EditButton onClick={() => openEditor({ kind: "cta" })} />
-                    </td>
-                  </tr>
-                </tbody>
-              </TableWrapper>
+              <div className="space-y-4">
+                <TableWrapper>
+                  <thead>
+                    <TableHeadRow cols={["Section", "Title & Buttons", "Description", "Actions"]} />
+                  </thead>
+                  <tbody className="divide-y divide-[#E6EFF6] bg-white">
+                    <tr className="align-middle hover:bg-[#F9FCFF]">
+                      <td className="px-4 py-3.5 text-xs font-extrabold text-[#0F2942]">CTA</td>
+                      <td className="px-4 py-3.5 text-xs">
+                        <div className="font-mono text-[10px] font-bold text-[#2B638E] uppercase">
+                          {form.cta.badge}
+                        </div>
+                        <div className="mt-1 font-bold text-[#0F2942]">{form.cta.title}</div>
+                        <div className="mt-2 flex flex-wrap gap-1.5">
+                          <span className="rounded-lg bg-[#091A2C] px-2.5 py-0.5 text-[10px] font-semibold text-white">
+                            {form.cta.primaryButton.label}
+                          </span>
+                          <span className="rounded-lg border border-[#DCE8F2] bg-white px-2.5 py-0.5 text-[10px] font-semibold text-[#0F2942]">
+                            {form.cta.secondaryButton.label}
+                          </span>
+                        </div>
+                      </td>
+                      <td className="max-w-xs px-4 py-3.5 text-xs text-slate-600">
+                        {form.cta.description}
+                      </td>
+                      <td className="px-4 py-3.5">
+                        <EditButton onClick={() => openEditor({ kind: "cta" })} />
+                      </td>
+                    </tr>
+                  </tbody>
+                </TableWrapper>
+
+                <TableWrapper>
+                  <thead>
+                    <TableHeadRow cols={["#", "Icon", "Card Title", "Description", "Actions"]} />
+                  </thead>
+                  <tbody className="divide-y divide-[#E6EFF6] bg-white">
+                    {form.cta.cards.map((card, idx) => (
+                      <tr key={card.id || idx} className="align-middle hover:bg-[#F9FCFF]">
+                        <td className="px-4 py-3.5 font-mono text-xs font-semibold text-[#1D5B8C]">
+                          #{idx + 1}
+                        </td>
+                        <td className="px-4 py-3.5">
+                          <CtaCardIconBadge icon={card.icon} />
+                        </td>
+                        <td className="px-4 py-3.5 text-sm font-bold text-[#0F2942]">
+                          {card.title}
+                        </td>
+                        <td className="px-4 py-3.5 text-xs text-slate-600">
+                          {card.description}
+                        </td>
+                        <td className="px-4 py-3.5">
+                          <div className="flex items-center gap-2">
+                            <EditButton
+                              onClick={() => openEditor({ kind: "ctaCard", index: idx })}
+                            />
+                            <DeleteButton
+                              disabled={saving}
+                              onClick={() => void deleteRepeaterRow("ctaCard", idx)}
+                            />
+                          </div>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </TableWrapper>
+              </div>
             )}
           </section>
 
@@ -1959,13 +2211,13 @@ export default function AdminAboutDashboardPage() {
                 </>
               )}
 
-              {editTarget.kind === "goal" && (
+              {editTarget.kind === "goal" && draft.goals[editTarget.index] && (
                 <>
                   <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
                     <div className="sm:col-span-2">
                       <Field
                         label="Title"
-                        value={draft.goals[editTarget.index]?.title ?? ""}
+                        value={draft.goals[editTarget.index].title}
                         onChange={(v) =>
                           setDraft((p) => ({
                             ...p,
@@ -1981,7 +2233,7 @@ export default function AdminAboutDashboardPage() {
                         Icon
                       </span>
                       <select
-                        value={draft.goals[editTarget.index]?.icon ?? "target"}
+                        value={draft.goals[editTarget.index].icon}
                         onChange={(e) => {
                           const nextIcon: GoalItem["icon"] =
                             e.target.value === "eye" ? "eye" : "target";
@@ -2001,7 +2253,7 @@ export default function AdminAboutDashboardPage() {
                   </div>
                   <TextAreaField
                     label="Description"
-                    value={draft.goals[editTarget.index]?.description ?? ""}
+                    value={draft.goals[editTarget.index].description}
                     onChange={(v) =>
                       setDraft((p) => ({
                         ...p,
@@ -2042,11 +2294,11 @@ export default function AdminAboutDashboardPage() {
                 </>
               )}
 
-              {editTarget.kind === "valueItem" && (
+              {editTarget.kind === "valueItem" && draft.values.items[editTarget.index] && (
                 <>
                   <Field
                     label="Title"
-                    value={draft.values.items[editTarget.index]?.title ?? ""}
+                    value={draft.values.items[editTarget.index].title}
                     onChange={(v) =>
                       setDraft((p) => ({
                         ...p,
@@ -2061,7 +2313,7 @@ export default function AdminAboutDashboardPage() {
                   />
                   <TextAreaField
                     label="Description"
-                    value={draft.values.items[editTarget.index]?.description ?? ""}
+                    value={draft.values.items[editTarget.index].description}
                     onChange={(v) =>
                       setDraft((p) => ({
                         ...p,
@@ -2114,79 +2366,83 @@ export default function AdminAboutDashboardPage() {
                 </>
               )}
 
-              {editTarget.kind === "milestoneItem" && (
-                <>
-                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-                    <Field
-                      label="Year"
-                      value={draft.milestones.items[editTarget.index]?.year ?? ""}
-                      onChange={(v) =>
-                        setDraft((p) => ({
-                          ...p,
-                          milestones: {
-                            ...p.milestones,
-                            items: p.milestones.items.map((it, i) =>
-                              i === editTarget.index ? { ...it, year: v } : it
-                            ),
-                          },
-                        }))
-                      }
-                    />
-                    <div className="sm:col-span-2">
+              {editTarget.kind === "milestoneItem" &&
+                draft.milestones.items[editTarget.index] && (
+                  <>
+                    <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
                       <Field
-                        label="Title"
-                        value={draft.milestones.items[editTarget.index]?.title ?? ""}
+                        label="Year"
+                        value={draft.milestones.items[editTarget.index].year}
                         onChange={(v) =>
                           setDraft((p) => ({
                             ...p,
                             milestones: {
                               ...p.milestones,
                               items: p.milestones.items.map((it, i) =>
-                                i === editTarget.index ? { ...it, title: v } : it
+                                i === editTarget.index ? { ...it, year: v } : it
                               ),
                             },
                           }))
                         }
                       />
+                      <div className="sm:col-span-2">
+                        <Field
+                          label="Title"
+                          value={draft.milestones.items[editTarget.index].title}
+                          onChange={(v) =>
+                            setDraft((p) => ({
+                              ...p,
+                              milestones: {
+                                ...p.milestones,
+                                items: p.milestones.items.map((it, i) =>
+                                  i === editTarget.index ? { ...it, title: v } : it
+                                ),
+                              },
+                            }))
+                          }
+                        />
+                      </div>
                     </div>
-                  </div>
-                  <TextAreaField
-                    label="Description"
-                    value={draft.milestones.items[editTarget.index]?.description ?? ""}
-                    onChange={(v) =>
-                      setDraft((p) => ({
-                        ...p,
-                        milestones: {
-                          ...p.milestones,
-                          items: p.milestones.items.map((it, i) =>
-                            i === editTarget.index ? { ...it, description: v } : it
-                          ),
-                        },
-                      }))
-                    }
-                  />
-                </>
-              )}
+                    <TextAreaField
+                      label="Description"
+                      value={draft.milestones.items[editTarget.index].description}
+                      onChange={(v) =>
+                        setDraft((p) => ({
+                          ...p,
+                          milestones: {
+                            ...p.milestones,
+                            items: p.milestones.items.map((it, i) =>
+                              i === editTarget.index ? { ...it, description: v } : it
+                            ),
+                          },
+                        }))
+                      }
+                    />
+                  </>
+                )}
 
               {editTarget.kind === "cultureMeta" && (
                 <>
-                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                    <Field
-                      label="Badge"
-                      value={draft.culture.badge}
-                      onChange={(v) =>
-                        setDraft((p) => ({ ...p, culture: { ...p.culture, badge: v } }))
-                      }
-                    />
+                  <Field
+                    label="Badge"
+                    value={draft.culture.badge}
+                    onChange={(v) =>
+                      setDraft((p) => ({ ...p, culture: { ...p.culture, badge: v } }))
+                    }
+                  />
+                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
                     <Field
                       label="Title Start"
                       value={draft.culture.titleStart}
                       onChange={(v) =>
-                        setDraft((p) => ({ ...p, culture: { ...p.culture, titleStart: v } }))
+                        setDraft((p) => ({
+                          ...p,
+                          culture: { ...p.culture, titleStart: v },
+                        }))
                       }
                     />
                     <Field
-                      label="Title Highlight"
+                      label="Highlight"
                       value={draft.culture.titleHighlight}
                       onChange={(v) =>
                         setDraft((p) => ({
@@ -2225,7 +2481,10 @@ export default function AdminAboutDashboardPage() {
                           ...p.culture,
                           images: {
                             ...p.culture.images,
-                            [editTarget.slot]: { ...p.culture.images[editTarget.slot], alt: v },
+                            [editTarget.slot]: {
+                              ...p.culture.images[editTarget.slot],
+                              alt: v,
+                            },
                           },
                         },
                       }))
@@ -2234,7 +2493,10 @@ export default function AdminAboutDashboardPage() {
                   <InlineMediaField
                     label="Culture Image"
                     value={draft.culture.images[editTarget.slot].src}
-                    fallback="/images/about/engineer.jpg"
+                    fallback={
+                      CULTURE_SLOTS.find((s) => s.slot === editTarget.slot)?.fallback ??
+                      "/images/about/engineer.jpg"
+                    }
                     uploading={uploadingKey === `culture.${editTarget.slot}`}
                     onUpload={(file) =>
                       void handleUpload(`culture.${editTarget.slot}`, file, (url) =>
@@ -2260,7 +2522,10 @@ export default function AdminAboutDashboardPage() {
                           ...p.culture,
                           images: {
                             ...p.culture.images,
-                            [editTarget.slot]: { ...p.culture.images[editTarget.slot], src: "" },
+                            [editTarget.slot]: {
+                              ...p.culture.images[editTarget.slot],
+                              src: "",
+                            },
                           },
                         },
                       }))
@@ -2270,57 +2535,56 @@ export default function AdminAboutDashboardPage() {
                 </>
               )}
 
-              {editTarget.kind === "cultureHighlight" && (
-                <div className="grid grid-cols-1 gap-3 sm:grid-cols-4">
-                  <Field
-                    label="Emoji"
-                    value={draft.culture.highlights[editTarget.index]?.emoji ?? ""}
-                    onChange={(v) =>
-                      setDraft((p) => ({
-                        ...p,
-                        culture: {
-                          ...p.culture,
-                          highlights: p.culture.highlights.map((it, i) =>
-                            i === editTarget.index ? { ...it, emoji: v } : it
-                          ),
-                        },
-                      }))
-                    }
-                  />
-                  <div className="sm:col-span-3">
+              {editTarget.kind === "cultureHighlight" &&
+                draft.culture.highlights[editTarget.index] && (
+                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-4">
                     <Field
-                      label="Label"
-                      value={draft.culture.highlights[editTarget.index]?.label ?? ""}
+                      label="Emoji"
+                      value={draft.culture.highlights[editTarget.index].emoji}
                       onChange={(v) =>
                         setDraft((p) => ({
                           ...p,
                           culture: {
                             ...p.culture,
-                            highlights: p.culture.highlights.map((it, i) =>
-                              i === editTarget.index ? { ...it, label: v } : it
+                            highlights: p.culture.highlights.map((h, i) =>
+                              i === editTarget.index ? { ...h, emoji: v } : h
                             ),
                           },
                         }))
                       }
                     />
+                    <div className="sm:col-span-3">
+                      <Field
+                        label="Label"
+                        value={draft.culture.highlights[editTarget.index].label}
+                        onChange={(v) =>
+                          setDraft((p) => ({
+                            ...p,
+                            culture: {
+                              ...p.culture,
+                              highlights: p.culture.highlights.map((h, i) =>
+                                i === editTarget.index ? { ...h, label: v } : h
+                              ),
+                            },
+                          }))
+                        }
+                      />
+                    </div>
                   </div>
-                </div>
-              )}
+                )}
 
               {editTarget.kind === "cta" && (
                 <>
-                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                    <Field
-                      label="Badge"
-                      value={draft.cta.badge}
-                      onChange={(v) => setDraft((p) => ({ ...p, cta: { ...p.cta, badge: v } }))}
-                    />
-                    <Field
-                      label="Title"
-                      value={draft.cta.title}
-                      onChange={(v) => setDraft((p) => ({ ...p, cta: { ...p.cta, title: v } }))}
-                    />
-                  </div>
+                  <Field
+                    label="Badge"
+                    value={draft.cta.badge}
+                    onChange={(v) => setDraft((p) => ({ ...p, cta: { ...p.cta, badge: v } }))}
+                  />
+                  <Field
+                    label="Title"
+                    value={draft.cta.title}
+                    onChange={(v) => setDraft((p) => ({ ...p, cta: { ...p.cta, title: v } }))}
+                  />
                   <TextAreaField
                     label="Description"
                     value={draft.cta.description}
@@ -2330,7 +2594,7 @@ export default function AdminAboutDashboardPage() {
                   />
                   <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                     <Field
-                      label="Primary Button Label"
+                      label="Primary Button"
                       value={draft.cta.primaryButton.label}
                       onChange={(v) =>
                         setDraft((p) => ({
@@ -2343,7 +2607,7 @@ export default function AdminAboutDashboardPage() {
                       }
                     />
                     <Field
-                      label="Secondary Button Label"
+                      label="Secondary Button"
                       value={draft.cta.secondaryButton.label}
                       onChange={(v) =>
                         setDraft((p) => ({
@@ -2356,6 +2620,69 @@ export default function AdminAboutDashboardPage() {
                       }
                     />
                   </div>
+                </>
+              )}
+
+              {editTarget.kind === "ctaCard" && activeCtaCard && (
+                <>
+                  <label className="block">
+                    <span className="block text-[11px] font-bold tracking-wider text-[#4C617A] uppercase">
+                      Icon
+                    </span>
+                    <select
+                      value={activeCtaCard.icon}
+                      onChange={(e) => {
+                        const nextIcon = normalizeCtaIcon(e.target.value);
+                        const idx = editTarget.index;
+                        setDraft((p) => {
+                          const nextCards = p.cta.cards.map((c, i) =>
+                            i === idx ? { ...c, icon: nextIcon } : c
+                          );
+                          return {
+                            ...p,
+                            cta: { ...p.cta, cards: nextCards, highlights: nextCards },
+                          };
+                        });
+                      }}
+                      className="mt-1.5 w-full rounded-xl border border-[#639CC5]/40 bg-[#F9FCFF] px-3.5 py-2 text-sm font-semibold text-[#03203D]"
+                    >
+                      <option value="lightbulb">Lightbulb</option>
+                      <option value="user">User</option>
+                      <option value="settings">Settings</option>
+                    </select>
+                  </label>
+                  <Field
+                    label="Card Title"
+                    value={activeCtaCard.title}
+                    onChange={(v) => {
+                      const idx = editTarget.index;
+                      setDraft((p) => {
+                        const nextCards = p.cta.cards.map((c, i) =>
+                          i === idx ? { ...c, title: v } : c
+                        );
+                        return {
+                          ...p,
+                          cta: { ...p.cta, cards: nextCards, highlights: nextCards },
+                        };
+                      });
+                    }}
+                  />
+                  <TextAreaField
+                    label="Description"
+                    value={activeCtaCard.description}
+                    onChange={(v) => {
+                      const idx = editTarget.index;
+                      setDraft((p) => {
+                        const nextCards = p.cta.cards.map((c, i) =>
+                          i === idx ? { ...c, description: v } : c
+                        );
+                        return {
+                          ...p,
+                          cta: { ...p.cta, cards: nextCards, highlights: nextCards },
+                        };
+                      });
+                    }}
+                  />
                 </>
               )}
             </div>

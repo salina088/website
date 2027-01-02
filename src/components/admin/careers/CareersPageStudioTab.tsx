@@ -169,6 +169,16 @@ export function CareersPageStudioTab() {
     void loadContent();
   }, [loadContent]);
 
+  const updateHeroInline = (field: keyof HeroPayload, value: string) => {
+    setContent((prev) => ({
+      ...prev,
+      hero: {
+        ...prev.hero,
+        [field]: value,
+      },
+    }));
+  };
+
   const openHeroModal = () => {
     setHeroDraft({ ...(content.hero as HeroPayload) });
     setHeroModalOpen(true);
@@ -458,7 +468,8 @@ export function CareersPageStudioTab() {
                   Hero Section
                 </h3>
                 <p className="text-xs text-[#64758a]">
-                  Click Edit to open the form, then use Reset or Publish All.
+                  Edit inline right here or open the Edit form, then click Publish
+                  All.
                 </p>
               </div>
               <button
@@ -472,17 +483,50 @@ export function CareersPageStudioTab() {
             </div>
 
             <div className="grid gap-3 sm:grid-cols-2">
-              <SummaryTile label="Badge" value={hero.badge} />
-              <SummaryTile label="CTA Button Label" value={hero.ctaLabel} />
-              <SummaryTile label="Headline" value={hero.headline} />
-              <SummaryTile label="Highlight Text" value={hero.highlightText} />
-              <SummaryTile label="Location Tag" value={hero.locationTag} />
-              <SummaryTile
+              <InlineField
+                label="Badge"
+                value={hero.badge}
+                onChange={(v) => updateHeroInline("badge", v)}
+              />
+              <InlineField
+                label="CTA Button Label"
+                value={hero.ctaLabel}
+                onChange={(v) => updateHeroInline("ctaLabel", v)}
+              />
+              <InlineField
+                label="Headline"
+                value={hero.headline}
+                onChange={(v) => updateHeroInline("headline", v)}
+              />
+              <InlineField
+                label="Highlight Text"
+                value={hero.highlightText}
+                onChange={(v) => updateHeroInline("highlightText", v)}
+              />
+              <InlineField
+                label="Location Tag"
+                value={hero.locationTag}
+                onChange={(v) => updateHeroInline("locationTag", v)}
+              />
+              <InlineField
                 label="Studio Snapshot Summary"
                 value={hero.snapshotSummary}
+                onChange={(v) => updateHeroInline("snapshotSummary", v)}
               />
               <div className="sm:col-span-2">
-                <SummaryTile label="Description" value={hero.description} />
+                <label className="block rounded-2xl border border-[#e5edf6] bg-[#f9fbfe] px-3.5 py-2.5">
+                  <span className="text-[10px] font-bold tracking-wider text-[#64758a] uppercase">
+                    Description
+                  </span>
+                  <textarea
+                    rows={3}
+                    value={hero.description}
+                    onChange={(e) =>
+                      updateHeroInline("description", e.target.value)
+                    }
+                    className="mt-1 w-full rounded-xl border border-[#c6d8ec] bg-white px-3 py-2 text-sm text-[#10243d] outline-none focus:border-[#3569a6]"
+                  />
+                </label>
               </div>
             </div>
           </div>
@@ -633,8 +677,8 @@ export function CareersPageStudioTab() {
               onClick={() => {
                 const newItem: CultureItem = {
                   id: `cul-${Date.now()}`,
-                  title: "",
-                  description: "",
+                  title: "New Culture Pillar",
+                  description: "Details coming soon.",
                 };
                 setContent((c) => ({ ...c, culture: [...c.culture, newItem] }));
                 setCultureModal({
@@ -700,11 +744,11 @@ export function CareersPageStudioTab() {
                 const newRole: RoleItem = {
                   id: `role-${Date.now()}`,
                   code: `SB-0${content.roles.length + 1}`,
-                  title: "",
+                  title: "New Role",
                   department: "Engineering",
                   location: "Butwal / Hybrid",
                   type: "Full-Time",
-                  summary: "",
+                  summary: "Role summary coming soon.",
                 };
                 setContent((c) => ({ ...c, roles: [...c.roles, newRole] }));
                 setRoleModal({ index: content.roles.length, draft: newRole });
@@ -774,8 +818,8 @@ export function CareersPageStudioTab() {
                 const newStep: HiringStep = {
                   id: `step-${Date.now()}`,
                   step: `0${content.hiring.length + 1}`,
-                  title: "",
-                  description: "",
+                  title: "New Stage",
+                  description: "Step details coming soon.",
                 };
                 setContent((c) => ({ ...c, hiring: [...c.hiring, newStep] }));
                 setHiringModal({
@@ -1279,16 +1323,26 @@ export function CareersPageStudioTab() {
   );
 }
 
-function SummaryTile({ label, value }: { label: string; value: string }) {
+function InlineField({
+  label,
+  value,
+  onChange,
+}: {
+  label: string;
+  value: string;
+  onChange: (next: string) => void;
+}) {
   return (
-    <div className="rounded-2xl border border-[#e5edf6] bg-[#f9fbfe] px-3.5 py-2.5">
-      <div className="text-[10px] font-bold tracking-wider text-[#64758a] uppercase">
+    <label className="block rounded-2xl border border-[#e5edf6] bg-[#f9fbfe] px-3.5 py-2.5">
+      <span className="text-[10px] font-bold tracking-wider text-[#64758a] uppercase">
         {label}
-      </div>
-      <div className="mt-0.5 text-sm font-medium text-[#10243d]">
-        {value || "—"}
-      </div>
-    </div>
+      </span>
+      <input
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+        className="mt-1 w-full rounded-xl border border-[#c6d8ec] bg-white px-3 py-1.5 text-sm font-medium text-[#10243d] outline-none focus:border-[#3569a6]"
+      />
+    </label>
   );
 }
 
